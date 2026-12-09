@@ -1,0 +1,12 @@
+# /etc/rancher/k3s/config.yaml (docs/01 §17 단계 2)
+write-kubeconfig-mode: "0600"
+tls-san:
+  - 100.83.162.35          # Tailscale IP (관리자·에이전트 kubeconfig 접속용)
+node-ip: 192.168.64.2
+disable:
+  - traefik                # NGINX Ingress 사용
+  - servicelb              # LoadBalancer 금지 (외부 노출은 Cloudflare Tunnel만)
+secrets-encryption: true
+kubelet-arg:
+  - container-log-max-size=10Mi
+  - container-log-max-files=3
