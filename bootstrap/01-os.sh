@@ -55,5 +55,10 @@ systemctl enable --now unattended-upgrades >/dev/null
 ufw allow from 10.42.0.0/16 to any comment "k3s pods" >/dev/null
 ufw allow from 10.43.0.0/16 to any comment "k3s services" >/dev/null
 
+# 6) AppArmor: containerd 컨테이너 프로필 보정 (컨테이너 안 프로세스 간 시그널 허용, bootstrap/apparmor-cri-containerd 참고)
+#    부팅 시 apparmor.service가 k3s보다 먼저 로드 → containerd가 이 프로필을 그대로 사용
+install -m 644 "$(dirname "$0")/apparmor-cri-containerd" /etc/apparmor.d/cri-containerd.apparmor.d
+apparmor_parser -r -W /etc/apparmor.d/cri-containerd.apparmor.d
+
 echo "== 결과"
 df -h / /srv/db /srv/media /srv/logs

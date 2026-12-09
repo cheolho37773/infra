@@ -85,7 +85,7 @@ spec:
       containers:
         - name: postgres
           image: postgres:18.7
-          args: ["-c", "hba_file=/etc/postgres/pg_hba.conf", "-c", "shared_buffers=128MB", "-c", "max_connections=30", "-c", "io_method=sync"]
+          args: ["-c", "hba_file=/etc/postgres/pg_hba.conf", "-c", "shared_buffers=128MB", "-c", "max_connections=30"]
           env:
             - { name: POSTGRES_DB, value: {{ $db }} }
             - name: POSTGRES_PASSWORD

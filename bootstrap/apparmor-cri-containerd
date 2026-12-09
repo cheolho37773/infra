@@ -1,0 +1,45 @@
+# containerd 기본 컨테이너 프로필(cri-containerd.apparmor.d, containerd v2.3 템플릿) + 시그널 보정
+# 문제: Ubuntu 26.04에서 컨테이너 프로세스 라벨이 "cri-containerd.apparmor.d//&unconfined"(스택)로 붙어,
+#       원래 규칙(peer=cri-containerd.apparmor.d)과 맞지 않아 컨테이너 안 프로세스끼리의 시그널이 거부됨
+#       → PostgreSQL(SIGURG 래치), nginx, helm 등이 멈춤. 2026-12-09 확인
+# 조치: 스택 라벨 peer도 같은 컨테이너 프로필로 보고 허용. 나머지 규칙은 원본과 동일
+# 적용: /etc/apparmor.d/cri-containerd.apparmor.d 로 설치 → 부팅 시 apparmor.service가 k3s보다 먼저 로드
+#       (containerd는 같은 이름 프로필이 이미 로드되어 있으면 그대로 사용)
+abi <abi/4.0>,
+#include <tunables/global>
+
+profile cri-containerd.apparmor.d flags=(attach_disconnected,mediate_deleted) {
+  #include <abstractions/base>
+
+  network,
+  capability,
+  file,
+  umount,
+  signal (receive) peer=unconfined,
+  signal (receive) peer=runc,
+  signal (receive) peer=crun,
+  signal (send,receive) peer=cri-containerd.apparmor.d,
+  # 보정: 스택 라벨(…//&unconfined)인 같은 컨테이너 프로세스와의 시그널 허용
+  signal (send,receive) peer="cri-containerd.apparmor.d//&unconfined",
+
+  deny @{PROC}/* w,
+  deny @{PROC}/{[^1-9/],[^1-9/][^0-9/],[^1-9s/][^0-9y/][^0-9s/],[^1-9/][^0-9/][^0-9/][^0-9/]*}/** w,
+  deny @{PROC}/sys/[^k]** w,
+  deny @{PROC}/sys/kernel/{?,??,[^s][^h][^m]**} w,
+  deny @{PROC}/sysrq-trigger rwklx,
+  deny @{PROC}/kcore rwklx,
+
+  deny mount,
+
+  deny /sys/[^f]*/** wklx,
+  deny /sys/f[^s]*/** wklx,
+  deny /sys/fs/[^c]*/** wklx,
+  deny /sys/fs/c[^g]*/** wklx,
+  deny /sys/fs/cg[^r]*/** wklx,
+  deny /sys/firmware/** rwklx,
+  deny /sys/devices/virtual/powercap/** rwklx,
+  deny /sys/kernel/security/** rwklx,
+
+  ptrace (trace,tracedby,read,readby) peer=cri-containerd.apparmor.d,
+  ptrace (trace,tracedby,read,readby) peer="cri-containerd.apparmor.d//&unconfined",
+}
