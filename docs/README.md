@@ -7,8 +7,8 @@
 
 | 파일 | 내용 | 상태 |
 |---|---|---|
-| [01-plan-a-k3s-nginx-argocd.md](01-plan-a-k3s-nginx-argocd.md) | **A안 v3.7 (선택)**: k3s + NGINX Ingress + GitHub Actions + ArgoCD + Cloudflare Tunnel + Loki | ⏳ v3.7(구축 기록) Codex 검수 중 · v3.6 승인 |
-| [00-common-security.md](00-common-security.md) | 보안 기준 v3.7 (현재 상태 / 목표 분리) | ⏳ v3.7 검수 중 |
+| [01-plan-a-k3s-nginx-argocd.md](01-plan-a-k3s-nginx-argocd.md) | **A안 v3.7 (선택)**: k3s + NGINX Ingress + GitHub Actions + ArgoCD + Cloudflare Tunnel + Loki | ✅ v3.7 구축 검토: Codex 조건부 승인 (에이전트 연결 전 격리·우회 시험 필수) |
+| [00-common-security.md](00-common-security.md) | 보안 기준 v3.7 (현재 상태 / 목표 분리) | ✅ v3.7 (조건부) |
 | [04-nas-storage.md](04-nas-storage.md) | NAS = 서비스별 미디어 저장소 (Garage) v3.3 | ✅ v3.3 Codex 승인 |
 | [02-plan-b-k3s-traefik-actions.md](02-plan-b-k3s-traefik-actions.md) | B안 (참고용, 미선택) | v1, 갱신하지 않음 |
 | [03-plan-c-k3s-jenkins.md](03-plan-c-k3s-jenkins.md) | C안 (참고용, 미선택) | v1, 갱신하지 않음 |
@@ -54,7 +54,8 @@
 | 2026-12-09 | GitHub 계정 `cheolho37773`, 플랫폼 저장소 이름 **`infra`** (공개, secret scanning·push protection 켬) |
 | 2026-12-09 | 비밀값 원본은 **`.env`**(git에 안 올림), 서버 전달은 **봉인(SealedSecret) 후 git 경유 유지**. **비밀번호 관리자 안 씀**, 암호화 USB 사본은 선택(2단계 백업 때 필수) |
 | 2026-12-09 | A안 **v3.6 Codex 승인** (조건부 승인 1회: 복구 시나리오·봉인 예제 보완 → 승인) |
-| 2026-12-09 | **구축 시작** (사용자 지시). 단계 1~5, 7~10 완료. 구축 중 발견 15건 반영 → v3.7 (01 §20) |
+| 2026-12-09 | **구축 시작** (사용자 지시). 단계 1~5, 7~10 완료. 구축 중 발견 19건 반영 → v3.7 (01 §20) |
+| 2026-12-09 | 구축 검토 **Codex 조건부 승인**: 에이전트 연결 전 관리자 자격 증명 격리 + §8-2 우회 시험 필수 |
 
 ## 3. 현재 서버 상태
 

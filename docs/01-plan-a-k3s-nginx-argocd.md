@@ -617,14 +617,14 @@ spec:
 ```bash
 A=system:serviceaccount:svc-app1:agent-app1
 for ns in svc-app1 svc-app2 kube-system; do
-  for v in "get pods" "get pods/log" "get pods.metrics.k8s.io" "create pods/portforward" "get secrets" "create pods/exec" "create pods/attach" "patch deployments" "delete pods"; do
+  for v in "get pods" "get pods/log" "get pods.metrics.k8s.io" "get secrets" "create pods/exec" "create pods/attach" "patch deployments" "delete pods"; do
     printf '%-12s %-26s ' $ns "$v"; kubectl auth can-i ${=v} -n $ns --as=$A   # zsh는 ${=v}, bash는 $v
   done
 done
 # port-forward는 하위 리소스 표기로 확인 ("create pods/portforward" 표기는 kubectl이 no로 잘못 답함, 2026-12-09 확인)
 kubectl auth can-i create pods --subresource=portforward -n svc-app1 --as=$A   # yes
 kubectl auth can-i create pods --subresource=portforward -n logging --as=$A    # no
-# 기대값: svc-app1의 get pods, get pods/log, get pods.metrics.k8s.io, create pods/portforward만 yes. 나머지는 전부 no
+# 기대값: 반복문은 svc-app1의 get pods, get pods/log, get pods.metrics.k8s.io만 yes, 나머지 no. port-forward는 위 두 줄 (svc-app1 yes, logging no)
 ```
 
 ### 8-5. 에이전트의 데이터 작업: DB 읽기, 마이그레이션, 로그 분석 (결정 15·16·17)
