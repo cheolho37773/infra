@@ -1031,7 +1031,7 @@ flowchart LR
 ### 20-1. 단계별 결과
 | 단계 | 결과 | 비고 |
 |---|---|---|
-| 0 | ⏳ 일부 | FileVault·VM 자동 시작 설정 완료(사용자). **호스트 맥 재부팅 후 VM 자동 기동 시험은 미실시** |
+| 0 | ✅ | FileVault, VM 자동 시작(LaunchAgent + `utmctl`, `bootstrap/host-mac-utm-autostart.plist`). 호스트 맥 재부팅 → VM·마운트 → k3s 순 자동 기동, AppArmor 보정 유지(컨테이너 거부 0), 앱 11개 Synced/Healthy |
 | 1 | ✅ | loop db 10G·media 20G·logs 5G, k3s 마운트 의존(누락 시 k3s 시작 실패 확인), journald, unattended-upgrades, ufw, Tailscale ACL(`tag:server`, 22·6443만) |
 | 2 | ✅ | k3s v1.37.3+k3s1. 파드 DNS·인터넷·Service 통신 정상 |
 | 3 | ✅ | Sealed Secrets 2.22.0, 키·인증서 `~/.infra-secrets/`, 인증서 `infra-apps` 게시, 봉인·복호화 시험 |
@@ -1067,9 +1067,10 @@ flowchart LR
 | 17 | (Codex 검토) owner 함수의 PUBLIC 실행 권한이 조회 계정 우회 경로가 될 수 있음 | 함수 기본 권한에서 PUBLIC 제거, app에만 부여 (차트 + 기존 DB 수동 적용) |
 | 18 | (Codex 검토) log-proxy 설정 변경 시 재시작 보장 안 됨 | 실제 설정 내용으로 checksum |
 | 19 | §10과 달리 `argocd`·`ingress`는 **들어오는 통신만** 제한(나가는 통신은 열림) | 수용 (관리자 구성 요소). 나가는 통신 제한은 cloudflared 설치(단계 6) 때 함께 검토 |
+| 20 | UTM 로그인 항목만으로는 앱만 열리고 VM은 시작 안 됨 (1차 재부팅 시험 실패) | 호스트 맥 LaunchAgent가 로그인 시 `utmctl start` (최대 2분 재시도). 2차 시험 통과 |
+| 21 | log-proxy(nginx)가 부팅 직후 DNS 준비 전에 뜨면 upstream 이름 해석 실패로 종료 → 재시작 반복 후 복구 | `resolver` + 변수 `proxy_pass`로 요청 시점에 해석. CoreDNS 0개 상태에서 기동 유지, 복구 후 조회·tenant 강제·쓰기 403 재확인 |
 
 ### 20-3. 남은 일
-- 호스트 맥 재부팅 → VM·k3s 자동 기동 시험 (단계 0), VM 재부팅 후 AppArmor 프로필이 k3s보다 먼저 로드되는지 확인
 - ⑩ 오류 주입 나머지 (GHCR 인증 오류, 버전 비교 오류)
 - 에이전트 연결 전: 격리 방식 결정(결정 11) + §8-2 우회 시험, 에이전트용 fine-grained PAT, `agent-sample` kubeconfig·`sample_read` 비밀번호 전달 (관리자 맥 `~/.infra-secrets/`에 준비됨)
 - 미디어 정리 CronJob: 실제 미디어를 쓰는 서비스부터 (샘플은 미디어 기능 없음)

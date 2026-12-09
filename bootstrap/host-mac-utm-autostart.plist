@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 호스트 맥(UTM) 로그인 시 VM 자동 시작. 설치: ~/Library/LaunchAgents/local.utm-autostart.plist 로 복사 후
+     launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.utm-autostart.plist
+     최초 1회 "UTM 제어" 자동화 권한 허용 필요. VM 이름이 다르면 "u-server" 두 곳 수정. (docs/01 §20-2 #20) -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>local.utm-autostart</string>
+  <key>ProgramArguments</key><array>
+    <string>/bin/zsh</string><string>-c</string>
+    <string>U=/Applications/UTM.app/Contents/MacOS/utmctl; for i in {1..12}; do $U status "u-server" 2>/dev/null | grep -q started &amp;&amp; exit 0; $U start "u-server"; sleep 10; done; exit 1</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>/tmp/utm-autostart.log</string>
+  <key>StandardErrorPath</key><string>/tmp/utm-autostart.log</string>
+</dict></plist>
