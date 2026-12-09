@@ -892,7 +892,7 @@ flowchart TB
 
 | 감시 | 방법 | 알림 |
 |---|---|---|
-| 서버 생존 | `ops` CronJob 5분마다 healthchecks.io ping | 잠자기 보류(결정 12)로 맥이 잠들 때마다 알림이 오지 않도록 **유예 시간을 길게(예: 6시간)** 설정. "오래 멈춰 있음"만 감지 |
+| 서버 생존 | `ops` CronJob **30분마다** healthchecks.io ping (healthchecks 설정: Period 30분, Grace 6시간 → 약 6시간 30분 동안 신호가 없으면 알림) | 잠자기 보류(결정 12)로 맥이 잠들 때마다 알림이 오지 않도록 **유예 시간을 길게(6시간)** 설정. "오래 멈춰 있음"만 감지 |
 | 외부 접속 | UptimeRobot 5분마다 `/healthz` (**도메인 확보 후**) | 실패 시 메일 |
 | 백업 | 단일 Job 완료 ping (**2단계**) | 26시간 없으면 메일 |
 | VM 디스크 | **VM의 systemd timer**: `/`, `/srv/db`, `/srv/media` 80% | 실패 ping |
