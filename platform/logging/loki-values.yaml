@@ -46,3 +46,6 @@ chunksCache: { enabled: false }
 resultsCache: { enabled: false }
 lokiCanary: { enabled: false }
 test: { enabled: false }
+sidecar:
+  rules: { enabled: false }               # ruler(경보 규칙) 미사용 → API 접근 보조 컨테이너 불필요
+rbac: { namespaced: true }
