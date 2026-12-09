@@ -6,6 +6,12 @@ configs:
     admin.enabled: true
     timeout.reconciliation: 180s        # infra-apps 감시 주기 약 3분
     timeout.reconciliation.jitter: 30s
+    # Ingress는 ClusterIP 전용이라 외부 주소(status.loadBalancer)가 붙지 않음 → 외부 주소 없이도 정상으로 판정
+    resource.customizations.health.networking.k8s.io_Ingress: |
+      hs = {}
+      hs.status = "Healthy"
+      hs.message = "ClusterIP 전용 Ingress (외부 공개는 Cloudflare Tunnel)"
+      return hs
   params:
     server.insecure: true               # TLS는 port-forward 구간에서 불필요 (외부 공개 없음)
 dex:
