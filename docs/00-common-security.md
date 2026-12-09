@@ -1,4 +1,4 @@
-# 00. 보안 기준 v3.6 (A안 v3.6 기준)
+# 00. 보안 기준 v3.7 (A안 v3.7 기준)
 
 > 상태 표기: ✅ 적용됨(날짜) · ⏳ 구축 시 적용 · 📝 운영 절차
 > 세부 설계(통신 표, 권한 모델, 백업)는 [01-plan-a](01-plan-a-k3s-nginx-argocd.md)가 기준입니다. 이 문서와 다르면 01이 우선합니다.
@@ -146,7 +146,7 @@ Tailscale은 iptables `ts-input` 체인에서 `-i tailscale0 -j ACCEPT`로 **tai
 ## 6. PostgreSQL (⏳)
 
 - ClusterIP만 사용하고, backend·migration Job에서만 접근합니다 (NetworkPolicy). backup은 2단계
-- 계정 분리: `postgres`(관리) / `<svc>_owner`(migration) / `<svc>_app`(runtime) / `<svc>_read`(에이전트 조회: `pg_read_all_data`, 읽기 전용 트랜잭션, 30초 제한, `127.0.0.1`에서만) / (`backup`은 2단계)
+- 계정 분리: `postgres`(관리) / `<svc>_owner`(migration) / `<svc>_app`(runtime) / `<svc>_read`(에이전트 조회: public 스키마 SELECT만, `pg_authid` 불가, 읽기 전용 트랜잭션, 30초 제한, `127.0.0.1`에서만) / (`backup`은 2단계)
 - 마이그레이션: 에이전트가 코드로 작성 → 태그 배포 때 migration Job이 owner 계정으로 실행. owner 비밀번호는 에이전트에게 주지 않음. 되돌릴 수 없는 변경은 관리자 승인 + 수동 백업 후 ([01 §8-5](01-plan-a-k3s-nginx-argocd.md))
 - 데이터는 `/srv/db` (VM 안의 고정 크기 loop 파일시스템), 정적 local PV, `Retain`
 - 관리자 직접 접속: Tailscale + `kubectl port-forward`. 에이전트는 자기 서비스 DB에 `<svc>_read`로만

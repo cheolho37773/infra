@@ -1,8 +1,8 @@
-# 추천안 A (v3.6) ⭐ 선택됨: GitOps 표준형
+# 추천안 A (v3.7) ⭐ 선택됨: GitOps 표준형
 
 > **k3s + NGINX Ingress Controller + GitHub Actions(CI) + ArgoCD(CD) + Cloudflare Tunnel + Garage(NAS) + Loki(로그)**
 >
-> 상태: **설계 단계 (구축 지시 전)** · 보안 기준: [00-common-security.md](00-common-security.md) · NAS: [04-nas-storage.md](04-nas-storage.md)
+> 상태: **구축 진행 중** (2026-12-09 시작. 단계 1~5, 7~10 완료, 6·11은 보류) · 구축 기록: §20 · 보안 기준: [00-common-security.md](00-common-security.md) · NAS: [04-nas-storage.md](04-nas-storage.md)
 
 ## 0. 변경 이력
 
@@ -17,6 +17,7 @@
 | v3.4 | 2026-12-07 | 사용자 결정 반영: **배포 태그 방식**. 서비스 저장소에 `vX.Y.Z` 태그를 push했을 때만 이미지 빌드와 버전 반영. main push는 테스트만. 이미지는 태그 + digest로 고정, 더 높은 버전일 때만 반영, 태그 덮어쓰기·삭제 금지. Codex 검수 반영: 레지스트리 조회 오류와 "없음" 구분, 같은 커밋 재실행 시 값 반영만 재시도, 반영 단계는 시도마다 최신 main에서 재계산, **역대 최고 버전보다 높을 때만 반영**(롤백 유지), 선행 0 금지 |
 | v3.5 | 2026-12-09 | 사용자 결정 반영: 저장소 이름 `infra-apps`. **에이전트의 DB 마이그레이션**(코드로 작성 → 태그 배포 때 migration Job이 owner 계정으로 실행, 결과는 Job 로그·이력 테이블로 확인, 결정 17). **에이전트의 DB 읽기 허용**(서비스별 읽기 전용 DB 계정 + 자기 namespace port-forward, 결정 15), **에이전트의 로그 분석 허용**(Loki + Alloy, 서비스별 tenant, 서비스마다 조회 전용 log-proxy, 결정 16), `kubectl top`(k3s 내장 metrics-server) 허용. `/srv/logs` loop 5GiB 추가 |
 | v3.6 | 2026-12-09 | 사용자 결정 반영: **비밀값 원본은 `.env` 파일**(git에 올리지 않음)로 관리하고, 서버 전달은 지금처럼 **kubeseal로 봉인한 SealedSecret을 git 경유**(A 방식 유지). **비밀번호 관리자는 필수 아님**: 원본은 관리자 맥 + 서버 2곳, 암호화 USB 사본은 선택(2단계 백업 도입 시 필수). Sealed Secrets 공개 인증서를 `infra-apps`에 게시 (§9-4, 결정 18) |
+| v3.7 | 2026-12-09 | **구축 중 발견 사항 반영** (§20): AppArmor 컨테이너 프로필 보정, 에이전트 조회 계정을 `pg_read_all_data` → **public 스키마 SELECT**로 축소(pg_authid 노출 방지), pg_hba 서비스 DB만, PostgreSQL startupProbe, Loki rules 사이드카 끔, ArgoCD Ingress 상태 판정·차트 NetworkPolicy 끔, 플랫폼 namespace 들어오는 통신 제한, Garage 16GiB, heartbeat 30분, loop sparse 방지 |
 
 ### Codex 2차 검수 반영표
 
@@ -530,7 +531,7 @@ jobs:
 | namespace 범위 | 다른 namespace, 클러스터 리소스 | ArgoCD AppProject, admission | 🔒 강함 |
 | 서비스 간 격리 (git) | app1 에이전트가 app2 값 변경 (→ app2 코드로 app2 DB·로그 접근 가능) | values-check (브랜치 이름 기준) | ⚠️ **실수 방지만** (단일 계정이므로 보안 경계 아님, 결정 5) |
 | 클러스터 직접 조작 | `kubectl apply/edit/delete`, Secret 조회, exec | RBAC 읽기 전용(+ 자기 namespace port-forward) + ArgoCD selfHeal | 🔒 강함 |
-| DB 직접 쓰기 (에이전트 계정) | 에이전트가 받은 DB 계정으로 쓰기·DDL | `<svc>_read`: `pg_read_all_data`만, `default_transaction_read_only`, 접속 위치 `127.0.0.1`(port-forward)만 | 🔒 강함 (단, 앱 코드를 통한 쓰기는 원래 가능, §8-1) |
+| DB 직접 쓰기 (에이전트 계정) | 에이전트가 받은 DB 계정으로 쓰기·DDL | `<svc>_read`: public 스키마 테이블 SELECT만(시스템 카탈로그 `pg_authid` 불가), `default_transaction_read_only`, 접속 위치 `127.0.0.1`(port-forward)만 | 🔒 강함 (단, 앱 코드를 통한 쓰기는 원래 가능, §8-1) |
 | 다른 서비스 로그 직접 조회 | app1 에이전트가 자기 kubeconfig로 app2 로그 조회 | Loki 멀티 tenant + tenant가 고정된 log-proxy + Loki NetworkPolicy(log-proxy와 Alloy만 허용) | 🔒 강함 (git 경유 침범은 별개: 서비스 간 격리(git) 행) |
 
 **전제 (필수): 에이전트 실행 환경에서 관리자 자격 증명을 분리합니다.** 에이전트가 사용자 맥에서 돌면서 아래 파일에 접근할 수 있으면 위의 경계가 모두 무의미해집니다.
@@ -617,10 +618,12 @@ spec:
 A=system:serviceaccount:svc-app1:agent-app1
 for ns in svc-app1 svc-app2 kube-system; do
   for v in "get pods" "get pods/log" "get pods.metrics.k8s.io" "create pods/portforward" "get secrets" "create pods/exec" "create pods/attach" "patch deployments" "delete pods"; do
-    printf '%-12s %-26s ' $ns "$v"; kubectl auth can-i $v -n $ns --as=$A
+    printf '%-12s %-26s ' $ns "$v"; kubectl auth can-i ${=v} -n $ns --as=$A   # zsh는 ${=v}, bash는 $v
   done
 done
-kubectl auth can-i create pods/portforward -n logging --as=$A    # no
+# port-forward는 하위 리소스 표기로 확인 ("create pods/portforward" 표기는 kubectl이 no로 잘못 답함, 2026-12-09 확인)
+kubectl auth can-i create pods --subresource=portforward -n svc-app1 --as=$A   # yes
+kubectl auth can-i create pods --subresource=portforward -n logging --as=$A    # no
 # 기대값: svc-app1의 get pods, get pods/log, get pods.metrics.k8s.io, create pods/portforward만 yes. 나머지는 전부 no
 ```
 
@@ -652,13 +655,16 @@ kubectl auth can-i create pods/portforward -n logging --as=$A    # no
 ```sql
 -- DB 초기화 스크립트 (ConfigMap, sync-wave -2). 비밀번호는 관리자 SealedSecret(app1-db)의 READ_PASSWORD
 CREATE ROLE app1_read LOGIN PASSWORD :'read_password' CONNECTION LIMIT 2;
-GRANT pg_read_all_data TO app1_read;                       -- 이 서비스 PostgreSQL 안의 모든 테이블 SELECT만
+-- pg_read_all_data는 사용하지 않음: pg_authid(비밀번호 해시)까지 읽힘 (2026-12-09 구축 시험에서 확인, §20)
+GRANT USAGE ON SCHEMA public TO app1_read;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO app1_read;
+ALTER DEFAULT PRIVILEGES FOR ROLE app1_owner IN SCHEMA public GRANT SELECT ON TABLES TO app1_read;  -- 이후 생기는 테이블도
 ALTER ROLE app1_read SET default_transaction_read_only = on;
 ALTER ROLE app1_read SET statement_timeout = '30s';         -- 무거운 조회가 서비스를 느리게 하지 않게
 ALTER ROLE app1_read SET idle_in_transaction_session_timeout = '60s';
 ```
-- `pg_hba.conf`: `app1_read`는 **`127.0.0.1/32`에서만, scram-sha-256으로** 접속 허용 (port-forward는 파드 안의 localhost로 들어옴). 파드 네트워크에서 오는 `app1_read` 접속은 거부 → 앱 코드가 이 계정을 쓰지 못함. HBA는 **첫 번째로 일치한 규칙**을 쓰므로 `app1_read` 거부 규칙을 일반 허용 규칙보다 위에 두고, `trust` 규칙은 두지 않음
-- `default_transaction_read_only`·`statement_timeout`은 접속한 사용자가 세션에서 바꿀 수 있는 **기본값**입니다. 실제 쓰기 차단은 **객체 권한**(`pg_read_all_data`만 부여, 쓰기 권한 없음)이 담당합니다
+- `pg_hba.conf`: `app1_read`는 **서비스 DB(`app1`)에만, `127.0.0.1/32`·`::1`에서만, scram-sha-256으로** 접속 허용 (port-forward는 파드 안의 localhost로 들어옴). 파드 네트워크에서 오는 `app1_read` 접속은 거부 → 앱 코드가 이 계정을 쓰지 못함. HBA는 **첫 번째로 일치한 규칙**을 쓰므로 `app1_read` 거부 규칙을 일반 허용 규칙보다 위에 두고, `trust` 규칙은 두지 않음
+- `default_transaction_read_only`·`statement_timeout`은 접속한 사용자가 세션에서 바꿀 수 있는 **기본값**입니다. 실제 쓰기 차단은 **객체 권한**(SELECT만 부여)이 담당합니다. `BEGIN READ WRITE` 후 INSERT도 "permission denied"로 거부됨을 확인
 - port-forward 권한은 자기 namespace의 **모든 파드·포트**에 적용됩니다(RBAC로 대상 제한 어려움). backend·frontend에도 연결할 수 있으나, 이는 에이전트가 이미 가진 권한(§8-1) 범위 안이라 수용
 - 이미 초기화된 DB(초기화 스크립트가 다시 실행되지 않음)에 추가할 때는 관리자가 같은 SQL을 수동 실행
 - 비밀번호 교체: 관리자가 `ALTER ROLE` + SealedSecret 갱신 + 에이전트 `~/.pgpass` 교체
@@ -806,7 +812,7 @@ seal_one() {
 | 항목 | 설정 |
 |---|---|
 | 이미지 | `postgres:18.x` 고정. 마운트 경로 `/var/lib/postgresql` (PGDATA는 `/var/lib/postgresql/18/docker`) |
-| 계정 | `postgres`(관리, 앱 미사용) / `<svc>_owner`(migration) / `<svc>_app`(runtime, DML) / **`<svc>_read`(에이전트 조회, §8-5)** / (2단계: `backup`(`pg_read_all_data`)) |
+| 계정 | `postgres`(관리, 앱 미사용, 소켓 peer만) / `<svc>_owner`(migration) / `<svc>_app`(runtime, DML) / **`<svc>_read`(에이전트 조회: public 스키마 SELECT, §8-5)** / (2단계: `backup`(`pg_read_all_data`)) |
 | 접속 제한 (`pg_hba.conf`) | `<svc>_owner`, `<svc>_app`: 파드 네트워크(scram-sha-256). `<svc>_read`: `127.0.0.1/32`만. `postgres`: local 소켓만 |
 | 비밀번호 | 관리자가 온보딩 때 생성해 SealedSecret으로 봉인 (owner, app, read 3개) (`svc-<svc>`용. `backup` 계정과 그 Secret은 2단계) |
 | 튜닝 | `shared_buffers=128MB`, `max_connections=30`, limit 512MiB |
@@ -1017,3 +1023,48 @@ flowchart LR
 - k3s 내장 metrics-server가 켜져 있는지(`--disable metrics-server` 아님) 확인
 - 공식 postgres 이미지에서 사용자 지정 `pg_hba.conf` 적용 방식(`hba_file` 설정 또는 초기화 스크립트)과 port-forward 접속의 출발 주소가 `127.0.0.1`(IPv6면 `::1`)인지 실측
 - migration Job이 실패했을 때 ArgoCD가 이후 wave를 진행하지 않는지, 다음 sync에서 Job을 다시 만드는지(`BeforeHookCreation`) 시험
+
+## 20. 구축 기록 (2026-12-09)
+
+### 20-1. 단계별 결과
+| 단계 | 결과 | 비고 |
+|---|---|---|
+| 0 | ⏳ 일부 | FileVault·VM 자동 시작 설정 완료(사용자). **호스트 맥 재부팅 후 VM 자동 기동 시험은 미실시** |
+| 1 | ✅ | loop db 10G·media 20G·logs 5G, k3s 마운트 의존(누락 시 k3s 시작 실패 확인), journald, unattended-upgrades, ufw, Tailscale ACL(`tag:server`, 22·6443만) |
+| 2 | ✅ | k3s v1.37.3+k3s1. 파드 DNS·인터넷·Service 통신 정상 |
+| 3 | ✅ | Sealed Secrets 2.22.0, 키·인증서 `~/.infra-secrets/`, 인증서 `infra-apps` 게시, 봉인·복호화 시험 |
+| 4 | ✅ | ArgoCD 10.20.6(v3.6.4), default project 잠금, 루트 앱 `platform/apps` |
+| 5 | ✅ | admission 정책 2개(거부 메시지 확인), F5 NGINX Ingress 2.9.1 ClusterIP, 외부 포트 닫힘 |
+| 6 | ⏸️ | 도메인 확보 후 |
+| 7 | ✅ | Garage v2.6.0, 서명 없음 403·유효 200·만료 400·다른 버킷 403 |
+| 8 | ✅ | heartbeat 30분(CronJob), VM 디스크 80% 감시(systemd timer, 즉시 `/fail`) |
+| 8-1 | ✅ | Loki 7.7.0 + Alloy 1.16.0, tenant 강제, 앱 파드 → Loki 차단 |
+| 9 | ✅ (⑩ 일부) | ①~⑨, ⑪~⑬ 통과. ⑩은 deploy-bot 인증 실패 → 워크플로 실패 확인. **GHCR 인증 오류·버전 비교 오류 주입은 미실시** |
+| 10 | ✅ | NetworkPolicy 허용·차단 9개 + 플랫폼 namespace 들어오는 통신, RBAC 실제 요청 시험 |
+| 11 | ⏸️ | 2단계 (백업) |
+
+### 20-2. 계획과 달라진 점 (구축 중 발견)
+| # | 발견 | 조치 |
+|---|---|---|
+| 1 | `mkfs.ext4`가 이미지 파일에 discard(구멍 뚫기)를 해서 `fallocate` 예약이 풀림(sparse). 주간 `fstrim`도 같은 효과 | `mkfs.ext4 -E nodiscard`, fstab `X-fstrim.notrim`, 스크립트에 sparse 검사 (`bootstrap/01-os.sh`) |
+| 2 | **Ubuntu 26.04 AppArmor**: 컨테이너 프로세스 라벨이 `cri-containerd.apparmor.d//&unconfined`(스택)라 containerd 기본 프로필의 시그널 규칙과 불일치 → 컨테이너 안 프로세스 간 시그널 거부. PostgreSQL 래치(SIGURG)·종료가 멈추고 helm 등도 영향 | containerd 기본 프로필(v2.3 템플릿) + 스택 라벨 peer 시그널·ptrace 허용 규칙을 `/etc/apparmor.d/cri-containerd.apparmor.d`로 설치 (부팅 시 k3s보다 먼저 로드). 다른 제한은 원본과 동일 (`bootstrap/apparmor-cri-containerd`) |
+| 3 | `pg_read_all_data`가 `pg_authid`(비밀번호 해시) 조회까지 허용 | 에이전트 조회 계정은 public 스키마 SELECT + 기본 권한으로 변경, 기존 DB는 수동 SQL 적용 (§8-5) |
+| 4 | PostgreSQL 최초 초기화 중 liveness가 컨테이너를 종료 | startupProbe(최대 10분), 종료 유예 60초 |
+| 5 | Garage `-c 16G` = 16GB(14.9GiB) | `-c 16GiB` |
+| 6 | Garage 만료 서명은 403이 아니라 400 | 기대값 수정 (거부는 동일) |
+| 7 | Alloy hostPath 방식 불필요 | `loki.source.kubernetes`(API) 방식, `logging` PSS baseline |
+| 8 | Loki 차트의 rules 사이드카가 API 접근 시도(NetworkPolicy 차단으로 재시작 반복) + ClusterRole | 사이드카 끔(ruler 미사용), RBAC namespace 범위 |
+| 9 | ArgoCD가 외부 주소 없는 Ingress를 Progressing으로 판정 | Ingress 상태 판정 사용자 정의(ClusterIP 전용) |
+| 10 | ArgoCD 차트 기본 NetworkPolicy가 argocd-server를 전체 허용 | 차트 정책 끔, `platform/netpol`의 "같은 namespace만"으로 통일 (argocd, ingress) |
+| 11 | buildx 기본 provenance가 이미지 인덱스를 만들어 `.Image` 라벨 조회가 달라짐 | `provenance: false`, `sbom: false` |
+| 12 | `kubectl auth can-i create pods/portforward`가 no로 잘못 답함 | `--subresource=portforward` 표기 사용 (§8-4) |
+| 13 | `gh pr merge --auto`를 PR 생성 직후 호출하면 자동 머지가 걸리지 않는 경우가 있음 | 에이전트 절차: PR 생성 후 `gh pr merge --auto --squash`가 성공했는지(`autoMergeRequest`) 확인 |
+| 14 | healthchecks.io 설정(사용자): Period 30분, Grace 6시간 | heartbeat CronJob 30분 |
+| 15 | 호스트 맥 잠자기 동안 VM이 멈춘 흔적(커널 soft lockup 378초) | 결정 12(잠자기 보류)의 예상 영향. 서비스·ArgoCD는 깨어난 뒤 정상 |
+
+### 20-3. 남은 일
+- 호스트 맥 재부팅 → VM·k3s 자동 기동 시험 (단계 0), VM 재부팅 후 AppArmor 프로필이 k3s보다 먼저 로드되는지 확인
+- ⑩ 오류 주입 나머지 (GHCR 인증 오류, 버전 비교 오류)
+- 에이전트 연결 전: 격리 방식 결정(결정 11) + §8-2 우회 시험, 에이전트용 fine-grained PAT, `agent-sample` kubeconfig·`sample_read` 비밀번호 전달 (관리자 맥 `~/.infra-secrets/`에 준비됨)
+- 미디어 정리 CronJob: 실제 미디어를 쓰는 서비스부터 (샘플은 미디어 기능 없음)
+- 구축 완료 후 `jason` NOPASSWD sudo 유지 여부 결정
