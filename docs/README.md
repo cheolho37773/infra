@@ -1,0 +1,106 @@
+# u-server 인프라 설계 문서
+
+> 최종 갱신: 2026-12-09 · 대상 서버: `u-server` (Intel 맥북 위 Ubuntu VM)
+> **선택된 안: A안 v3.6** · 상태: **설계 단계 (구축 지시 전)** · 계획은 Codex 검수 후 진행
+
+## 문서 목록
+
+| 파일 | 내용 | 상태 |
+|---|---|---|
+| [01-plan-a-k3s-nginx-argocd.md](01-plan-a-k3s-nginx-argocd.md) | **A안 v3.6 (선택)**: k3s + NGINX Ingress + GitHub Actions + ArgoCD + Cloudflare Tunnel + Loki | ✅ **v3.6 Codex 승인** |
+| [00-common-security.md](00-common-security.md) | 보안 기준 v3.6 (현재 상태 / 목표 분리) | ✅ v3.6 Codex 승인 |
+| [04-nas-storage.md](04-nas-storage.md) | NAS = 서비스별 미디어 저장소 (Garage) v3.3 | ✅ v3.3 Codex 승인 |
+| [02-plan-b-k3s-traefik-actions.md](02-plan-b-k3s-traefik-actions.md) | B안 (참고용, 미선택) | v1, 갱신하지 않음 |
+| [03-plan-c-k3s-jenkins.md](03-plan-c-k3s-jenkins.md) | C안 (참고용, 미선택) | v1, 갱신하지 않음 |
+
+## 1. 요구사항
+
+| 구분 | 내용 |
+|---|---|
+| 서버 | Intel 맥북(i5-1038NG7, 500GB, **서버 전용**) 위 Ubuntu 26.04 VM, amd64, 4 vCPU / 11GiB / 275GB |
+| 서비스 구성 | 서비스마다 백엔드(Node 또는 Java) + 프론트엔드(주로 Node 빌드) + PostgreSQL |
+| 실행 | 모두 컨테이너 이미지로 실행 (k3s, containerd) |
+| 외부 공개 | Cloudflare (도메인, Tunnel) |
+| NAS | 한 곳(Garage)에서 서비스별 **미디어 파일** 저장소를 분리 |
+| 배포 | GitHub Actions(CI) + ArgoCD(CD). **서비스별 AI 에이전트가 git을 통해 배포** |
+| 기타 | nginx 활용, 보안 필수, 이후 CI/CD 자동화 확장 |
+
+## 2. 결정 기록
+
+| 날짜 | 결정 |
+|---|---|
+| 2026-12-04 | 세 안 중 **A안** 선택 |
+| 2026-12-04 | 저장소 분리: `infra`(플랫폼, 사용자만) / `infra-apps`(서비스 배포 매니페스트) |
+| 2026-12-04 | 배포 주체: 서비스별 에이전트 (클러스터 쓰기 권한 없이 git으로만. v3.4부터: 배포 태그 push → 값 파일 → ArgoCD) |
+| 2026-12-04 | NAS 의미: 서비스가 업로드한 미디어 파일 저장소 (S3, SMB/NFS 아님) |
+| 2026-12-04 | Linux `dev` 계정 대신 k8s 읽기 전용 kubeconfig로 권한 분리 |
+| 2026-12-04 | 프로세스: 계획 → **Codex 검수** → 사용자 승인 → 구축 |
+| 2026-12-04 | 에이전트 수정 범위 축소: **값 파일만**(이미지 태그, env, replicas, 크기, 앱 Secret). 구조는 관리자 Helm 차트로 고정 |
+| 2026-12-04 | GitHub 계정은 사용자 계정 하나 → git 단계의 서비스 간 격리는 제공하지 않음 (플랫폼 보호와 실수 방지만). 에이전트는 저장소를 지정한 fine-grained PAT 사용 |
+| 2026-12-04 | GitHub 저장소는 **공개** |
+| 2026-12-04 | A안 v3.1 **Codex 승인** (1차 재작업 → 2차 재작업 → 3차 조건부 승인 → 확인 검수 승인) |
+| 2026-12-04 | **백업 Job 2단계로 연기** (실제 데이터가 생기는 첫 서비스 전에 도입 권장) |
+| 2026-12-04 | 도메인 없음 → Cloudflare 공개는 도메인 확보 후. 서비스 미정 → 샘플 서비스로 검증 |
+| 2026-12-04 | 추가 가상 디스크 없음 → VM 안의 고정 크기 loop 파일시스템. 별도 macOS 계정 없음 → 에이전트 격리는 컨테이너/도구 설정 중 선택 |
+| 2026-12-05 | **호스트 맥 잠자기 끄기 보류** (맥이 잠들면 서비스가 멈추는 것을 수용) |
+| 2026-12-05 | **DB와 NAS는 VM 안에서 해결**: db 10GiB, media 20GiB, VM 전체 약 70GiB (호스트 저장소 500GB, 소규모 서비스) |
+| 2026-12-05 | 호스트 맥(500GB)은 **서버 전용** → 호스트 공간 확인·감시 불필요 |
+| 2026-12-05 | A안 **v3.3 Codex 승인** (구축 차단 사항 없음) |
+| 2026-12-07 | **배포 태그 방식**: 서비스 저장소에 `vX.Y.Z` 태그를 push했을 때만 빌드·배포. 태그 없는 push는 테스트만 |
+| 2026-12-07 | A안 **v3.4 Codex 승인** (조건부 승인 2회 → 보완 → 승인) |
+| 2026-12-09 | 저장소 이름 `infra-apps` → **`infra-apps`** |
+| 2026-12-09 | 에이전트 권한 확대: **DB 읽기**(읽기 전용 계정), **DB 마이그레이션**(코드 → 태그 배포 → migration Job), **로그 분석**(Loki, 서비스별 tenant), `kubectl top` |
+| 2026-12-09 | A안 **v3.5 Codex 승인** (조건부 승인 1회: git 경유 서비스 간 침범은 보장 범위 밖임을 명시 → 승인) |
+| 2026-12-09 | GitHub 계정 `cheolho37773`, 플랫폼 저장소 이름 **`infra`** (공개, secret scanning·push protection 켬) |
+| 2026-12-09 | 비밀값 원본은 **`.env`**(git에 안 올림), 서버 전달은 **봉인(SealedSecret) 후 git 경유 유지**. **비밀번호 관리자 안 씀**, 암호화 USB 사본은 선택(2단계 백업 때 필수) |
+| 2026-12-09 | A안 **v3.6 Codex 승인** (조건부 승인 1회: 복구 시나리오·봉인 예제 보완 → 승인) |
+
+## 3. 현재 서버 상태
+
+| 항목 | 상태 |
+|---|---|
+| 가상화 | Apple Virtualization VM, 호스트 맥이 잠들거나 꺼지면 함께 멈춤 |
+| VM 네트워크 | `192.168.64.2` (호스트 NAT), 집 LAN에서 직접 접근 불가 |
+| Tailscale | `u-server` = `100.83.162.35` (`ssh u-server`) |
+| 설치된 도구 | tailscale만 (docker, k3s, nginx, cloudflared 없음) |
+| SSH | ✅ 강화 (2026-12-04): 공개키만, root 차단, `AllowUsers jason` |
+| 방화벽 | ✅ ufw 활성 (2026-12-04): 들어오는 연결 차단, SSH는 Tailscale과 호스트 맥(192.168.64.1)만 |
+| 주의 | Tailscale `ts-input`이 tailnet 트래픽을 ufw보다 먼저 허용 → tailnet 제한은 Tailscale ACL로 |
+
+## 4. A안 v3.6 한눈에 보기
+
+```mermaid
+flowchart LR
+    U["사용자"] -->|HTTPS| CF["Cloudflare<br/>DNS · TLS · WAF"]
+    CF -->|Tunnel| CFD["cloudflared"]
+    CFD --> NGX["NGINX Ingress<br/>(ClusterIP)"]
+    NGX -->|"/"| FE["frontend"]
+    NGX -->|"/api"| BE["backend"]
+    NGX -->|"media. (서명된 GET)"| NAS
+    BE --> DB[("PostgreSQL<br/>서비스별")]
+    BE --> NAS[("Garage<br/>서비스별 버킷")]
+
+    AG["🤖 서비스 에이전트"] -->|"배포 태그 push (vX.Y.Z)"| CI["GitHub Actions"]
+    CI -->|이미지| GHCR[("GHCR")]
+    CI -->|"더 높은 버전이면 tag+digest 커밋"| APPS["infra-apps<br/>(값 파일)"]
+    CHART["infra/charts/service<br/>(관리자 템플릿)"] --> ARGO
+    ARGO["ArgoCD"] -->|감시| APPS
+    ARGO -->|"차트 + 값 → schema 검증 → svc 범위 동기화"| FE & BE
+```
+
+## 5. 저장소 구조
+
+```
+infra/            # 이 저장소: 플랫폼 + 서비스 차트(charts/) + 온보딩(tenants/) + 문서. 사용자만 수정
+infra-apps/       # 서비스별 값 파일(apps/<svc>/*.yaml). deploy-bot·에이전트가 수정
+<svc>-frontend/, <svc>-backend/   # 서비스 코드 저장소
+```
+자세한 구조는 [01 §3](01-plan-a-k3s-nginx-argocd.md)을 보세요.
+
+## 6. 다음 단계
+
+1. ✅ v3.4 (배포 태그 방식) Codex 승인 (2026-12-07)
+1. ✅ v3.5 (에이전트 DB 읽기·마이그레이션·로그 분석) Codex 승인 (2026-12-09)
+1. ✅ v3.6 (비밀값 원본 `.env`, 비밀번호 관리자 안 씀) Codex 승인 (2026-12-09)
+2. 구축 전 사용자 확인: u-server 온라인 상태. 에이전트 격리 방식은 구축 단계 9 전까지. 도메인과 실제 서비스는 구축 후 결정해도 됨 (샘플 서비스로 진행)
+3. 사용자의 구축 지시 → [01 §17](01-plan-a-k3s-nginx-argocd.md) 순서로 구축 (단계 6, 11은 보류)

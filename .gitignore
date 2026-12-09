@@ -1,0 +1,13 @@
+# 비밀값 원본은 절대 커밋하지 않음 (docs/01 §9-4)
+.env
+.env.*
+!.env.example
+*.pem
+!**/sealed-secrets-cert.pem
+*.key
+kubeconfig*
+*.kubeconfig
+
+# 로컬 도구
+.idea/
+.DS_Store

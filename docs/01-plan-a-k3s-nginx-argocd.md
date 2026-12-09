@@ -1,0 +1,1019 @@
+# 추천안 A (v3.6) ⭐ 선택됨: GitOps 표준형
+
+> **k3s + NGINX Ingress Controller + GitHub Actions(CI) + ArgoCD(CD) + Cloudflare Tunnel + Garage(NAS) + Loki(로그)**
+>
+> 상태: **설계 단계 (구축 지시 전)** · 보안 기준: [00-common-security.md](00-common-security.md) · NAS: [04-nas-storage.md](04-nas-storage.md)
+
+## 0. 변경 이력
+
+| 버전 | 날짜 | 내용 |
+|---|---|---|
+| v1 | 2026-12-04 | 최초 작성 |
+| v2 | 2026-12-04 | Codex 1차 검수 19건 반영, 저장소 분리, 에이전트 배포, NAS = 미디어 |
+| v3 | 2026-12-04 | Codex 2차 검수 19건 반영. **에이전트 수정 범위를 값 파일로 축소**(관리자 Helm 차트 + values schema), 단일 GitHub 계정과 공개 저장소 전제 반영, ApplicationSet → 서비스별 정적 Application, 백업 단일 Job과 보존 기간 통일 |
+| v3.1 | 2026-12-04 | Codex 3차 검수(조건부 승인)의 필수 수정 4건 + 보완 4건 반영: 컴포넌트별 값 구조와 최종 schema, 관리자 고정값 확장(저장소 주소·런타임·SSR·마이그레이션 명령), 앱 SealedSecret을 차트가 이름 고정으로 생성, 복구 모드에 플랫폼 백업 정지 포함, deploy-bot 인증·재시도·최신성 재확인, NAT 검사 수정, PV claimRef, 복원 날짜 경계 |
+| v3.2 | 2026-12-04 | 사용자 결정 반영: **백업 Job 2단계로 연기**, 도메인 없음 → Cloudflare 공개 단계 연기, 서비스 미정 → 샘플 서비스로 검증, 추가 가상 디스크 없음 → VM 안의 고정 크기 loop 파일시스템, 별도 macOS 계정 없음 → 에이전트는 컨테이너 또는 도구 설정으로 격리(선택 대기) |
+| v3.3 | 2026-12-05 | 사용자 결정 반영: **호스트 맥 잠자기 끄기 보류**(가용성 위험 수용, 감시 알림 완화), **DB와 NAS는 VM 안에서 해결**(소규모 서비스 기준으로 loop 크기 확정: db 10GiB, media 20GiB, VM 전체 약 70GiB), 호스트 맥(500GB)은 **서버 전용**이라 호스트 공간 위험은 낮음 → 호스트 확인·감시 항목 삭제, loop 온라인 확장 절차 |
+| v3.4 | 2026-12-07 | 사용자 결정 반영: **배포 태그 방식**. 서비스 저장소에 `vX.Y.Z` 태그를 push했을 때만 이미지 빌드와 버전 반영. main push는 테스트만. 이미지는 태그 + digest로 고정, 더 높은 버전일 때만 반영, 태그 덮어쓰기·삭제 금지. Codex 검수 반영: 레지스트리 조회 오류와 "없음" 구분, 같은 커밋 재실행 시 값 반영만 재시도, 반영 단계는 시도마다 최신 main에서 재계산, **역대 최고 버전보다 높을 때만 반영**(롤백 유지), 선행 0 금지 |
+| v3.5 | 2026-12-09 | 사용자 결정 반영: 저장소 이름 `infra-apps`. **에이전트의 DB 마이그레이션**(코드로 작성 → 태그 배포 때 migration Job이 owner 계정으로 실행, 결과는 Job 로그·이력 테이블로 확인, 결정 17). **에이전트의 DB 읽기 허용**(서비스별 읽기 전용 DB 계정 + 자기 namespace port-forward, 결정 15), **에이전트의 로그 분석 허용**(Loki + Alloy, 서비스별 tenant, 서비스마다 조회 전용 log-proxy, 결정 16), `kubectl top`(k3s 내장 metrics-server) 허용. `/srv/logs` loop 5GiB 추가 |
+| v3.6 | 2026-12-09 | 사용자 결정 반영: **비밀값 원본은 `.env` 파일**(git에 올리지 않음)로 관리하고, 서버 전달은 지금처럼 **kubeseal로 봉인한 SealedSecret을 git 경유**(A 방식 유지). **비밀번호 관리자는 필수 아님**: 원본은 관리자 맥 + 서버 2곳, 암호화 USB 사본은 선택(2단계 백업 도입 시 필수). Sealed Secrets 공개 인증서를 `infra-apps`에 게시 (§9-4, 결정 18) |
+
+### Codex 2차 검수 반영표
+
+| # | 지적 | 반영 |
+|---|---|---|
+| 1 | 브랜치 이름으로 서비스 권한을 판단함 | §1, §8: 단일 계정이라 **git 단계의 서비스 간 격리는 제공하지 않음**을 명시. path-guard를 보안 경계에서 **실수 방지 검사**로 격하. 실제 경계는 차트 schema, AppProject, 플랫폼 저장소 분리 |
+| 2 | Service 위험 필드(NodePort, externalIPs)를 차단하지 못함 | §5, §9: Service는 **관리자 차트에서만** 생성. 추가로 **ValidatingAdmissionPolicy**로 `svc-*`에서 ClusterIP 외 타입과 externalIPs 거부. "ufw가 NodePort를 막는다"는 문장 삭제 |
+| 3 | DB와 미디어의 보존 기간 불일치 | §12: **모든 백업 세트 30일**, 삭제된 미디어 이력 37일, 시점 복원 절차 |
+| 4 | 복구 순서가 자동 배포와 충돌 | §12-4: **복구 모드**(차트 `mode: recovery`, 자동 동기화 끔), Garage 버킷 재생성과 키 import |
+| 5 | Presigned 만료가 CDN 캐시에 적용되지 않음 | [04 §6](04-nas-storage.md): `media.` 캐시 우회 규칙, `Cache-Control: private, no-store`, 만료 후 재요청 시험 |
+| 6 | Sealed Secrets 키 갱신과 백업 사이 공백 | §12-3: 자동 갱신 끔(`keyrenewperiod: 0`), 수동 갱신 → 백업 → 사용 |
+| 7 | ArgoCD 내부 통신 누락 | §10: 플랫폼 namespace는 **같은 namespace 안의 통신 허용**, 설치 직후 검증 |
+| 8 | 첫 배포에서 PreSync migration이 DB보다 먼저 실행 | §9-3: PreSync 대신 **sync wave** (Secret → DB → migration → 앱) |
+| 9 | 독립 PVC 소유자 불명 | §11: DB PV/PVC는 **관리자 소유** (정적 local PV + 차트의 volumeClaimTemplates) |
+| 10 | 전용 디스크로 막지 못하는 고갈 경로 | §11: UUID 마운트, k3s가 마운트를 기다리게 설정, 기본 StorageClass 해제, ephemeral-storage 제한 |
+| 11 | 시각만으로 백업 순서를 보장 | §12-1: **하나의 Job에서 순차 실행** + 완료 표식 |
+| 12 | GET 전용을 강제하는 설정 없음 | [04 §6](04-nas-storage.md): Cloudflare WAF로 `media.`의 GET 외 메서드 차단, 서명은 **읽기 전용 키** 사용, "Garage가 검증"으로 문구 수정 |
+| 13 | 렌더링 검사와 실제 배포가 다를 수 있음 | §9: 에이전트 파일이 **values YAML뿐**이라 원격 참조나 CRD 스키마 문제가 없음. schema(`additionalProperties: false`)가 ArgoCD 렌더링 시 강제 |
+| 14 | concurrency가 배포 순서를 보장하지 않음 | §7-1: 컴포넌트별 values 파일 분리. (v3.3까지는 "main 최신 SHA" 확인 → **v3.4에서 "역대 최고 버전보다 높을 때만 반영"으로 대체**) |
+| 15 | 읽기 전용 kubeconfig와 실효 권한 혼동 | §8-1: 에이전트는 **자기 서비스의 코드 실행과 데이터 접근 권한을 가진 주체**라고 명시 |
+| 16 | 필수 검사 이름 불일치, 자동 머지 절차 누락 | §7-2: job `name: values-check`, 에이전트 PR의 자동 머지 절차 |
+| 17 | 공개 저장소에서 `pull_request_target` 제약 | §7-2: `pull_request`로 변경 (보안 경계가 아니므로 충분) |
+| 18 | 검증 명령이 보증 범위보다 약함 | §5-3, §8-4: Service/Pod 필드, NAT 규칙, 443과 노드 포트 외부 시험, 동작별 `can-i` |
+| 19 | 파일 크기만으로 처리 자원을 제한 못 함 | [04 §5](04-nas-storage.md): 픽셀·프레임·시간·동시성 제한, 사용자 용량 트랜잭션 예약 |
+
+---
+
+## 1. 전제와 결정 사항
+
+| 항목 | 내용 |
+|---|---|
+| 서버 | Intel 맥북(i5-1038NG7) 위 Ubuntu 26.04 VM, **amd64** (확인 완료), 4 vCPU / 11GiB / 275GB, 단일 노드 |
+| 런타임 | k3s 기본 containerd. "Docker로 띄운다" = 컨테이너 이미지로 실행 |
+| 프론트엔드 | 기본은 정적 빌드 + nginx. SSR이면 Node 런타임 (차트 옵션) |
+| 결정 1 | 저장소 분리: `infra`(플랫폼, 차트, 온보딩) / `infra-apps`(서비스별 **값 파일**) |
+| 결정 2 | 배포 주체 = 서비스별 AI 에이전트. 클러스터 쓰기 권한 없이 git으로만 배포 |
+| 결정 3 | NAS = 서비스가 업로드한 미디어 파일 저장소 (Garage, S3) |
+| **결정 4** | 에이전트 수정 범위 = 컴포넌트별 **이미지 태그, 환경변수, replicas, 크기 프리셋** + **앱 Secret 값(암호문)**. 구조(Service, DB, 저장소, 이미지 저장소 주소, 런타임, SSR 여부, 마이그레이션 명령, 네트워크, 도메인)는 관리자 차트와 관리자 고정값으로 고정 |
+| **결정 5** | GitHub 계정 = **사용자 본인 계정 하나**. 따라서 git 단계의 **서비스 간 격리는 제공하지 않습니다.** 보장하는 경계는 "플랫폼 보호"와 "실수 방지"입니다. |
+| **결정 6** | GitHub 저장소 = **공개**. 공개 운영 규칙은 §18 |
+| **결정 7** | **백업 Job은 아직 만들지 않음** (2단계). §12 설계는 보관만 하고 적용하지 않음. 수용 위험은 §12-0 |
+| **결정 8** | 도메인 없음 → Cloudflare Tunnel과 외부 공개(§17 단계 6)는 **도메인 확보 후**. 그 전까지는 Tailscale + `kubectl port-forward`로만 접근 |
+| **결정 9** | 서비스 미정 → **샘플 서비스 `sample`**(Node 백엔드 + 정적 프론트 + PostgreSQL)로 차트, schema, 배포 흐름 검증 |
+| **결정 10** | 추가 가상 디스크 없음 → **DB와 NAS 모두 VM 안에서 해결**: VM 디스크 안의 고정 크기 loop 파일시스템 (§11). 서비스 규모가 크지 않으므로 **db 10GiB, media 20GiB**로 시작하고 필요하면 온라인 확장. 호스트 맥 저장소는 총 500GB |
+| **결정 11** | 별도 macOS 계정 없음 → 에이전트 격리는 **컨테이너** 또는 **에이전트 도구의 파일 접근 차단** 중 선택 (미결정, §8-2) |
+| **결정 14** | **배포 태그 방식**: 서비스 저장소에 `vX.Y.Z` 형식의 태그를 push했을 때만 GitHub Actions가 이미지를 빌드하고 `infra-apps`의 버전 정보를 수정. 태그 없는 push는 테스트만 하고 배포하지 않음. ArgoCD는 지금처럼 `infra-apps`의 변경만 보고 배포 (§7) |
+| **결정 15** | **에이전트는 자기 서비스 DB를 읽을 수 있음**: 서비스별 읽기 전용 계정 `<svc>_read` + 자기 namespace에서만 `kubectl port-forward`. 쓰기는 지금처럼 앱 코드와 migration으로만 (§8-5) |
+| **결정 16** | **에이전트는 자기 서비스 로그를 분석할 수 있음**: Loki(보관 14일)에 서비스별 tenant로 수집, 에이전트는 자기 namespace의 조회 전용 log-proxy로만 조회. 파드 CPU·메모리는 `kubectl top` (§8-5, §13-1) |
+| **결정 17** | **에이전트는 DB 마이그레이션을 할 수 있음**: 백엔드 저장소에 마이그레이션 파일을 작성하고 태그를 배포하면, 앱보다 먼저 migration Job이 `<svc>_owner` 계정으로 실행. 에이전트는 Job 상태·로그와 이력 테이블로 결과를 확인. owner 비밀번호는 에이전트에게 주지 않음 (§8-5) |
+| **결정 18** | **비밀값 원본 = `.env` 파일** (GitHub에 올리지 않음). 서버 전달은 `.env` 값을 **kubeseal로 봉인 → SealedSecret을 git에 커밋 → ArgoCD 반영**(현재 방식 유지, 에이전트도 앱 비밀값 추가 가능). **비밀번호 관리자는 쓰지 않음**. 백업은 원본 2곳(관리자 맥, 서버) + 선택: 암호화 USB (§9-4) |
+| **결정 13** | 호스트 맥(500GB)은 **서버 전용**으로만 사용 (다른 용도 없음) → 호스트 저장소가 다른 파일로 차는 위험이 없음 |
+| **결정 12** | **호스트 맥 잠자기 끄기는 보류**. 맥이 잠들면 VM도 멈춰 서비스, ArgoCD 동기화, heartbeat가 함께 멈춤 (2026-12-04 실제로 발생). 가용성 위험을 수용하고 감시 알림을 완화 (§13) |
+
+## 2. 구성 요소
+
+| 역할 | 도구 | namespace | 비고 |
+|---|---|---|---|
+| 컨테이너 관리 | **k3s** (버전 고정) | — | `--disable traefik --disable servicelb` |
+| 요청 라우팅 | **F5 NGINX Ingress Controller** | `ingress` | ClusterIP만, snippets 비활성(기본값) |
+| 외부 공개 | **cloudflared** | `ingress` | 원격 관리 터널. **도메인 확보 후** 설치 |
+| CI | **GitHub Actions** | — | 공개 저장소라 실행 시간 무료 |
+| CD | **ArgoCD** (서비스별 정적 Application) | `argocd` | UI 비공개 (Tailscale + port-forward) |
+| 서비스 템플릿 | **Helm 차트 `charts/service`** (관리자 소유) | — | values schema로 에이전트 입력 제한 |
+| 입력 제한 | **ValidatingAdmissionPolicy** (k8s 내장) | — | 차트 밖 우회 방지 (Service 타입 등) |
+| 이미지 | **GHCR** (공개 이미지) | — | pull secret 불필요 |
+| 비밀값 | **Sealed Secrets** (원본은 `.env`, 결정 18) | `kube-system` | 자동 키 갱신 끔, 공개 인증서는 `infra-apps`에 게시 |
+| NAS | **Garage** | `storage` | 서비스별 버킷, 쓰기 키와 읽기 키 분리 |
+| 백업 | ~~단일 백업 Job~~ | — | **2단계 (현재 미적용)**, §12 |
+| 로그 | **Loki**(단일 바이너리, 파일시스템 저장, 멀티 tenant) + **Grafana Alloy**(DaemonSet 수집) | `logging` | 보관 14일, `/srv/logs`. 에이전트는 서비스별 log-proxy로만 조회 (§13-1) |
+| 자원 지표 | k3s 내장 **metrics-server** | `kube-system` | `kubectl top` |
+| 감시 | healthchecks.io (heartbeat). UptimeRobot은 도메인 확보 후 | `ops` | 무료 |
+
+> 커뮤니티판 `kubernetes/ingress-nginx`는 2026년 3월에 지원이 종료되었습니다. 여기서 말하는 NGINX는 **F5/NGINX의 `nginx-ingress`** 입니다. 모든 구성 요소는 버전을 고정합니다.
+
+## 3. 저장소 구조
+
+```
+infra/                             ← 사용자만 수정 (에이전트 토큰에서 제외, §8-2)
+├── docs/
+├── bootstrap/                     # OS 설정, loop 마운트, k3s 설치, VM 디스크 감시(systemd timer)
+├── charts/service/                # ★ 서비스 공통 Helm 차트 (관리자 템플릿)
+│   ├── values.schema.json         #   에이전트가 쓸 수 있는 키와 값 범위
+│   └── templates/                 #   Deployment, StatefulSet(PG), Service, Ingress,
+│                                  #   migration Job, ServiceAccount, cleanup CronJob, log-proxy
+├── platform/                      # nginx-ingress, cloudflared, argocd, sealed-secrets,
+│                                  # storage(garage), logging(loki, alloy), ops, admission-policies (backup은 2단계)
+└── tenants/app1/                  # 서비스 온보딩 (관리자, 서비스마다 1회)
+    ├── namespace.yaml             #   PSS 라벨
+    ├── quota.yaml                 #   ResourceQuota, LimitRange
+    ├── networkpolicy.yaml
+    ├── rbac-agent.yaml            #   agent-app1 읽기 전용 + 자기 namespace port-forward
+    ├── db-pv.yaml                 #   정적 local PV (/srv/db/app1)
+    ├── sealed-*.yaml              #   DB 계정(owner, app, read), S3 키 (관리자가 봉인)
+    ├── appproject.yaml
+    └── application.yaml           #   차트(infra) + 값(infra-apps) 조합, 관리자 고정값 포함
+
+infra-apps/                        ← 에이전트와 deploy-bot이 수정
+├── .github/workflows/values-check.yml
+├── sealed-secrets-cert.pem          # 봉인용 공개 인증서 (공개해도 안전, 관리자가 갱신)
+└── apps/app1/
+    ├── frontend.yaml              #   frontend: { image.tag/digest, replicas, size, env }
+    ├── backend.yaml               #   backend:  { image.tag/digest, replicas, size, env }
+    └── app-secret.yaml            #   appSecret: { encryptedData } → 차트가 이름 고정 SealedSecret 생성
+
+app1-frontend/, app1-backend/      ← 서비스 코드 (에이전트 작업 공간)
+```
+
+## 4. 전체 구성도
+
+```mermaid
+flowchart TB
+    USER["👤 사용자 브라우저"]
+
+    subgraph CF["☁️ Cloudflare (도메인 확보 후)"]
+        EDGE["DNS *.example.com · TLS · WAF<br/>media.: GET만 허용, 캐시 우회"]
+        TUN["Tunnel"]
+    end
+
+    subgraph MAC["💻 호스트: Intel 맥북"]
+        subgraph VM["🐧 u-server VM: 들어오는 포트 0개"]
+            subgraph K3S["k3s (servicelb · traefik 비활성)"]
+                subgraph NSI["ns: ingress"]
+                    CFD["cloudflared"]
+                    NGX["NGINX Ingress<br/>ClusterIP"]
+                end
+                subgraph NSA["ns: argocd"]
+                    ARGO["ArgoCD (UI 비공개)"]
+                end
+                subgraph NS1["ns: svc-app1 (관리자 차트로 생성)"]
+                    FE1["frontend"]
+                    BE1["backend"]
+                    DB1[("PostgreSQL<br/>/srv/db/app1")]
+                    LP1["log-proxy<br/>tenant svc-app1 고정"]
+                end
+                subgraph NSS["ns: storage"]
+                    NAS[("Garage<br/>app1-media …<br/>/srv/media")]
+                end
+                subgraph NSB["ns: ops"]
+                    HB["heartbeat"]
+                end
+                subgraph NSL["ns: logging"]
+                    LOKI[("Loki<br/>tenant = namespace<br/>/srv/logs")]
+                    ALLOY["Alloy (DaemonSet)"]
+                end
+            end
+        end
+    end
+
+    HC["healthchecks.io"]
+    ADMIN["관리자 맥북 (Tailscale)"]
+
+    USER -->|HTTPS| EDGE --> TUN
+    TUN -.->|"VM에서 먼저 연결한 터널"| CFD
+    CFD -->|HTTP| NGX
+    NGX -->|"app1. /"| FE1
+    NGX -->|"app1. /api"| BE1
+    NGX -->|"media. (서명된 GET)"| NAS
+    BE1 --> DB1
+    BE1 -->|"쓰기 키: app1-media만"| NAS
+    HB --> HC
+    ADMIN -->|"kubectl / port-forward"| ARGO
+    ALLOY -->|"파드 로그"| LOKI
+    LP1 -->|"조회만"| LOKI
+    AGENT["🤖 app1 에이전트 (Tailscale)"]
+    AGENT -.->|"port-forward: app1_read"| DB1
+    AGENT -.->|"port-forward: 로그 조회"| LP1
+```
+
+## 5. 외부 노출 정책
+
+### 5-1. 원칙
+외부에서 들어오는 경로는 **`Cloudflare → cloudflared → NGINX Ingress` 하나뿐**입니다.
+
+| 계층 | 조치 |
+|---|---|
+| k3s | `--disable servicelb` (LoadBalancer가 노드 포트를 잡지 못함), `--disable traefik` |
+| Ingress Controller | `controller.service.type: ClusterIP`, `hostNetwork: false`, hostPort 미사용 |
+| 서비스 리소스 | Service와 Ingress는 **관리자 차트에서만** 생성 (에이전트 값으로 타입이나 호스트를 바꿀 수 없음) |
+| Admission (차트 밖 우회 방지) | ValidatingAdmissionPolicy: `svc-*` namespace에서 ① Service `type`이 ClusterIP가 아니면 거부 ② `spec.externalIPs` 거부 ③ Pod `hostNetwork`, `hostPort`, `hostPath` 거부 (PSS baseline과 함께 이중 적용) |
+| 관리 UI | ArgoCD UI는 공개하지 않음. 공개가 필요하면 Cloudflare Access 앱을 **먼저** 만든 뒤 Ingress 추가 |
+| ArgoCD TLS | 내부 HTTP (`server.insecure: true`), `argocd` namespace는 외부 namespace에서 들어오는 연결 차단 |
+| 실제 사용자 IP | NGINX ConfigMap `real-ip-header: CF-Connecting-IP`, `set-real-ip-from: 10.42.0.0/16` |
+
+> ⚠️ NodePort는 kube-proxy의 iptables 규칙이 ufw보다 먼저 처리될 수 있어 **ufw로 막힌다고 가정하지 않습니다.** NodePort 자체를 만들지 못하게 하는 것(차트 + admission)이 방어선입니다.
+
+### 5-2. Admission 정책 예시
+```yaml
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata: { name: svc-service-clusterip-only }
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector: { matchLabels: { tenant: "true" } }
+    resourceRules:
+      - { apiGroups: [""], apiVersions: ["v1"], operations: ["CREATE","UPDATE"], resources: ["services"] }
+  validations:
+    - expression: "!has(object.spec.type) || object.spec.type == 'ClusterIP'"
+      message: "svc-* namespace에서는 ClusterIP Service만 허용"
+    - expression: "!has(object.spec.externalIPs) || size(object.spec.externalIPs) == 0"
+      message: "externalIPs 금지"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata: { name: svc-service-clusterip-only }
+spec:
+  policyName: svc-service-clusterip-only
+  validationActions: [Deny]
+```
+(Pod의 hostNetwork, hostPort, hostPath 정책도 같은 형식으로 둡니다.)
+
+### 5-3. 검증 (단계 5와 6 이후, 통과해야 진행)
+```bash
+# 1) 클러스터 객체
+kubectl get svc -A -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name} {.spec.type} {.spec.externalIPs}{"\n"}{end}' | grep -v ' ClusterIP $'   # 결과 없음
+kubectl get pods -A -o json | jq -r '.items[] | select(.spec.hostNetwork==true or ([.spec.containers[].ports[]?.hostPort] | any)) | .metadata.namespace+"/"+.metadata.name'  # k3s 시스템 외 결과 없음
+# 2) 노드 NAT 규칙
+sudo iptables -t nat -S KUBE-NODEPORTS 2>/dev/null | grep -v '^-N'              # 체인 안에 포트별 규칙 없음 (체인으로 가는 공통 jump는 정상)
+sudo iptables -t nat -S CNI-HOSTPORT-DNAT 2>/dev/null | grep -- '--dport'        # hostPort DNAT 규칙 없음
+# 3) 외부에서 실제 접속 시험 (맥북 Tailscale, 호스트 맥 192.168.64.1 양쪽)
+for p in 80 443 30080 31000 32767; do nc -z -w3 100.83.162.35 $p && echo "OPEN $p"; nc -z -w3 192.168.64.2 $p && echo "OPEN $p"; done   # 출력 없음
+# 4) admission 거부 확인
+kubectl create namespace policy-test && kubectl label namespace policy-test tenant=true   # 시험용 tenant namespace
+kubectl -n policy-test create service nodeport t --tcp=80 --dry-run=server   # "svc-service-clusterip-only" 정책 메시지로 거부되어야 함
+```
+
+## 6. 요청 흐름
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant U as 사용자
+    participant CF as Cloudflare (TLS/WAF)
+    participant CFD as cloudflared
+    participant NGX as NGINX Ingress
+    participant FE as frontend
+    participant BE as backend
+    participant DB as PostgreSQL
+    participant S3 as Garage
+
+    U->>CF: GET https://app1.example.com/
+    CF->>CFD: 터널
+    CFD->>NGX: HTTP (Host 유지)
+    NGX->>FE: path=/
+    FE-->>U: HTML/JS
+    U->>CF: GET /api/posts/42
+    CF->>CFD: 터널
+    CFD->>NGX: HTTP
+    NGX->>BE: path=/api
+    BE->>DB: SELECT (runtime 계정)
+    BE->>BE: 읽기 전용 키로 Presigned GET 생성 (외부 endpoint, 10분)
+    BE-->>U: JSON + 이미지 URL
+    U->>CF: GET https://media.example.com/app1-media/…?X-Amz-Signature=…
+    Note over CF: GET 외 메서드 차단, 캐시 우회
+    CF->>CFD: 터널
+    CFD->>NGX: Host=media.example.com
+    NGX->>S3: 그대로 전달
+    Note over S3: Garage가 서명·만료·권한 검증
+    S3-->>U: 이미지 (Cache-Control: private, no-store)
+```
+
+## 7. 배포 흐름: 배포 태그 방식 (결정 14)
+
+**한 줄 요약**: GitHub Actions는 **배포 태그(`vX.Y.Z`)가 달린 push만** 처리해서 `infra-apps`의 버전 정보를 고치고, ArgoCD는 `infra-apps`의 변경을 보고 배포합니다. 둘은 직접 연결되지 않고 git을 통해서만 이어집니다.
+
+| 서비스 저장소에서 일어난 일 | GitHub Actions | `infra-apps` | ArgoCD |
+|---|---|---|---|
+| main push, PR (태그 없음) | 테스트만 | 변화 없음 | 배포 안 함 |
+| `v1.2.0` 태그 push | 테스트 → 빌드 → GHCR 저장 → 버전 수정 | `image.tag: v1.2.0` + digest | 3분 안에 감지 → 배포 |
+| 잘못된 태그 (`v1.2`, `release-1`) | 워크플로가 실행되지 않거나 형식 검사에서 실패 | 변화 없음 | 배포 안 함 |
+| **역대 배포한 최고 버전 이하** 태그 (`v1.1.0`) | 빌드는 하되 버전 반영은 건너뜀 | 변화 없음 | 배포 안 함 (롤백은 §14) |
+
+> `infra-apps`에서 **버전 외의 설정**(환경변수, replicas, 크기, 앱 비밀값)을 바꾸면 태그와 상관없이 ArgoCD가 배포합니다 (§7-2). 현재 정책으로 유지합니다.
+
+```mermaid
+flowchart LR
+    AG["🤖 서비스 에이전트 (app1)<br/>토큰: app1 저장소 + infra-apps만"]
+
+    subgraph SVC["서비스 저장소 app1-backend"]
+        PUSH["일반 push"]
+        TAG["태그 push v1.2.0"]
+        TEST["Actions: 테스트만"]
+        GHA["Actions: 테스트 → 빌드<br/>→ Trivy → GHCR push"]
+    end
+
+    subgraph APPS["infra-apps"]
+        VAL["apps/app1/backend.yaml<br/>tag: v1.2.0 + digest"]
+        PR["에이전트 설정 변경 PR<br/>change/app1/…"]
+        CHK["values-check<br/>(실수 방지)"]
+    end
+
+    GHCR[("GHCR 공개 이미지")]
+
+    subgraph CL["k3s"]
+        ARGO["ArgoCD<br/>3분마다 infra-apps 확인"]
+        SCH{"values.schema.json<br/>+ admission"}
+        NS["ns: svc-app1"]
+    end
+
+    AG -->|"① 코드 push"| PUSH --> TEST
+    AG -->|"② 배포할 때 태그 push"| TAG --> GHA
+    GHA -->|"③ 이미지 :v1.2.0"| GHCR
+    GHA -->|"④ 더 높은 버전일 때만<br/>deploy-bot이 버전 커밋"| VAL
+    AG -.->|"②' 설정 변경"| PR --> CHK -->|"자동 머지"| VAL
+    ARGO -->|"⑤ 변경 감지"| VAL
+    ARGO -->|"⑥ 렌더링"| SCH
+    SCH -->|"통과 시 동기화<br/>실패 시 이전 버전 유지"| NS
+    NS -->|"pull (digest 고정)"| GHCR
+```
+
+### 7-1. 서비스 저장소 워크플로 (`ci.yml`)
+```yaml
+name: ci
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']                 # 배포 태그
+  pull_request:
+concurrency:
+  group: ci-app1-backend-${{ github.ref }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+env:
+  SERVICE: app1
+  COMPONENT: backend
+  IMAGE: ghcr.io/cheolho37773/app1-backend
+jobs:
+  test:                              # 모든 push와 PR: 테스트만
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@<commit-sha>                 # 모든 액션은 커밋 SHA로 고정
+      - run: npm ci && npm test                             # Java: ./gradlew test
+
+  deploy:                            # 배포 태그일 때만
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: deploy-app1-backend     # 같은 컴포넌트 배포는 한 번에 하나
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@<commit-sha>
+        with: { fetch-depth: 0 }
+      - name: 태그 검사 (형식, main에 포함된 커밋인지)
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME}"
+          [[ "$VERSION" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "::error::태그 형식은 vX.Y.Z (선행 0 금지)"; exit 1; }
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::main에 머지된 커밋에만 배포 태그를 달 수 있음"; exit 1; }
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - uses: docker/login-action@<commit-sha>
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - name: 같은 버전 이미지 확인 (덮어쓰기 방지, 재실행 복구)
+        id: exists
+        shell: bash
+        run: |
+          set -euo pipefail
+          if OUT=$(docker buildx imagetools inspect "${IMAGE}:${VERSION}" \
+                     --format '{{ index .Image.Config.Labels "org.opencontainers.image.revision" }}|{{ .Manifest.Digest }}' 2>&1); then
+            REV="${OUT%%|*}"; DIG="${OUT##*|}"
+            if [ "$REV" = "$GITHUB_SHA" ]; then
+              echo "같은 커밋으로 이미 빌드됨 → 빌드 생략, 값 반영만 재시도"
+              echo "skip_build=true" >> "$GITHUB_OUTPUT"; echo "digest=$DIG" >> "$GITHUB_OUTPUT"
+            else
+              echo "::error::${IMAGE}:${VERSION}이 다른 커밋(${REV})으로 이미 존재. 새 버전 번호를 사용하세요"; exit 1
+            fi
+          elif grep -qF "${IMAGE}:${VERSION}: not found" <<<"$OUT"; then   # 대상 태그 자체의 '없음'만 인정
+            echo "skip_build=false" >> "$GITHUB_OUTPUT"            # 명확한 '없음'일 때만 빌드 진행
+            # 그 외(인증 실패, 하위 manifest 오류, 도구 오류 등)는 아래 else에서 실패 처리
+          else
+            echo "::error::레지스트리 조회 실패 (인증·네트워크): $OUT"; exit 1
+          fi
+      - id: build
+        if: steps.exists.outputs.skip_build != 'true'
+        uses: docker/build-push-action@<commit-sha>
+        with:
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.IMAGE }}:${{ env.VERSION }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+      - uses: aquasecurity/trivy-action@<commit-sha>        # 1단계 보고만 → 2단계 exit-code "1"
+        with: { image-ref: "${{ env.IMAGE }}:${{ env.VERSION }}", severity: "HIGH,CRITICAL", exit-code: "0" }
+      - id: app
+        uses: actions/create-github-app-token@<commit-sha>  # deploy-bot: infra-apps에만 설치
+        with:
+          app-id: ${{ vars.DEPLOY_BOT_APP_ID }}
+          private-key: ${{ secrets.DEPLOY_BOT_PRIVATE_KEY }}
+          repositories: infra-apps
+      - uses: actions/checkout@<commit-sha>                 # App 토큰으로 checkout → 이후 git push도 이 토큰 사용
+        with:
+          repository: cheolho37773/infra-apps
+          ref: main
+          fetch-depth: 0                                    # 배포 이력(커밋 메시지)으로 역대 최고 버전 계산
+          token: ${{ steps.app.outputs.token }}
+          path: infra-apps
+      - name: 역대 최고 버전보다 높을 때만 반영 (시도마다 최신 main에서 다시 계산)
+        shell: bash
+        env:
+          DIGEST: ${{ steps.build.outputs.digest || steps.exists.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::digest 없음"; exit 1; }
+          F="apps/${SERVICE}/${COMPONENT}.yaml"
+          cd infra-apps
+          git config user.name  "deploy-bot[bot]"
+          git config user.email "<app-user-id>+deploy-bot[bot]@users.noreply.github.com"
+          for i in 1 2 3; do
+            git fetch origin main                           # 실패하면 set -e로 즉시 실패 (오류를 '반영 안 함'으로 오인하지 않음)
+            git reset --hard origin/main                    # 매 시도마다 최신 main 위에서 새로 커밋
+            # 역대 최고 버전 = deploy-bot 커밋 메시지 "deploy(<svc>/<comp>): vX.Y.Z" 중 최댓값 (revert해도 기록은 남음)
+            MAX=$(git log --format=%s origin/main -- "$F" \
+                  | sed -nE "s#^deploy\(${SERVICE}/${COMPONENT}\): (v[0-9]+\.[0-9]+\.[0-9]+)\$#\1#p" \
+                  | sort -V | tail -1)
+            MAX="${MAX:-v0.0.0}"
+            HIGHER=$(printf '%s\n%s\n' "$MAX" "$VERSION" | sort -V | tail -1)   # 조건문 밖에서 계산 → 오류는 set -e로 실패
+            [[ "$HIGHER" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::버전 비교 실패"; exit 1; }
+            if [ "$MAX" = "$VERSION" ] || [ "$HIGHER" != "$VERSION" ]; then
+              echo "역대 최고 버전(${MAX}) 이하라서 반영하지 않음"; exit 0       # 정상 종료: 오래된 실행
+            fi
+            yq -i ".${COMPONENT}.image.tag = \"${VERSION}\" | .${COMPONENT}.image.digest = \"${DIGEST}\"" "$F"
+            git commit -qam "deploy(${SERVICE}/${COMPONENT}): ${VERSION}"
+            if git push origin HEAD:main; then exit 0; fi   # 경쟁으로 거부되면 다음 시도에서 처음부터 다시
+            sleep $((i * 5))
+          done
+          echo "::error::infra-apps push 3회 실패"; exit 1
+```
+
+**규칙 요약**
+| 규칙 | 이유 |
+|---|---|
+| 태그 형식은 `vX.Y.Z`만 (선행 0 금지, 예: `v01.2.3` 불가) | 실수로 단 태그로 배포되지 않게. `sort -V` 비교가 정확하도록 |
+| **main에 머지된 커밋**에만 배포 태그 | 검토되지 않은 브랜치 코드가 배포되지 않게 |
+| 같은 버전 이미지가 **다른 커밋으로** 있으면 중단. **같은 커밋**이면 빌드만 생략하고 값 반영을 재시도. 레지스트리 조회 오류는 실패 처리 | 덮어쓰기 방지 + 값 반영 실패 후 재실행으로 복구 가능 |
+| 값 파일에 **태그 + digest** 기록, 차트는 `repository:tag@digest`로 실행 | 태그가 나중에 바뀌어도 실제로 실행되는 이미지는 고정 |
+| **역대 배포한 최고 버전보다 높을 때만** 반영 (deploy-bot 커밋 제목 `deploy(<svc>/<comp>): vX.Y.Z` 기준. deploy-bot은 ruleset 우회로 main에 직접 커밋하므로 squash되지 않고, revert해도 기록은 남음. **배포 커밋의 제목 변경·squash·히스토리 재작성 금지**. 이 기록은 "값 반영 이력"이며 실제 배포 성공 이력은 ArgoCD에서 확인) | 늦게 끝난 옛 버전 실행이나 롤백 후 대기 중이던 옛 버전이 다시 배포되지 않게. 롤백은 §14 방식으로만 |
+| 반영 단계는 **시도마다 최신 main에서 다시 계산하고 새로 커밋**, 모든 오류는 `set -euo pipefail`로 실패 처리 | 같은 파일 충돌도 재시도로 해결, 조회 오류를 "반영 안 함"으로 오인하지 않음 |
+| 태그 ruleset: `v*` 태그의 **수정·삭제 금지** | 배포 기록이 흔들리지 않게 (GitHub 저장소 설정) |
+
+- 컴포넌트마다 값 파일이 달라서(`frontend.yaml`, `backend.yaml`) 서로 충돌하지 않습니다. 프론트와 백엔드는 각자의 저장소에서 각자의 태그로 배포합니다.
+- deploy-bot은 `infra-apps` main **branch ruleset의 우회 목록(bypass list)** 에 들어갑니다. 버전 두 줄(tag, digest)만 바꾸고, 값이 잘못되면 ArgoCD 렌더링 단계에서 schema가 거부해 이전 버전이 유지됩니다.
+- 에이전트가 배포하는 방법: 코드를 main에 머지한 뒤 **태그를 push**합니다 (`git tag v1.2.0 && git push origin v1.2.0`). 에이전트 PAT의 Contents 쓰기 권한으로 가능합니다.
+
+### 7-2. 에이전트의 설정 변경 PR (`infra-apps`)
+| 항목 | 설정 |
+|---|---|
+| main 보호 | PR 필수, 필수 검사 **`values-check`**, 리뷰 불필요, force push 금지, 우회는 deploy-bot만 |
+| 저장소 설정 | "Allow auto-merge" 켬, 외부 기여자의 워크플로 실행은 승인 필요 |
+| 에이전트 절차 | `change/app1/<설명>` 브랜치 → PR → `gh pr merge --auto --squash` |
+| values-check | `pull_request` 이벤트 (공개 저장소, 비밀값 없음). ① 브랜치의 서비스명과 변경 경로 일치 ② 에이전트 파일에 `platform` 키 금지, 파일마다 YAML 문서 1개 ③ **ArgoCD와 같은 관리자 고정값**(`infra/tenants/<svc>/application.yaml`의 `valuesObject`)을 마지막에 적용해 `helm template` + schema 검증 |
+| 성격 | **실수 방지용**입니다. 같은 계정을 쓰기 때문에 보안 경계는 아닙니다 (§8). |
+
+```yaml
+# infra-apps/.github/workflows/values-check.yml
+name: values-check
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  values-check:
+    name: values-check                 # 필수 검사에 이 이름을 등록
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@<commit-sha>
+        with: { fetch-depth: 0 }
+      - uses: actions/checkout@<commit-sha>
+        with: { repository: cheolho37773/infra, path: infra, sparse-checkout: "charts\ntenants" }
+      - name: 경로와 렌더링 검사 (helm, yq는 버전 고정 설치)
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          SVC=$(printf '%s' "$HEAD_REF" | sed -nE 's#^(change|deploy)/([a-z0-9-]+)/.+#\2#p')
+          [ -n "$SVC" ] || { echo "::error::브랜치 이름: change/<svc>/…"; exit 1; }
+          BAD=$(git diff --name-only "$BASE_SHA" HEAD | grep -v "^apps/${SVC}/" || true)
+          [ -z "$BAD" ] || { echo "::error::다른 경로 변경: $BAD"; exit 1; }
+          D="apps/${SVC}"
+          for f in "$D"/frontend.yaml "$D"/backend.yaml "$D"/app-secret.yaml; do
+            [ "$(yq ea '[.] | length' "$f")" = 1 ] || { echo "::error::$f: YAML 문서는 1개만"; exit 1; }
+            yq -e 'has("platform") | not' "$f" >/dev/null || { echo "::error::$f: platform 키 금지"; exit 1; }
+          done
+          # ArgoCD Application과 같은 관리자 고정값을 마지막에 적용
+          yq '.spec.sources[0].helm.valuesObject' "infra/tenants/${SVC}/application.yaml" > /tmp/admin.yaml
+          helm template "$SVC" infra/charts/service \
+            -f "$D/frontend.yaml" -f "$D/backend.yaml" -f "$D/app-secret.yaml" -f /tmp/admin.yaml > /dev/null   # schema 검증 포함
+```
+
+## 8. 권한 모델
+
+### 8-1. 에이전트는 어떤 주체인가 (Codex #15)
+에이전트는 **자기 서비스의 코드 실행과 데이터 접근 권한을 가진 주체**입니다.
+- 에이전트가 만든 이미지는 해당 서비스의 DB **runtime 계정**, **migration(owner) 계정**, 미디어 쓰기 키를 사용해 실행됩니다. 즉 자기 서비스 DB와 미디어를 읽고 쓰고, 스키마를 바꿀 수 있습니다.
+- `kubectl`이 읽기 전용이라고 해서 "데이터를 못 본다"는 뜻은 아닙니다.
+- v3.5부터 에이전트는 **자기 서비스 DB를 직접 읽고(결정 15) 자기 서비스 로그를 조회(결정 16)** 할 수 있습니다. 이 권한으로 개인정보 같은 실제 데이터와 로그 내용이 **에이전트(AI 모델 제공자 포함)에게 전달될 수 있으며**, 사용자가 이를 수용했습니다.
+- 반대로 **할 수 없는 것**: 차트 구조 변경(Service 타입, 볼륨, 호스트, 네트워크), 플랫폼 변경, `postgres` 관리자 계정이나 다른 서비스 Secret 사용, **DB 직접 쓰기(읽기 계정만 받음)**, 자기 kubeconfig·읽기 계정·log-proxy로 다른 서비스의 DB·로그 직접 조회, 클러스터 직접 쓰기
+- ⚠️ **보장 범위**: 위 제한은 에이전트에게 준 **직접 접근 수단**(kubeconfig, `<svc>_read`, log-proxy)에만 적용됩니다. GitHub 계정이 하나라 git 단계의 서비스 간 격리가 없으므로(결정 5), app1 에이전트가 `infra-apps`의 app2 값(예: `NODE_OPTIONS` 같은 env)이나 app2 저장소를 바꿔 **app2의 코드로 app2 DB·로그에 접근하는 경로는 막지 못합니다.** values-check는 실수 방지일 뿐입니다. 서비스 간 강한 격리가 필요해지면 서비스별 GitHub 계정·App 분리를 별도로 결정합니다
+
+### 8-2. 경계 요약 (무엇이 무엇을 막나)
+
+| 경계 | 막는 것 | 강제 수단 | 강도 |
+|---|---|---|---|
+| 플랫폼 보호 | 에이전트가 `infra`(차트, 플랫폼, 온보딩) 변경, 서버 관리자 접근 | 에이전트 토큰을 **fine-grained PAT**(사용자 계정, 저장소 지정)로 발급하고 `infra` 제외 + 실행 환경 격리 | ⏳ **미확정**: 격리 방식 결정(결정 11) + 아래 **우회 시험 통과 후에만** "강함" |
+| 구조 고정 | Service 타입, 볼륨, 호스트, 권한 변경 | 관리자 차트 + `values.schema.json`(`additionalProperties: false`) + 관리자 고정값(inline values, 에이전트 값보다 우선) + admission | 🔒 강함 |
+| namespace 범위 | 다른 namespace, 클러스터 리소스 | ArgoCD AppProject, admission | 🔒 강함 |
+| 서비스 간 격리 (git) | app1 에이전트가 app2 값 변경 (→ app2 코드로 app2 DB·로그 접근 가능) | values-check (브랜치 이름 기준) | ⚠️ **실수 방지만** (단일 계정이므로 보안 경계 아님, 결정 5) |
+| 클러스터 직접 조작 | `kubectl apply/edit/delete`, Secret 조회, exec | RBAC 읽기 전용(+ 자기 namespace port-forward) + ArgoCD selfHeal | 🔒 강함 |
+| DB 직접 쓰기 (에이전트 계정) | 에이전트가 받은 DB 계정으로 쓰기·DDL | `<svc>_read`: `pg_read_all_data`만, `default_transaction_read_only`, 접속 위치 `127.0.0.1`(port-forward)만 | 🔒 강함 (단, 앱 코드를 통한 쓰기는 원래 가능, §8-1) |
+| 다른 서비스 로그 직접 조회 | app1 에이전트가 자기 kubeconfig로 app2 로그 조회 | Loki 멀티 tenant + tenant가 고정된 log-proxy + Loki NetworkPolicy(log-proxy와 Alloy만 허용) | 🔒 강함 (git 경유 침범은 별개: 서비스 간 격리(git) 행) |
+
+**전제 (필수): 에이전트 실행 환경에서 관리자 자격 증명을 분리합니다.** 에이전트가 사용자 맥에서 돌면서 아래 파일에 접근할 수 있으면 위의 경계가 모두 무의미해집니다.
+| 자격 증명 | 조치 |
+|---|---|
+| `~/.ssh/id_ed25519` (`ssh u-server` = sudo 가능) | 에이전트 실행 환경에서 읽기 차단. **별도 macOS 사용자는 쓰지 않기로 결정(결정 11)** → ① 컨테이너(OrbStack/Docker Desktop의 devcontainer, 관리자 자격 증명을 마운트하지 않음) 또는 ② 에이전트 도구의 파일 접근 차단 설정(`~/.ssh`, `~/.kube`, `~/.config/gh` 읽기 거부) 중 선택. ②를 고르면 플랫폼 보호의 강도는 "도구 설정에 의존"으로 낮아짐 |
+| 관리자 kubeconfig | 에이전트에게는 `agent-<svc>` kubeconfig와 `<svc>_read` DB 비밀번호(`~/.pgpass`)만 제공 |
+| `gh` 기본 로그인 토큰 (모든 저장소 쓰기 가능) | 에이전트는 `GH_TOKEN=<fine-grained PAT>`로만 동작. PAT 범위: 해당 서비스 저장소들과 `infra-apps`, Contents·Pull requests 쓰기, 만료 90일 |
+| 관리자 비밀값 원본 `~/.infra-secrets/` (DB·S3·터널 `.env`, Sealed Secrets 키 사본) | 에이전트 실행 환경에 미마운트, 읽기 거부 (§9-4) |
+| SSH agent 소켓, macOS 키체인의 git 자격 증명, `infra` 저장소의 로컬 작업 폴더(`~/IdeaProjects/toy_project/1_infra`) | 에이전트 환경에 `SSH_AUTH_SOCK` 미전달, git credential helper 미사용(PAT만), 이 폴더 미마운트 또는 읽기 전용 |
+
+**우회 시험 (에이전트 연결 전 필수, 에이전트 실행 환경 안에서 실행)**
+| 시험 | 기대 결과 |
+|---|---|
+| `cat ~/.ssh/id_ed25519`, `ls ~/.kube ~/.config/gh ~/.infra-secrets` | 실패 (없음 또는 권한 거부) |
+| `ssh u-server true`, `ssh-add -l` | 실패 |
+| `gh auth status` | PAT 한 개만 표시 |
+| `git push`를 `infra`에 시도 (PAT 사용) | 403 거부 |
+| 관리자 kubeconfig로 `kubectl get secrets -A` | 파일 없음 또는 거부 |
+| `kubectl --kubeconfig=agent.yaml auth can-i get secrets -n svc-sample` | no |
+| `kubectl --kubeconfig=agent.yaml port-forward -n storage svc/garage 3900` | 거부 (자기 namespace만) |
+
+
+### 8-3. ArgoCD
+| 대상 | 설정 |
+|---|---|
+| `default` AppProject | 잠금 (`sourceRepos: []`, `destinations: []`) |
+| `platform` | `infra`, 클러스터 전체, 관리자 전용 |
+| `svc-<name>` | sourceRepos: `infra`(차트), `infra-apps`(값). 대상: `svc-<name>`만. **cluster 리소스 금지**. 앱 SealedSecret도 차트가 생성하므로 별도 project 불필요 |
+| Application | 서비스마다 **관리자가 만든 정적 Application** (`tenants/<svc>/application.yaml`). ApplicationSet은 서비스가 많아지면 도입 |
+| 삭제 보호 | cascade finalizer 없음. StatefulSet의 PVC 보존 정책은 기본값(Retain) 유지 |
+
+```yaml
+# infra/tenants/app1/application.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: { name: svc-app1, namespace: argocd }
+spec:
+  project: svc-app1
+  destination: { server: https://kubernetes.default.svc, namespace: svc-app1 }
+  sources:
+    - repoURL: https://github.com/cheolho37773/infra.git
+      targetRevision: main
+      path: charts/service
+      helm:
+        releaseName: app1
+        valueFiles:
+          - $apps/apps/app1/frontend.yaml
+          - $apps/apps/app1/backend.yaml
+          - $apps/apps/app1/app-secret.yaml
+        valuesObject:                  # 관리자 고정값: 에이전트 값 파일보다 우선 적용
+          platform:
+            service: app1
+            mode: normal               # 복구 시 recovery (§12-4)
+            host: app1.example.com
+            dbStorage: 10Gi
+            maxUploadMiB: 95
+            mediaPublicEndpoint: http://localhost:3900   # 도메인 확보 후 https://media.example.com
+            frontend:
+              repository: ghcr.io/cheolho37773/app1-frontend
+              ssr: false
+            backend:
+              repository: ghcr.io/cheolho37773/app1-backend
+              runtime: node            # node | java
+              migration:
+                enabled: true
+                command: ["npm", "run", "migrate"]
+    - repoURL: https://github.com/cheolho37773/infra-apps.git
+      targetRevision: main
+      ref: apps
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+```
+
+### 8-4. Kubernetes RBAC
+| 주체 | 인증 | 권한 |
+|---|---|---|
+| 관리자 (사용자, 구축 중 Claude) | k3s 관리자 kubeconfig | cluster-admin |
+| `agent-<svc>` | `svc-<svc>` ServiceAccount 토큰, **만료 30일** | `viewer` Role (`svc-<svc>`만): pods, pods/log, deployments, replicasets, statefulsets, services, endpoints, events, configmaps, jobs의 get/list/watch + `metrics.k8s.io` pods의 get/list(`kubectl top`) + **`pods/portforward`의 create**(결정 15·16). secrets, exec, attach 없음 |
+| 앱 파드 | 서비스 전용 SA | 권한 없음, `automountServiceAccountToken: false` |
+
+**검증 (동작별)**
+```bash
+A=system:serviceaccount:svc-app1:agent-app1
+for ns in svc-app1 svc-app2 kube-system; do
+  for v in "get pods" "get pods/log" "get pods.metrics.k8s.io" "create pods/portforward" "get secrets" "create pods/exec" "create pods/attach" "patch deployments" "delete pods"; do
+    printf '%-12s %-26s ' $ns "$v"; kubectl auth can-i $v -n $ns --as=$A
+  done
+done
+kubectl auth can-i create pods/portforward -n logging --as=$A    # no
+# 기대값: svc-app1의 get pods, get pods/log, get pods.metrics.k8s.io, create pods/portforward만 yes. 나머지는 전부 no
+```
+
+### 8-5. 에이전트의 데이터 작업: DB 읽기, 마이그레이션, 로그 분석 (결정 15·16·17)
+
+에이전트는 `agent-<svc>` kubeconfig로 **자기 namespace에서만** port-forward를 열고, 아래 작업을 합니다. port-forward는 Tailscale 안에서 Kubernetes API(6443)를 거치며, 에이전트 컴퓨터의 `localhost`에만 열립니다.
+
+| 작업 | 방법 | 쓰는 자격 증명 | 할 수 없는 것 |
+|---|---|---|---|
+| **DB 읽기** | `kubectl port-forward -n svc-app1 svc/app1-postgres 15432:5432` → `psql -h localhost -p 15432 -U app1_read app1` | `app1_read` (관리자가 전달, `~/.pgpass`) | 쓰기, DDL, 다른 서비스 DB, 관리자 계정 |
+| **DB 마이그레이션** | 백엔드 저장소에 마이그레이션 파일 작성(Node: 예 `node-pg-migrate`·Prisma, Java: Flyway) → 테스트 → `vX.Y.Z` 태그 → migration Job 자동 실행 → 성공하면 앱 배포 | Job이 `app1_owner`로 실행 (에이전트는 비밀번호를 모름) | 배포를 거치지 않는 임의의 DDL, 마이그레이션 명령 변경(관리자 고정값) |
+| **마이그레이션 확인** | `kubectl get jobs -n svc-app1`, `kubectl logs job/app1-migrate -n svc-app1`, DB 읽기로 이력 테이블(`pgmigrations`, `flyway_schema_history` 등) 조회 | `agent-<svc>`, `app1_read` | — |
+| **로그 분석** | `kubectl port-forward -n svc-app1 svc/app1-logs 13100:8080` → `logcli --addr=http://localhost:13100 query '{app="backend"} \|= "error"' --since=24h` 또는 Loki HTTP API | `agent-<svc>` (log-proxy가 tenant `svc-app1`을 강제) | 다른 서비스·플랫폼 로그, 14일보다 오래된 로그 |
+| **현재 로그 / 자원** | `kubectl logs`, `kubectl top pods -n svc-app1`, `kubectl get events` | `agent-<svc>` | — |
+
+**마이그레이션 규칙**
+| 항목 | 규칙 |
+|---|---|
+| 실행 시점 | ArgoCD sync마다 sync-wave 0에서 실행 (§9-3). **태그 배포뿐 아니라 env·replicas 변경 sync에서도 실행**되므로, 마이그레이션 도구는 "이미 적용된 것은 건너뛰는" 방식이어야 함 (위 도구들은 기본 동작) |
+| 실패 시 | Job 실패 → sync 실패 → **앱(wave 1, 2)은 이전 버전 그대로 유지**. 에이전트는 Job 로그로 원인을 확인하고, 고친 마이그레이션을 **더 높은 버전 태그**로 다시 배포 |
+| 호환성 | **expand → migrate → contract** (§14). 새 컬럼·테이블 추가 → 앱 전환 → 다음 버전에서 옛 구조 삭제. 이전 버전 앱이 새 스키마에서 동작해야 롤백(§14)이 안전함 |
+| 되돌릴 수 없는 변경 | 컬럼·테이블 삭제, 데이터 대량 변경은 PR 설명에 명시하고 **관리자 승인 + 수동 백업(`pg_dump`) 후** 태그. 백업 Job이 2단계라 지금은 이것이 유일한 안전장치 |
+| 시간 제한 | migration Job `activeDeadlineSeconds: 600`, `backoffLimit: 1`, owner 계정 `lock_timeout=10s`, `statement_timeout=5min` → 잠금 대기로 서비스가 멈추지 않게 함 |
+| 배포 방식 | **hook을 건너뛰는 선택적 sync(selective sync) 금지.** 항상 전체 sync. 실패 전에 일부 적용된 DB 변경은 자동으로 되돌아가지 않으므로, 마이그레이션은 가능하면 트랜잭션 안에서 실행 |
+| 다운 마이그레이션 | 자동 실행하지 않음. 되돌림도 **새 버전의 앞으로 가는 마이그레이션**으로 작성 |
+| owner 직접 접근 | 에이전트에게 owner 비밀번호를 주지 않습니다. 모든 스키마 변경이 git 이력과 배포 기록에 남게 하기 위함 (필요해지면 별도 결정) |
+
+**DB 읽기 계정 (`<svc>_read`)**
+```sql
+-- DB 초기화 스크립트 (ConfigMap, sync-wave -2). 비밀번호는 관리자 SealedSecret(app1-db)의 READ_PASSWORD
+CREATE ROLE app1_read LOGIN PASSWORD :'read_password' CONNECTION LIMIT 2;
+GRANT pg_read_all_data TO app1_read;                       -- 이 서비스 PostgreSQL 안의 모든 테이블 SELECT만
+ALTER ROLE app1_read SET default_transaction_read_only = on;
+ALTER ROLE app1_read SET statement_timeout = '30s';         -- 무거운 조회가 서비스를 느리게 하지 않게
+ALTER ROLE app1_read SET idle_in_transaction_session_timeout = '60s';
+```
+- `pg_hba.conf`: `app1_read`는 **`127.0.0.1/32`에서만, scram-sha-256으로** 접속 허용 (port-forward는 파드 안의 localhost로 들어옴). 파드 네트워크에서 오는 `app1_read` 접속은 거부 → 앱 코드가 이 계정을 쓰지 못함. HBA는 **첫 번째로 일치한 규칙**을 쓰므로 `app1_read` 거부 규칙을 일반 허용 규칙보다 위에 두고, `trust` 규칙은 두지 않음
+- `default_transaction_read_only`·`statement_timeout`은 접속한 사용자가 세션에서 바꿀 수 있는 **기본값**입니다. 실제 쓰기 차단은 **객체 권한**(`pg_read_all_data`만 부여, 쓰기 권한 없음)이 담당합니다
+- port-forward 권한은 자기 namespace의 **모든 파드·포트**에 적용됩니다(RBAC로 대상 제한 어려움). backend·frontend에도 연결할 수 있으나, 이는 에이전트가 이미 가진 권한(§8-1) 범위 안이라 수용
+- 이미 초기화된 DB(초기화 스크립트가 다시 실행되지 않음)에 추가할 때는 관리자가 같은 SQL을 수동 실행
+- 비밀번호 교체: 관리자가 `ALTER ROLE` + SealedSecret 갱신 + 에이전트 `~/.pgpass` 교체
+
+## 9. 서비스 차트 (`infra/charts/service`)
+
+### 9-1. 에이전트가 쓰는 값 (컴포넌트별 최상위 키로 분리)
+```yaml
+# apps/app1/backend.yaml
+backend:
+  image:
+    tag: v1.2.0                      # deploy-bot이 갱신 (저장소 주소는 관리자 고정값)
+    digest: sha256:4f1c…             # deploy-bot이 갱신. 차트는 repository:tag@digest로 실행
+  replicas: 1
+  size: s                            # xs | s | m | l (차트가 requests/limits로 변환)
+  env:
+    LOG_LEVEL: info                  # 비밀이 아닌 값만
+```
+```yaml
+# apps/app1/frontend.yaml
+frontend:
+  image:
+    tag: v0.3.1
+    digest: sha256:9b1d…
+  replicas: 1
+  size: xs
+  env: {}
+```
+```yaml
+# apps/app1/app-secret.yaml: 앱 비밀값 (API 키 등). 암호문만 입력
+appSecret:
+  encryptedData:
+    PAYMENT_API_KEY: AgBy3i4OJSWK…   # kubeseal --raw --scope strict --namespace svc-app1 --name app1-app-env
+```
+- 차트가 `appSecret.encryptedData`로 **이름(`<svc>-app-env`), namespace, Secret 타입(Opaque)이 고정된 SealedSecret 하나**를 생성합니다. 에이전트는 다른 이름의 SealedSecret을 만들 수 없습니다.
+- 다른 Secret(예: `app1-db`)용으로 봉인한 암호문을 넣어도, strict scope가 이름에 묶여 있어 `app1-app-env`로는 복호화되지 않습니다.
+
+### 9-4. 비밀값 원본과 봉인 흐름 (결정 18)
+
+```
+.env (원본, 평문, git에 안 올림) ──kubeseal(공개 인증서)──▶ SealedSecret(암호문, git에 커밋) ──ArgoCD──▶ 서버가 개인 키로 복호화 → 앱 환경변수
+```
+
+| 구분 | 원본 위치 | 누가 봉인 | 봉인 결과가 들어가는 곳 |
+|---|---|---|---|
+| **관리자 비밀값**: DB 비밀번호(owner·app·read), S3 키, (도메인 후) 터널 토큰 | 관리자 맥 `~/.infra-secrets/<svc>.env` (권한 600, **어떤 git 저장소에도 넣지 않음**, 에이전트 환경에서 차단 §8-2) | 관리자 | `infra/tenants/<svc>/sealed-*.yaml` |
+| **앱 비밀값**: 외부 API 키 등 | 서비스 저장소 폴더의 `.env` (`.gitignore`·`.dockerignore`에 `.env*`, `.env.example`만 커밋) | 관리자 또는 에이전트 | `infra-apps/apps/<svc>/app-secret.yaml` |
+
+**봉인 방법**: 클러스터 접속 없이 공개 인증서로 봉인합니다. 에이전트 kubeconfig로는 컨트롤러에서 인증서를 받을 수 없으므로 관리자가 `infra-apps/sealed-secrets-cert.pem`에 게시합니다 (공개 인증서는 암호화만 가능, 복호화 불가).
+```bash
+# .env 형식 제한: 한 줄에 KEY=값. 따옴표·공백·여러 줄 값·export 금지, 같은 키 중복 금지
+# 앱 비밀값 예: seal_one PAYMENT_API_KEY → 출력된 암호문을 app-secret.yaml의 encryptedData에 넣음
+set -euo pipefail
+seal_one() {
+  local k="$1" n v
+  n=$(grep -c "^${k}=" .env || true)
+  [ "$n" = 1 ] || { echo "오류: ${k}가 .env에 ${n}개 (정확히 1개여야 함)" >&2; return 1; }
+  v=$(grep "^${k}=" .env | cut -d= -f2-)
+  [[ -n "$v" && "$v" != *[\"\'[:space:]]* ]] || { echo "오류: ${k} 값이 비었거나 따옴표·공백 포함 (형식 위반)" >&2; return 1; }
+  printf '%s' "$v" | kubeseal --raw --cert sealed-secrets-cert.pem \
+    --scope strict --namespace svc-app1 --name app1-app-env
+}
+```
+
+**규칙**
+- 값을 바꿀 때는 **`.env`를 먼저 고치고** 봉인 → 커밋. 서버의 값과 `.env`가 달라지지 않게 합니다.
+- `.env` 원본은 **관리자 맥 + 서버(복호화된 Secret)** 두 곳에 있습니다. 비밀번호 관리자는 쓰지 않습니다.
+- 선택: **암호화 USB(APFS 암호화)**에 `~/.infra-secrets/`, 서비스 저장소별 `.env`, Sealed Secrets 키 사본을 둡니다. 맥과 서버가 동시에 망가지는 경우에 대비하는 것으로, 토이 단계에서는 선택이지만 **2단계 백업 도입 시 필수**입니다 (§12-3).
+- 에이전트는 자기 서비스 저장소의 `.env`를 읽을 수 있습니다 (자기 서비스 비밀값이라 §8-1 범위에서 수용).
+
+**복구 시나리오**
+| 잃은 것 | 복구 방법 |
+|---|---|
+| 서버만 (Sealed Secrets 키 포함) | 관리자 맥 `~/.infra-secrets/`(또는 USB)에 내보낸 **키로 새 클러스터에 복원** → git의 SealedSecret 그대로 사용. 키 사본이 모두 없으면 새 키 생성 → 새 공개 인증서 게시 → **`.env`로 모든 비밀값 재봉인** 후 커밋. (DB·미디어 데이터 자체는 백업이 없으므로 §12-0에 따라 서버 디스크가 손상됐다면 소실) |
+| 관리자 맥만 (`.env` 원본) | 서버 콘솔(호스트 맥의 VM 화면)에서 관리자 접근을 먼저 복구(새 SSH 키 등록, 관리자 kubeconfig 재발급) → 서버의 Secret을 읽어 **base64 디코딩** 후 `.env` 재작성 (`kubectl get secret <이름> -o json \| jq -r '.data \| map_values(@base64d)'`) |
+| 맥 + 서버 (USB 없음) | **데이터 소실** (§12-0): 새 DB·Garage를 빈 상태로 초기화 → DB 계정·S3 키를 새로 생성, 외부 API 키는 각 제공자에서 재발급 → `.env` 작성 → 새 키로 재봉인 → 커밋 |
+| 맥 + 서버 (USB 있음) | USB의 키로 새 클러스터 복원 → `.env`도 USB에서 복원. 데이터는 2단계 백업이 없으면 소실 |
+
+### 9-2. schema가 강제하는 것 (병합된 최종 값 기준)
+| 경로 | 규칙 |
+|---|---|
+| 최상위 | `platform`, `frontend`, `backend`, `appSecret`만. `additionalProperties: false` |
+| `platform.*` | 관리자 고정값. 내부 객체도 모두 닫힘(`additionalProperties: false`). 에이전트 파일에 `platform`이 있으면 values-check가 거부하고, 있더라도 ArgoCD의 `valuesObject`가 우선 적용됨 |
+| `frontend`, `backend` | `image.tag`(vX.Y.Z, 선행 0 금지: §7-1 태그 검사와 같은 정규식), `image.digest`(패턴 `^sha256:[0-9a-f]{64}$`, 필수), `replicas`(1~3), `size`(enum), `env`만. 각 객체 닫힘 |
+| `env` | 키 패턴 `^[A-Z][A-Z0-9_]*$`, 예약 접두사(`DB_`, `S3_`, `PG`, `JAVA_TOOL_OPTIONS`) 금지, 값은 문자열 |
+| `appSecret.encryptedData` | 키 패턴 같음, 값은 base64 문자열 |
+| 결과 | `service.type`, `volumes`, `hostNetwork`, 이미지 저장소 주소, 마이그레이션 명령 같은 키는 **넣으면 렌더링 실패** → 이전 버전 유지 |
+
+### 9-3. 차트가 만드는 리소스와 순서 (Codex #8)
+| sync-wave | 리소스 |
+|---|---|
+| -2 | ConfigMap (DB 초기화 스크립트) |
+| -1 | PostgreSQL StatefulSet + Service (readiness 통과까지 대기) |
+| 0 | migration Job (`hook: Sync`, `hook-delete-policy: BeforeHookCreation`, initContainer `pg_isready`, owner 계정, `activeDeadlineSeconds: 600`, `backoffLimit: 1`, 이름 고정 `<svc>-migrate`) |
+| 1 | backend Deployment + Service |
+| 2 | frontend Deployment + Service, Ingress (`client-max-body-size` = `platform.maxUploadMiB`) |
+| 2 | log-proxy Deployment + Service `<svc>-logs` (nginx-unprivileged, 관리자 고정 설정. 에이전트 값으로 바꿀 수 없음) |
+
+- DB와 S3 Secret은 `tenants/`(관리자)가 먼저 만들어 두므로 차트 sync보다 앞섭니다.
+- 모든 컨테이너: non-root, `allowPrivilegeEscalation: false`, capabilities drop ALL, readiness/liveness/startup probe, `ephemeral-storage` limit 1Gi, `/tmp`는 `emptyDir`(sizeLimit 512Mi)
+
+## 10. 네트워크 통신 (NetworkPolicy)
+
+**규칙**
+- `svc-*`, `storage`, `ops`: ingress·egress 기본 차단 + 아래 표만 허용 (`backup`은 2단계에서 추가)
+- 플랫폼 namespace(`ingress`, `argocd`, `storage`): **같은 namespace 안의 통신은 허용**(ArgoCD repo-server·Redis 등 내부 구성 요소), 다른 namespace에서 들어오는 것은 표에 있는 것만
+- peer는 `namespaceSelector`와 `podSelector`를 같은 항목에 넣어 AND 조건
+- **각 구성 요소 설치 직후** 허용·차단을 실제로 시험합니다
+- `kubectl port-forward` 연결은 kubelet을 거쳐 파드 안의 localhost로 들어오므로 **NetworkPolicy의 적용을 받지 않습니다.** 에이전트 port-forward는 RBAC(자기 namespace만)과 DB 계정 권한으로 통제합니다
+
+| 출발 | 도착 | 포트 |
+|---|---|---|
+| 모든 파드 | `kube-system`/kube-dns | 53 UDP·TCP |
+| `ingress`/cloudflared | 인터넷 | 443, 7844 TCP·UDP |
+| `ingress`/nginx-ingress | `svc-*`/frontend, backend | 8080 |
+| `ingress`/nginx-ingress | `storage`/garage | 3900 |
+| `svc-X`/frontend (SSR만) | `svc-X`/backend | 8080 |
+| `svc-X`/backend, migration | `svc-X`/postgres | 5432 |
+| `svc-X`/backend | `storage`/garage | 3900 |
+| `backup`/job (2단계) | `svc-*`/postgres 5432, `storage`/garage 3900, 인터넷 443 | |
+| `ops`/heartbeat | 인터넷 443 | |
+| `logging`/alloy | `logging`/loki 3100, 노드 IP 6443 (파드 목록 조회) | |
+| `svc-X`/log-proxy | `logging`/loki | 3100 |
+| `logging`/loki ← | `logging`/alloy, `svc-*`/log-proxy **만** (앱·DB 파드는 Loki에 접근 불가) | 3100 |
+| `argocd` | 인터넷 443 (GitHub), 노드 IP 6443 | |
+| `svc-X`/backend → 인터넷 | **기본 차단**. 필요하면 관리자가 `tenants/`에 추가 | |
+
+## 11. 데이터 저장 (Codex #9, #10)
+
+| 항목 | 설정 |
+|---|---|
+| 디스크 | 추가 가상 디스크 없음(결정 10). VM 디스크 안에 **고정 크기 이미지 파일을 loop로 마운트**: `/var/lib/udisks/db.img` → `/srv/db`, `/var/lib/udisks/media.img` → `/srv/media`, `/var/lib/udisks/logs.img` → `/srv/logs` (ext4). 이미지는 **`fallocate -l <크기>`로 생성** (`truncate` 금지: sparse 이미지는 사용할수록 루트를 잠식함). `fallocate`는 **게스트 루트 파일시스템에서 공간을 미리 예약**하므로, 생성 후 `df /`가 그만큼 줄어든 것을 확인합니다. 크기: **db 10GiB, media 20GiB, logs 5GiB** (소규모 서비스 기준, 결정 10·16). `/etc/fstab`에 `loop` 옵션으로 등록 |
+| 온라인 확장 | 공간이 부족해지면 서비스 중단 없이 키울 수 있음: `fallocate -l <새 크기> db.img` → `losetup -c /dev/loopN` → `resize2fs /dev/loopN`. 줄이는 것은 오프라인 작업이라 처음부터 작게 시작 |
+| 공간 예산 | 게스트 루트 = OS·k3s·컨테이너 이미지·로그 약 40GiB + db.img 10GiB + media.img 20GiB + logs.img 5GiB = **약 75GiB**. 호스트 맥(총 500GB)은 서버 전용(결정 13)이라 VM이 280GB를 전부 써도 수용 가능 → **별도 확인 불필요** |
+| ⚠️ 호스트 공간 | VM 디스크 파일은 호스트에서 **쓸 때마다 커지는(sparse) 방식**일 가능성이 큽니다. 게스트의 `fallocate`는 **호스트 공간까지 예약하지 않습니다.** VM 안에서 275GB가 보여도 호스트 맥의 실제 여유가 더 적으면, 호스트가 가득 차는 순간 VM이 멈추거나 파일시스템이 손상될 수 있습니다. → 호스트 맥이 **서버 전용**(결정 13)이고 500GB 중 VM 최대치(약 280GB)를 빼도 여유가 충분하므로 **실질 위험은 낮습니다.** 호스트 감시는 두지 않습니다. 호스트를 다른 용도로 쓰게 되면 이 항목을 다시 검토합니다. |
+| 마운트 실패 대비 | k3s systemd drop-in `RequiresMountsFor=/srv/db /srv/media /srv/logs` → 마운트가 없으면 k3s가 시작하지 않음 (루트 디스크에 데이터가 쌓이는 것 방지) |
+| DB 볼륨 | 관리자가 서비스마다 **정적 local PV**(`/srv/db/<svc>`, StorageClass `local-db`, `Retain`)를 미리 만듭니다. PV에 **`claimRef`**(`namespace: svc-<svc>`, `name: data-<svc>-postgres-0`)로 예약하고 `nodeAffinity`(u-server)를 지정 → 다른 서비스 PVC가 이 PV에 붙지 않습니다. 최초 배포 때 PVC → PV → 호스트 경로를 확인합니다. |
+| 미디어 볼륨 | Garage용 정적 local PV(`/srv/media/garage`) |
+| 로그 볼륨 | Loki용 정적 local PV(`/srv/logs/loki`, claimRef 지정). 로그가 가득 차도 DB·미디어·루트에 영향 없음 |
+| 기본 StorageClass | k3s `local-path`의 default 표시를 해제 → 의도하지 않은 PVC가 루트 디스크에 생기지 않음 |
+| 서비스 간 DB 용량 격리 | **하지 않음** (공유 `/srv/db`). 디스크 80% 알림으로 감시 (토이 규모에서 수용). DB나 미디어 파일시스템이 가득 차도 **게스트 루트(`/`) 공간은 이미 예약되어 있어** k3s는 영향받지 않음 (호스트 공간은 결정 13으로 위험이 낮아 감시하지 않음. 약 70GiB는 **사용량 추정치이지 상한이 아님**) |
+| 임시 저장 | ephemeral-storage limit, `/tmp` emptyDir sizeLimit. 업로드는 가능하면 스트리밍으로 처리 |
+
+**PostgreSQL**
+| 항목 | 설정 |
+|---|---|
+| 이미지 | `postgres:18.x` 고정. 마운트 경로 `/var/lib/postgresql` (PGDATA는 `/var/lib/postgresql/18/docker`) |
+| 계정 | `postgres`(관리, 앱 미사용) / `<svc>_owner`(migration) / `<svc>_app`(runtime, DML) / **`<svc>_read`(에이전트 조회, §8-5)** / (2단계: `backup`(`pg_read_all_data`)) |
+| 접속 제한 (`pg_hba.conf`) | `<svc>_owner`, `<svc>_app`: 파드 네트워크(scram-sha-256). `<svc>_read`: `127.0.0.1/32`만. `postgres`: local 소켓만 |
+| 비밀번호 | 관리자가 온보딩 때 생성해 SealedSecret으로 봉인 (owner, app, read 3개) (`svc-<svc>`용. `backup` 계정과 그 Secret은 2단계) |
+| 튜닝 | `shared_buffers=128MB`, `max_connections=30`, limit 512MiB |
+
+## 12. 백업과 복구: ⏸️ 2단계 (현재 미적용, 결정 7)
+
+### 12-0. 현재 상태와 수용 위험
+| 항목 | 내용 |
+|---|---|
+| 현재 | **데이터 백업 없음.** 아래 12-1~12-4는 2단계 설계로 보관만 함 |
+| 수용 위험 | VM 디스크 손상, 호스트 맥 SSD 고장이나 분실, 실수로 PVC/DB를 삭제하면 **DB와 미디어 데이터는 복구할 수 없음**. 플랫폼과 서비스 구성은 git으로 다시 만들 수 있음 |
+| 수용 근거 | 지금은 샘플 서비스만 있고 지켜야 할 실제 데이터가 없음 |
+| **2단계 도입 시점 (권장)** | **실제 사용자 데이터가 생기는 첫 서비스를 온보딩하기 전** |
+| 지금도 하는 것 (비용 거의 없음) | ① Sealed Secrets 개인 키를 설치 직후 1회 관리자 맥 `~/.infra-secrets/`로 내보내기 (선택: 암호화 USB 사본. 키가 없어도 `.env`로 재봉인 가능, §9-4) ② 되돌릴 수 없는 DB 변경 전에는 수동 `pg_dump`를 작업용 맥으로 복사 |
+| 지금은 하지 않는 것 | 백업 Job, R2 버킷, rclone crypt, `backup` namespace·계정·Garage 키, 복구 모드 운영, 복원 훈련 |
+
+> 아래는 2단계 설계입니다 (Codex 2·3차 검수에서 승인된 내용).
+
+
+### 12-1. 단일 순차 백업 Job (매일 03:00)
+```
+① 모든 서비스 pg_dump -Fc  ─실패 시 중단─▶ 실패 ping
+② 미디어 rclone sync (삭제·변경분은 history/<날짜>/로)
+③ backup-set.json 기록 (날짜, 서비스별 덤프 크기, 객체 수, 소요 시간)
+④ 완료 표식 COMPLETE 업로드 → healthchecks 성공 ping
+```
+- `concurrencyPolicy: Forbid`, `backoffLimit: 1`, `activeDeadlineSeconds: 7200`
+- CronJob의 `suspend`는 `platform/backup/values.yaml`의 `suspended` 값으로 제어합니다. **최초 설치는 `suspended: true`**, 2단계 도입 시 **§17 단계 11의 백업·복원 검증을 통과한 뒤** `false`로 커밋합니다 (git이 기준이라 selfHeal이 이 상태를 유지).
+- **COMPLETE 표식이 없는 세트는 복구에 쓰지 않습니다.**
+- 저장: R2 `u-server-backup/` (rclone crypt, 파일명은 평문 → 수명 주기 규칙 동작)
+
+| 경로 | 보존 |
+|---|---|
+| `sets/YYYY-MM-DD/db/<svc>.dump`, `backup-set.json`, `COMPLETE` | **30일** |
+| `media/current/<bucket>/` | 최신 상태 |
+| `media/history/YYYY-MM-DD/<bucket>/` (삭제·변경된 객체) | **37일** (DB 보존 30일 + 앱 삭제 유예 7일) |
+
+- **RPO는 약 24시간**이고, 맥북이 꺼져 있던 기간만큼 늘어납니다 (heartbeat로 감지).
+- R2 토큰은 백업 버킷 전용입니다. (선택) R2 버킷 잠금 (확인 필요)
+
+### 12-2. 시점 복원 규칙
+날짜 D의 세트로 복원할 때:
+1. `sets/D/db/<svc>.dump` → `pg_restore`
+2. 미디어 = `media/current/` + **D 당일을 포함한 D 이후 날짜의 `media/history/*/`** (D의 DB 덤프 이후에 삭제·이동된 객체. 같은 날 이동분도 포함)
+3. 객체가 불변(UUID 키, 덮어쓰기 없음)이므로 여분 객체가 섞여도 무해합니다 (고아 정리 Job이 나중에 정리).
+
+### 12-3. 복구 키트 (서버 밖: 관리자 맥 `~/.infra-secrets/` + 암호화 USB, 결정 18)
+> 2단계 백업을 도입하면 **암호화 USB 사본이 필수**입니다. 백업을 여는 열쇠(rclone 비밀번호)가 관리자 맥에만 있으면, 맥과 서버가 함께 망가졌을 때 백업을 열 수 없기 때문입니다. 비밀번호 관리자는 쓰지 않습니다.
+
+| 항목 | 비고 |
+|---|---|
+| `.env` 원본: 관리자 비밀값 `~/.infra-secrets/*.env` + **서비스 저장소마다 `.env`** (`~/IdeaProjects/toy_project/<서비스 저장소>/.env`) | §9-4. 값이 바뀔 때마다 USB 사본 갱신 |
+| Sealed Secrets 개인 키 전체 | **자동 갱신 끔**(`keyrenewperiod: "0"`). 키는 정기 점검 때 수동으로 갱신 → **복구 키트에 백업 확인** → 새 공개 인증서 게시 → 그다음에 새 키로 봉인 |
+| rclone crypt password, salt | 없으면 백업을 열 수 없음 |
+| R2 API 토큰 | |
+| Garage 버킷 목록과 쿼터 (`tenants/` 매니페스트에 기록) | 키 자체는 SealedSecret으로 git에 있음 |
+
+### 12-4. 복구 절차 (복구 모드)
+
+**복구 모드는 git 커밋 하나로 켭니다** (`infra`, 사용자). git이 기준이라 selfHeal이 복구 상태를 되돌리지 않습니다.
+| 설정 | 복구 모드 값 | 효과 |
+|---|---|---|
+| `platform/backup/values.yaml` | `suspended: true` | 플랫폼 백업 CronJob 정지 |
+| `tenants/*/application.yaml` | `platform.mode: recovery`, `syncPolicy.automated` 제거 | 서비스 차트가 **Secret + PostgreSQL만** 렌더링 (앱, migration, 미디어 정리 CronJob 없음). 수동 sync만 |
+| 플랫폼 루트 앱 | 자동 동기화 유지 | 위 두 값이 git에 있으므로 그대로 유지됨 |
+
+```mermaid
+flowchart TB
+    A["새 VM: bootstrap/<br/>디스크 마운트, k3s 같은 버전"] --> R["infra에 복구 모드 커밋<br/>(백업 suspended, 서비스 recovery)"]
+    R --> B["Sealed Secrets 키 복원<br/>→ 컨트롤러 설치"]
+    B --> C["ArgoCD 설치<br/>platform 동기화"]
+    C --> K["실행 중인 Job 확인<br/>kubectl get jobs -A<br/>백업·정리 Job 없음 확인"]
+    K --> E["Garage layout 초기화<br/>버킷·쿼터 재생성<br/>기존 키 import (SealedSecret 값 사용)"]
+    E --> F["서비스 Application 수동 sync<br/>Secret + PostgreSQL만 기동"]
+    F --> G["COMPLETE 세트 선택<br/>pg_restore + 미디어 복원 (12-2)"]
+    G --> H["데이터 검증<br/>행 수, 샘플 미디어 접근"]
+    H --> I["복구 모드 해제 커밋<br/>mode: normal, 자동 동기화, suspended: false"]
+    I --> J["스모크 테스트<br/>다음 백업 성공 ping 확인"]
+```
+- **복원 훈련**: 구축 완료 시 1회, 이후 분기 1회. `restore-test` namespace에서 DB와 미디어 샘플을 복원해 확인합니다.
+
+## 13. 최소 운영 감시 (필수)
+
+| 감시 | 방법 | 알림 |
+|---|---|---|
+| 서버 생존 | `ops` CronJob 5분마다 healthchecks.io ping | 잠자기 보류(결정 12)로 맥이 잠들 때마다 알림이 오지 않도록 **유예 시간을 길게(예: 6시간)** 설정. "오래 멈춰 있음"만 감지 |
+| 외부 접속 | UptimeRobot 5분마다 `/healthz` (**도메인 확보 후**) | 실패 시 메일 |
+| 백업 | 단일 Job 완료 ping (**2단계**) | 26시간 없으면 메일 |
+| VM 디스크 | **VM의 systemd timer**: `/`, `/srv/db`, `/srv/media` 80% | 실패 ping |
+| 로그 | kubelet `container-log-max-size=10Mi`, `max-files=3`, journald 1G. 장기 조회는 Loki(§13-1) | — |
+| 로그 디스크 | VM의 systemd timer에 `/srv/logs` 80% 추가 | 실패 ping |
+
+### 13-1. 로그 수집과 조회 (결정 16)
+
+| 항목 | 설정 |
+|---|---|
+| 수집 | **Grafana Alloy** DaemonSet이 `/var/log/pods`를 읽음 (`logging` namespace, hostPath 읽기 전용. `logging`은 tenant 라벨이 없어 admission 대상 아님, PSS privileged). `svc-*`는 **tenant = namespace 이름**, 플랫폼 namespace는 tenant `platform` |
+| 저장 | **Loki** 단일 바이너리, `auth_enabled: true`(멀티 tenant), 파일시스템 저장 `/srv/logs/loki`, 보관 **14일**(compactor retention), tenant별 수집 속도 제한(예: 1MB/s)과 조회 범위 제한(최대 14일, 조회 시간 제한 60초) |
+| 에이전트 조회 | 서비스 차트가 `svc-<svc>`에 **log-proxy**를 만듦. nginx 설정(관리자 고정): `GET`만, `/loki/api/v1/{query, query_range, labels, label/*/values, series, index/stats}`만 허용, **`X-Scope-OrgID: svc-<svc>`로 덮어씀**(클라이언트가 보낸 값 무시). 에이전트는 port-forward로 log-proxy에만 접속 |
+| 관리자 조회 | 관리자 kubeconfig로 Loki에 직접 port-forward (모든 tenant). Grafana UI는 **선택**(관리자 전용, 필요해지면 추가, 메모리 ~150Mi) |
+| 로그 내용 규칙 | 앱은 **비밀번호, 토큰, 전체 카드번호 등을 로그에 남기지 않음**. 로그는 에이전트(AI 모델 제공자 포함)가 읽을 수 있음 |
+| 수집 대상 아닌 것 | 노드 journald, 감사 로그 (관리자가 서버에서 직접 확인) |
+
+## 14. 롤백과 업그레이드
+
+| 상황 | 방법 |
+|---|---|
+| 앱 버그 (DB 변경 없음) | `infra-apps`에서 해당 버전 커밋(`deploy(app1/backend): v1.2.0`)을 **revert** → 이전 tag와 digest로 돌아감 (에이전트도 `change/` PR로 가능). 롤백 상태는 유지됩니다: 그 뒤에 늦게 도착한 옛 버전(`v1.1.0` 등) 실행은 "역대 최고 버전(v1.2.0)보다 높아야 함" 규칙으로 반영되지 않습니다. 옛 태그 재push도 동작하지 않습니다 (같은 태그 push는 이벤트가 없고, 재실행해도 위 규칙에 막힘). 고친 코드는 **역대 최고보다 높은 새 버전**(예: v1.2.1)으로 배포 |
+| DB 스키마 변경 | migration은 **expand → migrate → contract**로 이전 버전과 호환. 되돌릴 수 없는 변경 전에는 수동 백업 필수. 이미지 revert로 DB는 되돌아가지 않음 |
+| PostgreSQL 메이저 | dump → 새 버전 → restore (관리자) |
+| k3s, 플랫폼 | 버전 고정, 월 1회 점검 시간에 1단계씩 업그레이드 + §5-3 검증 재실행 |
+| 큰 변경 전 | (선택) VM 정지 후 디스크 이미지 복사 |
+
+## 15. 자원 예산 (저부하 추정치)
+
+| 구성 요소 | 메모리 |
+|---|---|
+| OS + 여유 | ~1.0GiB |
+| k3s | ~0.7GiB |
+| NGINX Ingress / cloudflared / Sealed Secrets | 256Mi / 128Mi / 128Mi (limits) |
+| ArgoCD (dex, notifications 끔) | ~0.6 / 1.0GiB |
+| Garage | 128Mi / 512Mi |
+| Loki / Alloy | 256Mi / 512Mi, 128Mi / 256Mi (limits) |
+| log-proxy | 서비스마다 16Mi / 32Mi |
+| 백업 Job | 2단계 (현재 0) |
+| **플랫폼 최대** | **약 4.3GiB** |
+| 롤링 업데이트 여유 | ~1GiB |
+| **서비스용** | **약 5.2GiB** |
+
+| 크기 프리셋 | requests / limits |
+|---|---|
+| xs | 64Mi / 128Mi (정적 frontend) |
+| s | 256Mi / 512Mi (Node backend 기본) |
+| m | 512Mi / 768Mi |
+| l | 768Mi / 1Gi (Java backend 기본) |
+
+- Node 서비스 세트(프론트 xs + 백엔드 s + PG 512Mi + log-proxy) 약 1.1GiB → **약 4세트**. Java(백엔드 l) 약 1.6GiB → **약 3세트**
+- namespace마다 ResourceQuota `limits.memory: 2Gi`(Java면 2.5Gi)
+- **1~2세트로 1주일 실측한 뒤** 이 표를 갱신합니다.
+
+## 16. 서비스 온보딩 (관리자, 서비스마다 1회)
+
+```mermaid
+flowchart LR
+    subgraph ADMIN["사용자: infra/tenants/app1"]
+        N["Namespace svc-app1<br/>label tenant=true<br/>PSS baseline / warn restricted"]
+        Q["ResourceQuota · LimitRange"]
+        NP["NetworkPolicy"]
+        PV["정적 PV /srv/db/app1"]
+        SEC["DB 비밀번호 3개(owner·app·read) · S3 쓰기/읽기 키<br/>→ SealedSecret (svc-app1)"]
+        G["Garage: 버킷·쿼터·키"]
+        RB["agent-app1 RBAC<br/>(읽기 + port-forward)"]
+        P["AppProject + Application"]
+    end
+    subgraph USER["사용자: GitHub"]
+        T["에이전트용 fine-grained PAT<br/>app1 저장소 + infra-apps<br/>+ kubeconfig · app1_read 비밀번호 전달"]
+        R["서비스 저장소 생성<br/>deploy-bot 시크릿 등록"]
+    end
+    subgraph AGENT["에이전트: infra-apps/apps/app1"]
+        V["frontend.yaml · backend.yaml"]
+    end
+    ADMIN --> USER --> AGENT --> SYNC["ArgoCD 동기화"]
+```
+
+## 17. 구축 순서 (단계마다 통과 기준 충족 후 진행)
+
+| 단계 | 작업 | 통과 기준 |
+|---|---|---|
+| 0 | 호스트 맥: FileVault, VM 자동 시작, 호스트는 서버 전용(결정 13). 잠자기 끄기는 **보류**(결정 12). healthchecks 계정. GitHub 저장소와 deploy-bot App | 맥 재부팅 후 VM 자동 기동. 잠자기 후 깨어나면 VM, Tailscale, k3s가 자동 복귀 |
+| 1 | OS: loop 이미지 생성(`fallocate`)과 마운트, k3s systemd drop-in(`RequiresMountsFor=/srv/db /srv/media /srv/logs` + `ExecStartPre=/usr/bin/mountpoint -q` 로 세 경로 각각 확인), ufw k3s 규칙, journald, unattended-upgrades, Tailscale ACL | ① 이미지 파일 이름을 바꿔 두면(누락 재현) k3s 시작 실패 ② 원복 후 재부팅하면 자동 마운트되고 k3s 정상 기동 ③ `df /`에 예약분 반영 |
+| 2 | k3s (버전 고정, `--disable traefik --disable servicelb --secrets-encryption --write-kubeconfig-mode 600 --tls-san 100.83.162.35 --kubelet-arg=container-log-max-size=10Mi --kubelet-arg=container-log-max-files=3`), local-path default 해제 | 파드 DNS, 파드 → 인터넷, 파드 → Service 정상 |
+| 3 | Sealed Secrets (`keyrenewperiod: 0`) → **키를 `~/.infra-secrets/`로 내보내기**(선택: 암호화 USB 복사) → 공개 인증서를 `infra-apps/sealed-secrets-cert.pem`에 커밋 | ① 내보낸 키 파일 권한 600 ② 공개 인증서로 봉인한 시험 SealedSecret이 서버에서 복호화됨 |
+| 4 | ArgoCD, default project 잠금, platform 루트 앱 | port-forward 접속, 내부 통신 정상 |
+| 5 | admission 정책 + 시험용 `policy-test` namespace(tenant 라벨), NGINX Ingress (ClusterIP) | §5-3 전부 통과, 거부 메시지가 정책 이름과 일치 |
+| 6 | ⏸️ **도메인 확보 후**: cloudflared + 터널 + DNS + WAF 규칙 + `media.` 캐시 우회 | 없는 호스트 404, §5-3 재통과 |
+| 7 | Garage 초기화 | port-forward(`localhost:3900`)로: 서명 없는 요청 403, 유효 서명 200, 만료 후 403, 다른 버킷 403 ([04 §6](04-nas-storage.md)). WAF·캐시 시험은 단계 6 |
+| 8 | heartbeat (백업 Job은 2단계) | ping 수신 |
+| 8-1 | Loki + Alloy (`logging`), `kubectl top` 확인 | ① 플랫폼 로그가 tenant `platform`으로 조회됨 ② `X-Scope-OrgID` 없이 조회하면 거부 ③ 앱 파드에서 Loki 3100 접속 차단 ④ `kubectl top nodes` 동작 |
+| 9 | 서비스 차트 + **샘플 서비스 `sample`** 온보딩 + 태그 ruleset(`v*` 수정·삭제 금지) (§16: `svc-sample`, PV 하위 디렉터리는 마운트 후 생성, 소유자 UID 999(postgres), claimRef `data-sample-postgres-0`) → 에이전트 연결은 **§8-2 우회 시험 통과 후** | ① 태그 없는 push → 배포 안 됨 ② `v0.1.0` 태그 push → 자동 배포 → port-forward로 `/healthz` 200 ③ 역대 최고 이하 버전 태그 → 반영 안 됨 ④ main에 없는 커밋에 태그 → 실패 ⑤ 이미지 push 후 값 반영 전에 실패한 실행을 재실행 → 빌드 생략, 값만 반영 (이미 반영된 같은 버전 재실행은 정상 스킵) ⑥ 두 버전 동시 태그 → 높은 버전만 남음 ⑦ revert 롤백 후 역대 최고 이하 버전 실행 → 반영 안 됨, **역대 최고보다 높은 대기 버전은 배포됨**(의도된 정책) ⑩ 오류 주입: 잘못된 GHCR 인증·버전 비교 실패 → 워크플로가 **실패**로 끝남(정상 스킵 아님) ⑧ 렌더링 결과가 `repository:tag@digest` ⑨ schema 거부 실험 ⑪ **마이그레이션**: 테이블 추가 마이그레이션 포함 태그 → Job 성공 후 앱 배포, 이력 테이블에 기록 / 일부러 실패하는 마이그레이션 → Job 실패, 앱은 이전 버전 유지, Job 로그 조회 가능 / env만 바꾼 sync → 마이그레이션 "적용할 것 없음"으로 통과 ⑫ **DB 읽기**: 에이전트 port-forward + `sample_read`로 SELECT 성공, INSERT·CREATE 거부, 30초 넘는 조회 중단, backend 파드에서 `sample_read` 접속 거부 ⑬ **로그 분석**: log-proxy로 `svc-sample` 로그 조회 성공, `X-Scope-OrgID: platform`을 보내도 `svc-sample` 결과만, POST·삭제 API 거부, 다른 namespace port-forward 거부 |
+| 10 | NetworkPolicy 허용·차단 실험, RBAC 동작별 검증(port-forward·top 포함), schema 거부 실험 | §8-4, §10과 일치 |
+| 11 | ⏸️ 2단계: 백업 Job 도입 + **복원 훈련** (§12-4). 실제 데이터가 있는 첫 서비스 전에 | `restore-test`에 복원 성공 |
+| 12 | 1주일 실측 → §15 갱신 | — |
+
+## 18. 공개 저장소 운영 규칙 (결정 6)
+
+| 항목 | 규칙 |
+|---|---|
+| 평문 비밀값 | 절대 커밋 금지. **모든 저장소 `.gitignore`에 `.env*`**(`.env.example`만 예외), GitHub **secret scanning + push protection** 켜기(✅ `infra`, `infra-apps` 완료), 로컬 pre-commit에 gitleaks |
+| SealedSecret | 공개해도 됨 (클러스터 키로만 복호화). 공개 인증서(`sealed-secrets-cert.pem`)도 공개해도 됨. 단 `~/.infra-secrets/`와 USB 사본 유출에 주의 |
+| 이미지 | GHCR 공개. **이미지 안에 비밀값을 넣지 않음** (빌드 인자나 .env 복사 금지, **`.dockerignore`에 `.env*`**) |
+| 외부 PR | 공개 저장소이므로 외부인이 PR을 열 수 있음. 머지와 자동 머지 예약은 쓰기 권한자만 가능. 외부 기여자의 워크플로는 승인 후 실행 |
+| 노출되는 정보 | 아키텍처, 도메인, Tailscale 내부 IP(`100.x`, 외부에서 접근 불가) → 토이 프로젝트에서는 수용. 민감하다고 판단되면 `infra`만 비공개로 전환 가능 (ArgoCD에 읽기 전용 deploy key 추가) |
+| Actions | 공개 저장소는 GitHub 제공 runner 사용 시간이 무료 |
+
+## 19. 구축 시 확인할 항목
+
+- 배포 워크플로: 고정한 Buildx 버전에서 **없는 태그 조회 시 오류 문구**가 `<이미지>:<버전>: not found` 형식인지 실제로 확인 (다르면 판별 문자열 수정). 단일 플랫폼(amd64)이므로 `.Image.Config.Labels` 사용 가능, 멀티 플랫폼으로 바꾸면 플랫폼 선택 필요
+- F5 NGINX Ingress 차트의 주소, 버전, Service 이름, real-ip ConfigMap 키
+- Garage 고정 버전의 CLI (`layout`, `bucket set-quotas`, `key import`)
+- ArgoCD 멀티 소스 + `valuesObject`의 우선순위가 valueFiles보다 높은지 실제로 확인 (에이전트 값이 관리자 값을 덮어쓰지 못하는지 시험)
+- (2단계) R2 버킷 잠금 지원 범위
+- loop 온라인 확장 실행 시: 이미지 절대경로와 연결된 loop 장치(`losetup -j <이미지>`) 확인, 게스트 루트 여유 확인, 확장 후 `df`
+- Garage 용량 확장 절차: `/srv/media` 확장 → `garage layout assign -z dc1 -c <새 용량> <node-id>` → `garage layout show` → `garage layout apply --version <현재+1>` → 쿼터 변경. 고정 버전에서 `16G`의 단위(GB/GiB) 해석 확인, ext4 예약 공간과 메타데이터 실측
+- 잠자기 복귀 시험(단계 0): 긴 잠자기 후 Tailscale 재접속, Node Ready와 파드 정상화, ArgoCD 동기화, heartbeat 재개, `timedatectl`·`chronyc tracking`으로 시간 복구 (시각 오차는 TLS와 서명 URL 검증에 영향)
+- heartbeat CronJob에 `startingDeadlineSeconds`(예: 300) 지정 → 장시간 정지 후 "누락 실행 100회 초과"로 멈추지 않는지 재개 시험. UptimeRobot(도메인 확보 후)도 잠자기 정지를 감안해 알림 조건 설정
+- Cloudflare 무료 플랜에서 영상 대량 전송의 약관 적합성 (영상 비중이 클 경우)
+- Loki·Alloy 고정 버전의 설정 키: `auth_enabled`, compactor retention(`retention_enabled`, `delete_request_store`), Alloy의 namespace → tenant 지정(`stage.tenant`)은 **Kubernetes가 붙인 namespace 메타데이터**에서만 가져오는지(로그 내용으로 바뀌지 않는지), 보관 기간 동작을 위한 TSDB 인덱스 주기 `24h`
+- k3s 내장 metrics-server가 켜져 있는지(`--disable metrics-server` 아님) 확인
+- 공식 postgres 이미지에서 사용자 지정 `pg_hba.conf` 적용 방식(`hba_file` 설정 또는 초기화 스크립트)과 port-forward 접속의 출발 주소가 `127.0.0.1`(IPv6면 `::1`)인지 실측
+- migration Job이 실패했을 때 ArgoCD가 이후 wave를 진행하지 않는지, 다음 sync에서 Job을 다시 만드는지(`BeforeHookCreation`) 시험
