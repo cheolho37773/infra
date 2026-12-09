@@ -76,6 +76,7 @@ spec:
         {{- include "svc.labels" . | nindent 8 }}
     spec:
       automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60     # 정상 종료(체크포인트) 시간 확보
       securityContext:
         {{- include "svc.podSecurity" . | nindent 8 }}
         runAsUser: 999
@@ -95,13 +96,19 @@ spec:
             {{- end }}
           ports: [{ containerPort: 5432, name: pg }]
           securityContext: {{- include "svc.containerSecurity" . | nindent 12 }}
+          # 최초 초기화·장애 복구는 오래 걸릴 수 있음 → 시작이 끝날 때까지(최대 10분) liveness 보류
+          startupProbe:
+            exec: { command: ["pg_isready", "-h", "/var/run/postgresql", "-U", "postgres"] }
+            periodSeconds: 5
+            failureThreshold: 120
           readinessProbe:
             exec: { command: ["pg_isready", "-h", "/var/run/postgresql", "-U", "postgres"] }
             periodSeconds: 10
           livenessProbe:
             exec: { command: ["pg_isready", "-h", "/var/run/postgresql", "-U", "postgres"] }
-            initialDelaySeconds: 30
             periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
           resources:
             requests: { cpu: 50m, memory: 256Mi, ephemeral-storage: 64Mi }
             limits: { memory: 512Mi, ephemeral-storage: 1Gi }
