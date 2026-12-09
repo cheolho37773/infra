@@ -1,0 +1,23 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: { name: nginx-ingress, namespace: argocd }
+spec:
+  project: platform
+  sources:
+    - repoURL: https://helm.nginx.com/stable
+      chart: nginx-ingress
+      targetRevision: 2.9.1
+      helm:
+        releaseName: nginx-ingress
+        valueFiles: [$values/platform/nginx-ingress/values.yaml]
+    - repoURL: https://github.com/cheolho37773/infra.git
+      targetRevision: main
+      ref: values
+  destination: { server: https://kubernetes.default.svc, namespace: ingress }
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true]
+    managedNamespaceMetadata:
+      labels:
+        pod-security.kubernetes.io/enforce: baseline
+        pod-security.kubernetes.io/warn: restricted

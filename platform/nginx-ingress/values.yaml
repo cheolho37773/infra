@@ -1,0 +1,23 @@
+# F5 NGINX Ingress Controller (chart nginx-ingress 2.9.1 / app 5.8.1). docs/01 §2, §5
+# 커뮤니티판 kubernetes/ingress-nginx가 아님 (2026-03 지원 종료)
+controller:
+  kind: deployment
+  replicaCount: 1
+  ingressClass:
+    name: nginx
+    create: true
+    setAsDefaultIngress: false
+  enableCustomResources: false     # Ingress 리소스만 사용
+  enableSnippets: false            # 스니펫 금지 (설정 주입 방지)
+  enableTLSPassthrough: false
+  service:
+    create: true
+    type: ClusterIP                # 외부 노출은 Cloudflare Tunnel(cloudflared)만
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 256Mi }
+  config:
+    entries:
+      server-tokens: "False"
+prometheus:
+  create: false

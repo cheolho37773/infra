@@ -1,0 +1,12 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: { name: admission-policies, namespace: argocd }
+spec:
+  project: platform
+  source:
+    repoURL: https://github.com/cheolho37773/infra.git
+    targetRevision: main
+    path: platform/admission-policies
+  destination: { server: https://kubernetes.default.svc }
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
