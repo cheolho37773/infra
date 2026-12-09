@@ -1,0 +1,29 @@
+{{- /* Ingress: frontend(/), backend(/api). 외부 공개는 Cloudflare Tunnel 설치 후 (docs/01 §5) */ -}}
+{{- if and (eq .Values.platform.mode "normal") (or .Values.frontend.image .Values.backend.image) }}
+{{- $svc := include "svc.name" . }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $svc }}
+  namespace: {{ include "svc.ns" . }}
+  labels: {{- include "svc.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+    nginx.org/client-max-body-size: "{{ .Values.platform.maxUploadMiB }}m"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: {{ .Values.platform.host }}
+      http:
+        paths:
+          {{- if .Values.backend.image }}
+          - path: /api
+            pathType: Prefix
+            backend: { service: { name: {{ $svc }}-backend, port: { number: 8080 } } }
+          {{- end }}
+          {{- if .Values.frontend.image }}
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: {{ $svc }}-frontend, port: { number: 8080 } } }
+          {{- end }}
+{{- end }}

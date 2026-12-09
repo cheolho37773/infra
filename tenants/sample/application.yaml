@@ -1,0 +1,40 @@
+# sample 서비스: 관리자 차트(infra) + 에이전트 값(infra-apps). valuesObject(관리자 고정값)가 값 파일보다 우선
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: { name: svc-sample, namespace: argocd }
+spec:
+  project: svc-sample
+  destination: { server: https://kubernetes.default.svc, namespace: svc-sample }
+  sources:
+    - repoURL: https://github.com/cheolho37773/infra.git
+      targetRevision: main
+      path: charts/service
+      helm:
+        releaseName: sample
+        valueFiles:
+          - $apps/apps/sample/frontend.yaml
+          - $apps/apps/sample/backend.yaml
+          - $apps/apps/sample/app-secret.yaml
+        ignoreMissingValueFiles: false
+        valuesObject:
+          platform:
+            service: sample
+            mode: normal
+            host: sample.example.com
+            dbStorage: 10Gi
+            maxUploadMiB: 95
+            mediaPublicEndpoint: http://localhost:3900
+            frontend:
+              repository: ghcr.io/cheolho37773/sample-frontend
+              ssr: false
+            backend:
+              repository: ghcr.io/cheolho37773/sample-backend
+              runtime: node
+              migration:
+                enabled: true
+                command: ["npm", "run", "migrate"]
+    - repoURL: https://github.com/cheolho37773/infra-apps.git
+      targetRevision: main
+      ref: apps
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }

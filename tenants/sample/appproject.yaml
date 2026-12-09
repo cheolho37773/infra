@@ -1,0 +1,20 @@
+# svc-sample 전용 project: 차트(infra) + 값(infra-apps), 대상은 svc-sample만, 클러스터 리소스 금지 (docs/01 §8-3)
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata: { name: svc-sample, namespace: argocd }
+spec:
+  sourceRepos:
+    - https://github.com/cheolho37773/infra.git
+    - https://github.com/cheolho37773/infra-apps.git
+  destinations:
+    - { server: https://kubernetes.default.svc, namespace: svc-sample }
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:          # 차트가 만드는 종류만 허용
+    - { group: "", kind: ConfigMap }
+    - { group: "", kind: Service }
+    - { group: apps, kind: Deployment }
+    - { group: apps, kind: StatefulSet }
+    - { group: batch, kind: Job }
+    - { group: batch, kind: CronJob }
+    - { group: networking.k8s.io, kind: Ingress }
+    - { group: bitnami.com, kind: SealedSecret }

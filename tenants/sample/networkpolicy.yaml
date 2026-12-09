@@ -1,0 +1,71 @@
+# svc-sample 통신 허용 목록 (docs/01 §10). 나머지는 모두 차단
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: default-deny, namespace: svc-sample }
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-dns, namespace: svc-sample }
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }, podSelector: { matchLabels: { k8s-app: kube-dns } } }]
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+---
+# NGINX Ingress → frontend, backend
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: web-from-ingress, namespace: svc-sample }
+spec:
+  podSelector: { matchExpressions: [{ key: app.kubernetes.io/component, operator: In, values: [frontend, backend] }] }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress } }, podSelector: { matchLabels: { app.kubernetes.io/name: nginx-ingress } } }]
+      ports: [{ port: 8080, protocol: TCP }]
+---
+# backend, migration → postgres
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: postgres-in, namespace: svc-sample }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/component: postgres } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchExpressions: [{ key: app.kubernetes.io/component, operator: In, values: [backend, migration] }] } }]
+      ports: [{ port: 5432, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: db-clients-out, namespace: svc-sample }
+spec:
+  podSelector: { matchExpressions: [{ key: app.kubernetes.io/component, operator: In, values: [backend, migration] }] }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/component: postgres } } }]
+      ports: [{ port: 5432, protocol: TCP }]
+---
+# backend → Garage (미디어)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: backend-to-storage, namespace: svc-sample }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/component: backend } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: storage } }, podSelector: { matchLabels: { app: garage } } }]
+      ports: [{ port: 3900, protocol: TCP }]
+---
+# log-proxy → Loki
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: log-proxy-to-loki, namespace: svc-sample }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/component: log-proxy } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: logging } }, podSelector: { matchLabels: { app.kubernetes.io/name: loki } } }]
+      ports: [{ port: 3100, protocol: TCP }]

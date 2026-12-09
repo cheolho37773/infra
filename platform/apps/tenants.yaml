@@ -1,0 +1,14 @@
+# 서비스 온보딩(tenants/*): namespace, 쿼터, NetworkPolicy, RBAC, PV, 관리자 Secret, AppProject, Application
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: { name: tenants, namespace: argocd }
+spec:
+  project: platform
+  source:
+    repoURL: https://github.com/cheolho37773/infra.git
+    targetRevision: main
+    path: tenants
+    directory: { recurse: true, include: '*.yaml' }
+  destination: { server: https://kubernetes.default.svc }
+  syncPolicy:
+    automated: { prune: false, selfHeal: true }

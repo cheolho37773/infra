@@ -1,0 +1,51 @@
+{{- /* migration Job: 매 sync마다 앱보다 먼저 owner 계정으로 실행 (docs/01 §8-5, §9-3) */ -}}
+{{- $m := .Values.platform.backend.migration -}}
+{{- if and $m.enabled .Values.backend.image (eq .Values.platform.mode "normal") }}
+{{- $svc := include "svc.name" . }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $svc }}-migrate
+  namespace: {{ include "svc.ns" . }}
+  labels: {{- include "svc.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ $svc }}
+        app.kubernetes.io/component: migration
+        {{- include "svc.labels" . | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext: {{- include "svc.podSecurity" . | nindent 8 }}
+      initContainers:
+        - name: wait-db
+          image: postgres:18.7
+          command: ["sh", "-c", "until pg_isready -h {{ $svc }}-postgres -p 5432; do sleep 2; done"]
+          securityContext:
+            {{- include "svc.containerSecurity" . | nindent 12 }}
+            runAsUser: 999
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 64Mi }
+      containers:
+        - name: migrate
+          image: {{ include "svc.image" (dict "repo" .Values.platform.backend.repository "img" .Values.backend.image) }}
+          command: {{- toJson $m.command | nindent 12 }}
+          env: {{- include "svc.dbEnv" (dict "ctx" . "role" "owner") | nindent 12 }}
+          securityContext:
+            {{- include "svc.containerSecurity" . | nindent 12 }}
+            runAsUser: 10001
+          resources: {{- include "svc.resources" "s" | nindent 12 }}
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 512Mi }
+{{- end }}

@@ -1,0 +1,29 @@
+# 기본값. 실제 값은 infra-apps/apps/<svc>/*.yaml(에이전트) + tenants/<svc>/application.yaml valuesObject(관리자, 우선)
+platform:
+  service: ""
+  mode: normal                # normal | recovery
+  host: ""
+  dbStorage: 10Gi
+  maxUploadMiB: 95
+  mediaPublicEndpoint: http://localhost:3900
+  frontend:
+    repository: ""
+    ssr: false
+  backend:
+    repository: ""
+    runtime: node             # node | java
+    migration:
+      enabled: false
+      command: []
+frontend:
+  # image: { tag: vX.Y.Z, digest: sha256:… }  ← deploy-bot이 첫 배포 때 추가. 없으면 미배포
+  replicas: 1
+  size: xs
+  env: {}
+backend:
+  # image: { tag: vX.Y.Z, digest: sha256:… }
+  replicas: 1
+  size: s
+  env: {}
+appSecret:
+  encryptedData: {}

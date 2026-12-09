@@ -1,0 +1,43 @@
+{{- define "svc.name" -}}{{ required "platform.service 필요" .Values.platform.service }}{{- end -}}
+{{- define "svc.ns" -}}svc-{{ include "svc.name" . }}{{- end -}}
+{{- define "svc.db" -}}{{ include "svc.name" . | replace "-" "_" }}{{- end -}}
+
+{{- define "svc.labels" -}}
+app.kubernetes.io/part-of: {{ include "svc.name" . }}
+app.kubernetes.io/managed-by: service-chart
+{{- end -}}
+
+{{/* 크기 프리셋 → requests/limits (docs/01 §15) */}}
+{{- define "svc.resources" -}}
+{{- $m := dict "xs" (list "64Mi" "128Mi") "s" (list "256Mi" "512Mi") "m" (list "512Mi" "768Mi") "l" (list "768Mi" "1Gi") -}}
+{{- $r := index $m . -}}
+requests: { cpu: 20m, memory: {{ index $r 0 }}, ephemeral-storage: 64Mi }
+limits: { memory: {{ index $r 1 }}, ephemeral-storage: 1Gi }
+{{- end -}}
+
+{{/* 공통 보안 설정 (restricted 호환) */}}
+{{- define "svc.podSecurity" -}}
+runAsNonRoot: true
+seccompProfile: { type: RuntimeDefault }
+{{- end -}}
+{{- define "svc.containerSecurity" -}}
+allowPrivilegeEscalation: false
+readOnlyRootFilesystem: true
+capabilities: { drop: [ALL] }
+{{- end -}}
+
+{{/* 이미지 참조: repository:tag@digest */}}
+{{- define "svc.image" -}}
+{{ .repo }}:{{ .img.tag }}@{{ .img.digest }}
+{{- end -}}
+
+{{/* backend·migration 공통: DB 접속 정보 (비밀번호는 관리자 Secret <svc>-db) */}}
+{{- define "svc.dbEnv" -}}
+- { name: PGHOST, value: {{ include "svc.name" .ctx }}-postgres }
+- { name: PGPORT, value: "5432" }
+- { name: PGDATABASE, value: {{ include "svc.db" .ctx }} }
+- { name: PGUSER, value: {{ include "svc.db" .ctx }}_{{ .role }} }
+- name: PGPASSWORD
+  valueFrom: { secretKeyRef: { name: {{ include "svc.name" .ctx }}-db, key: {{ .role | upper }}_PASSWORD } }
+- { name: DATABASE_URL, value: "postgres://$(PGUSER):$(PGPASSWORD)@$(PGHOST):$(PGPORT)/$(PGDATABASE)" }
+{{- end -}}

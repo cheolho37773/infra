@@ -1,0 +1,15 @@
+# sample DB 정적 local PV (docs/01 §11). claimRef로 이 서비스 PVC만 붙음
+apiVersion: v1
+kind: PersistentVolume
+metadata: { name: db-sample }
+spec:
+  capacity: { storage: 10Gi }
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-db
+  claimRef: { namespace: svc-sample, name: data-sample-postgres-0 }
+  local: { path: /srv/db/sample }
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions: [{ key: kubernetes.io/hostname, operator: In, values: [u-server] }]
