@@ -1,0 +1,6 @@
+# Sealed Secrets (chart sealed-secrets 2.22.0 / app 0.41.2). docs/01 §2, §12-3
+fullnameOverride: sealed-secrets-controller   # kubeseal 기본 컨트롤러 이름과 일치
+keyrenewperiod: "0"                            # 자동 키 갱신 끔 (수동 갱신 → 백업 → 새 인증서 게시)
+resources:
+  requests: { cpu: 10m, memory: 64Mi }
+  limits: { memory: 128Mi }

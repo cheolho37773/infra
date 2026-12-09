@@ -1,0 +1,23 @@
+# default project 잠금 + 플랫폼 전용 project (docs/01 §8-3)
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata: { name: default, namespace: argocd }
+spec:
+  sourceRepos: []
+  destinations: []
+  clusterResourceWhitelist: []
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata: { name: platform, namespace: argocd }
+spec:
+  description: 플랫폼 구성 요소 (관리자 전용)
+  sourceRepos:
+    - https://github.com/cheolho37773/infra.git
+    - https://bitnami.github.io/sealed-secrets
+    - https://helm.nginx.com/stable
+    - https://grafana.github.io/helm-charts
+  destinations:
+    - { server: https://kubernetes.default.svc, namespace: '*' }
+  clusterResourceWhitelist:
+    - { group: '*', kind: '*' }

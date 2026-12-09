@@ -1,0 +1,24 @@
+# ArgoCD (chart argo-cd 10.20.6 / app v3.6.4). docs/01 §2, §8-3
+# UI는 공개하지 않음: Tailscale + kubectl port-forward로만 접속
+configs:
+  cm:
+    exec.enabled: false
+    admin.enabled: true
+    timeout.reconciliation: 180s        # infra-apps 감시 주기 약 3분
+    timeout.reconciliation.jitter: 30s
+  params:
+    server.insecure: true               # TLS는 port-forward 구간에서 불필요 (외부 공개 없음)
+dex:
+  enabled: false
+notifications:
+  enabled: false
+applicationSet:
+  replicas: 0                           # ApplicationSet 미사용 (서비스별 정적 Application)
+controller:
+  resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 512Mi } }
+repoServer:
+  resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 256Mi } }
+server:
+  resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { memory: 128Mi } }
+redis:
+  resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 64Mi } }
