@@ -1,0 +1,8 @@
+# gitleaks 설정: 기본 규칙 + SealedSecret 암호문 예외 (docs/01 §18)
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "SealedSecret 암호문: 클러스터 개인 키로만 복호화되므로 공개해도 안전"
+regexTarget = "secret"
+regexes = ['''^Ag[A-Za-z0-9+/]{300,}={0,2}$''']

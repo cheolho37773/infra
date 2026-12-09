@@ -1,0 +1,121 @@
+# Garage (S3 호환 미디어 저장소) v2.6.0. docs/04 §3
+apiVersion: v1
+kind: PersistentVolume
+metadata: { name: garage-media }
+spec:
+  capacity: { storage: 19Gi }
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-media
+  claimRef: { namespace: storage, name: data-garage-0 }   # 다른 PVC가 붙지 않게 예약
+  local: { path: /srv/media/garage }
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions: [{ key: kubernetes.io/hostname, operator: In, values: [u-server] }]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: garage-config, namespace: storage }
+data:
+  garage.toml: |
+    metadata_dir = "/var/lib/garage/meta"
+    data_dir     = "/var/lib/garage/data"
+    db_engine    = "lmdb"
+    replication_factor = 1
+
+    rpc_bind_addr   = "[::]:3901"
+    rpc_public_addr = "127.0.0.1:3901"
+    # rpc_secret, admin_token은 환경변수(GARAGE_RPC_SECRET, GARAGE_ADMIN_TOKEN)로 주입
+
+    [s3_api]
+    s3_region     = "garage"
+    api_bind_addr = "[::]:3900"
+
+    [admin]
+    api_bind_addr = "127.0.0.1:3903"
+---
+apiVersion: v1
+kind: Service
+metadata: { name: garage, namespace: storage }
+spec:
+  type: ClusterIP
+  selector: { app: garage }
+  ports: [{ name: s3, port: 3900, targetPort: 3900 }]   # 3901(RPC)·3903(admin)은 노출하지 않음
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: garage, namespace: storage }
+spec:
+  serviceName: garage
+  replicas: 1
+  selector: { matchLabels: { app: garage } }
+  template:
+    metadata: { labels: { app: garage } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: garage
+          image: dxflrs/garage:v2.6.0
+          command: ["/garage", "-c", "/etc/garage/garage.toml", "server"]
+          envFrom: [{ secretRef: { name: garage-secrets } }]
+          ports: [{ containerPort: 3900, name: s3 }]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi, ephemeral-storage: 1Gi }
+          readinessProbe: { tcpSocket: { port: 3900 }, periodSeconds: 10 }
+          livenessProbe: { tcpSocket: { port: 3900 }, initialDelaySeconds: 20, periodSeconds: 20 }
+          volumeMounts:
+            - { name: config, mountPath: /etc/garage }
+            - { name: data, mountPath: /var/lib/garage/meta, subPath: meta }
+            - { name: data, mountPath: /var/lib/garage/data, subPath: data }
+      volumes:
+        - name: config
+          configMap: { name: garage-config }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-media
+        resources: { requests: { storage: 19Gi } }
+---
+# storage namespace: 기본 차단 + 허용 목록 (docs/01 §10)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: default-deny, namespace: storage }
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-dns, namespace: storage }
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }, podSelector: { matchLabels: { k8s-app: kube-dns } } }]
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: garage-s3-in, namespace: storage }
+spec:
+  podSelector: { matchLabels: { app: garage } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: nginx-ingress } }
+        - namespaceSelector: { matchLabels: { tenant: "true" } }
+          podSelector: { matchLabels: { app.kubernetes.io/component: backend } }
+      ports: [{ port: 3900, protocol: TCP }]
