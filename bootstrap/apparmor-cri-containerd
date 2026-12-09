@@ -41,5 +41,6 @@ profile cri-containerd.apparmor.d flags=(attach_disconnected,mediate_deleted) {
   deny /sys/kernel/security/** rwklx,
 
   ptrace (trace,tracedby,read,readby) peer=cri-containerd.apparmor.d,
-  ptrace (trace,tracedby,read,readby) peer="cri-containerd.apparmor.d//&unconfined",
+  # 스택 라벨 peer에는 읽기만 허용 (ps 등). trace는 원래 라벨 peer에만 (Codex 검토 반영)
+  ptrace (read,readby) peer="cri-containerd.apparmor.d//&unconfined",
 }

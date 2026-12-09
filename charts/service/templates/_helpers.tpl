@@ -55,3 +55,19 @@ host   all          postgres         0.0.0.0/0            reject
 host   all          postgres         ::/0                 reject
 host   {{ $db }}  {{ $db }}_owner,{{ $db }}_app  10.42.0.0/16  scram-sha-256
 {{- end -}}
+
+{{/* log-proxy nginx 설정: tenant 고정, GET 조회 API만 (docs/01 §13-1) */}}
+{{- define "svc.logProxyConf" -}}
+server {
+  listen 8080;
+  server_tokens off;
+  location ~ ^/loki/api/v1/(query|query_range|labels|label/[A-Za-z0-9_]+/values|series|index/stats|index/volume|index/volume_range)$ {
+    limit_except GET { deny all; }
+    proxy_set_header X-Scope-OrgID "{{ include "svc.ns" . }}";   # 클라이언트가 보낸 값은 덮어씀
+    proxy_set_header Authorization "";
+    proxy_read_timeout 70s;
+    proxy_pass http://loki.logging.svc.cluster.local:3100;
+  }
+  location / { return 403; }
+}
+{{- end -}}

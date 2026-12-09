@@ -35,6 +35,9 @@ data:
     GRANT USAGE ON SCHEMA public TO {{ $db }}_read;
     GRANT SELECT ON ALL TABLES IN SCHEMA public TO {{ $db }}_read;
     ALTER DEFAULT PRIVILEGES FOR ROLE {{ $db }}_owner IN SCHEMA public GRANT SELECT ON TABLES TO {{ $db }}_read;
+    -- owner가 만드는 함수의 PUBLIC 실행 권한 제거 (SECURITY DEFINER 함수를 통한 조회 계정 쓰기 우회 방지)
+    ALTER DEFAULT PRIVILEGES FOR ROLE {{ $db }}_owner REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+    ALTER DEFAULT PRIVILEGES FOR ROLE {{ $db }}_owner GRANT EXECUTE ON FUNCTIONS TO {{ $db }}_app;
     SQL
   pg_hba.conf: |
 {{ include "svc.pgHba" . | indent 4 }}

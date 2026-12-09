@@ -10,18 +10,7 @@ metadata:
   annotations: { argocd.argoproj.io/sync-wave: "2" }
 data:
   default.conf: |
-    server {
-      listen 8080;
-      server_tokens off;
-      location ~ ^/loki/api/v1/(query|query_range|labels|label/[A-Za-z0-9_]+/values|series|index/stats|index/volume|index/volume_range)$ {
-        limit_except GET { deny all; }
-        proxy_set_header X-Scope-OrgID "{{ $ns }}";   # 클라이언트가 보낸 값은 덮어씀
-        proxy_set_header Authorization "";
-        proxy_read_timeout 70s;
-        proxy_pass http://loki.logging.svc.cluster.local:3100;
-      }
-      location / { return 403; }
-    }
+{{ include "svc.logProxyConf" . | indent 4 }}
 ---
 apiVersion: v1
 kind: Service
@@ -53,7 +42,7 @@ spec:
         app.kubernetes.io/component: log-proxy
         {{- include "svc.labels" . | nindent 8 }}
       annotations:
-        checksum/config: {{ printf "%s-%s" $ns "v1" | sha256sum | trunc 12 }}
+        checksum/config: {{ include "svc.logProxyConf" . | sha256sum | trunc 16 }}   # 설정이 바뀌면 재시작
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false

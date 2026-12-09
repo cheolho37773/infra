@@ -610,7 +610,7 @@ spec:
 | 주체 | 인증 | 권한 |
 |---|---|---|
 | 관리자 (사용자, 구축 중 Claude) | k3s 관리자 kubeconfig | cluster-admin |
-| `agent-<svc>` | `svc-<svc>` ServiceAccount 토큰, **만료 30일** | `viewer` Role (`svc-<svc>`만): pods, pods/log, deployments, replicasets, statefulsets, services, endpoints, events, configmaps, jobs의 get/list/watch + `metrics.k8s.io` pods의 get/list(`kubectl top`) + **`pods/portforward`의 create**(결정 15·16). secrets, exec, attach 없음 |
+| `agent-<svc>` | `svc-<svc>` ServiceAccount 토큰, **만료 30일** | `agent-viewer` Role (`svc-<svc>`만, 실제: `tenants/<svc>/rbac-agent.yaml`): pods, pods/log, services, endpoints, events, configmaps, persistentvolumeclaims, deployments, replicasets, statefulsets, jobs, cronjobs, ingresses, networkpolicies의 get/list/watch + `metrics.k8s.io` pods의 get/list(`kubectl top`) + **`pods/portforward`의 create·get**(결정 15·16). secrets, exec, attach, 쓰기 동사 없음 |
 | 앱 파드 | 서비스 전용 SA | 권한 없음, `automountServiceAccountToken: false` |
 
 **검증 (동작별)**
@@ -666,7 +666,9 @@ ALTER ROLE app1_read SET idle_in_transaction_session_timeout = '60s';
 - `pg_hba.conf`: `app1_read`는 **서비스 DB(`app1`)에만, `127.0.0.1/32`·`::1`에서만, scram-sha-256으로** 접속 허용 (port-forward는 파드 안의 localhost로 들어옴). 파드 네트워크에서 오는 `app1_read` 접속은 거부 → 앱 코드가 이 계정을 쓰지 못함. HBA는 **첫 번째로 일치한 규칙**을 쓰므로 `app1_read` 거부 규칙을 일반 허용 규칙보다 위에 두고, `trust` 규칙은 두지 않음
 - `default_transaction_read_only`·`statement_timeout`은 접속한 사용자가 세션에서 바꿀 수 있는 **기본값**입니다. 실제 쓰기 차단은 **객체 권한**(SELECT만 부여)이 담당합니다. `BEGIN READ WRITE` 후 INSERT도 "permission denied"로 거부됨을 확인
 - port-forward 권한은 자기 namespace의 **모든 파드·포트**에 적용됩니다(RBAC로 대상 제한 어려움). backend·frontend에도 연결할 수 있으나, 이는 에이전트가 이미 가진 권한(§8-1) 범위 안이라 수용
-- 이미 초기화된 DB(초기화 스크립트가 다시 실행되지 않음)에 추가할 때는 관리자가 같은 SQL을 수동 실행
+- 이미 초기화된 DB(초기화 스크립트가 다시 실행되지 않음)에 추가할 때는 관리자가 같은 SQL을 수동 실행. 예전 방식(`pg_read_all_data`)으로 만든 계정이면 먼저 `REVOKE pg_read_all_data FROM app1_read;` 후, 소속 역할 없음·`has_table_privilege('app1_read','pg_authid','SELECT')=false`를 확인하고 전달
+- owner가 만드는 함수는 PUBLIC 실행 권한을 기본으로 제거(`ALTER DEFAULT PRIVILEGES FOR ROLE app1_owner REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC`) → `SECURITY DEFINER` 함수를 통한 조회 계정의 쓰기 우회 방지
+- public 스키마 전체 SELECT이므로 **앞으로 생기는 민감 테이블도 에이전트가 읽을 수 있음** (결정 15 범위). 숨길 테이블이 생기면 별도 스키마에 두고 조회 계정에 권한을 주지 않음
 - 비밀번호 교체: 관리자가 `ALTER ROLE` + SealedSecret 갱신 + 에이전트 `~/.pgpass` 교체
 
 ## 9. 서비스 차트 (`infra/charts/service`)
@@ -1061,6 +1063,10 @@ flowchart LR
 | 13 | `gh pr merge --auto`를 PR 생성 직후 호출하면 자동 머지가 걸리지 않는 경우가 있음 | 에이전트 절차: PR 생성 후 `gh pr merge --auto --squash`가 성공했는지(`autoMergeRequest`) 확인 |
 | 14 | healthchecks.io 설정(사용자): Period 30분, Grace 6시간 | heartbeat CronJob 30분 |
 | 15 | 호스트 맥 잠자기 동안 VM이 멈춘 흔적(커널 soft lockup 378초) | 결정 12(잠자기 보류)의 예상 영향. 서비스·ArgoCD는 깨어난 뒤 정상 |
+| 16 | (Codex 검토) AppArmor 보정의 ptrace가 필요 이상 | 스택 라벨 peer에는 `ptrace (read,readby)`만. 같은 보정이 containerd 상류에도 채택됨 |
+| 17 | (Codex 검토) owner 함수의 PUBLIC 실행 권한이 조회 계정 우회 경로가 될 수 있음 | 함수 기본 권한에서 PUBLIC 제거, app에만 부여 (차트 + 기존 DB 수동 적용) |
+| 18 | (Codex 검토) log-proxy 설정 변경 시 재시작 보장 안 됨 | 실제 설정 내용으로 checksum |
+| 19 | §10과 달리 `argocd`·`ingress`는 **들어오는 통신만** 제한(나가는 통신은 열림) | 수용 (관리자 구성 요소). 나가는 통신 제한은 cloudflared 설치(단계 6) 때 함께 검토 |
 
 ### 20-3. 남은 일
 - 호스트 맥 재부팅 → VM·k3s 자동 기동 시험 (단계 0), VM 재부팅 후 AppArmor 프로필이 k3s보다 먼저 로드되는지 확인
