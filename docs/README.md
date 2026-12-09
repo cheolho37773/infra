@@ -7,7 +7,7 @@
 
 | 파일 | 내용 | 상태 |
 |---|---|---|
-| [01-plan-a-k3s-nginx-argocd.md](01-plan-a-k3s-nginx-argocd.md) | **A안 v3.7 (선택)**: k3s + NGINX Ingress + GitHub Actions + ArgoCD + Cloudflare Tunnel + Loki | ✅ v3.7 구축 검토: Codex 조건부 승인 (에이전트 연결 전 격리·우회 시험 필수) |
+| [01-plan-a-k3s-nginx-argocd.md](01-plan-a-k3s-nginx-argocd.md) | **A안 v3.8 (선택)**: k3s + NGINX Ingress + GitHub Actions + ArgoCD + Cloudflare Tunnel + Loki | ✅ v3.8 (결정 11 확정) Codex 조건부 승인 → 지적 반영, 실수 방지 장치 구축·시험 중 |
 | [00-common-security.md](00-common-security.md) | 보안 기준 v3.7 (현재 상태 / 목표 분리) | ✅ v3.7 (조건부) |
 | [04-nas-storage.md](04-nas-storage.md) | NAS = 서비스별 미디어 저장소 (Garage) v3.3 | ✅ v3.3 Codex 승인 |
 | [02-plan-b-k3s-traefik-actions.md](02-plan-b-k3s-traefik-actions.md) | B안 (참고용, 미선택) | v1, 갱신하지 않음 |
@@ -36,7 +36,7 @@
 | 2026-12-04 | Linux `dev` 계정 대신 k8s 읽기 전용 kubeconfig로 권한 분리 |
 | 2026-12-04 | 프로세스: 계획 → **Codex 검수** → 사용자 승인 → 구축 |
 | 2026-12-04 | 에이전트 수정 범위 축소: **값 파일만**(이미지 태그, env, replicas, 크기, 앱 Secret). 구조는 관리자 Helm 차트로 고정 |
-| 2026-12-04 | GitHub 계정은 사용자 계정 하나 → git 단계의 서비스 간 격리는 제공하지 않음 (플랫폼 보호와 실수 방지만). 에이전트는 저장소를 지정한 fine-grained PAT 사용 |
+| 2026-12-04 | GitHub 계정은 사용자 계정 하나 → git 단계의 서비스 간 격리는 제공하지 않음 (플랫폼 보호와 실수 방지만). 에이전트는 저장소를 지정한 fine-grained PAT 사용 (→ 2026-12-09 결정 11로 PAT 생략) |
 | 2026-12-04 | GitHub 저장소는 **공개** |
 | 2026-12-04 | A안 v3.1 **Codex 승인** (1차 재작업 → 2차 재작업 → 3차 조건부 승인 → 확인 검수 승인) |
 | 2026-12-04 | **백업 Job 2단계로 연기** (실제 데이터가 생기는 첫 서비스 전에 도입 권장) |
@@ -56,6 +56,8 @@
 | 2026-12-09 | A안 **v3.6 Codex 승인** (조건부 승인 1회: 복구 시나리오·봉인 예제 보완 → 승인) |
 | 2026-12-09 | **구축 시작** (사용자 지시). 단계 1~5, 7~10 완료. 구축 중 발견 19건 반영 → v3.7 (01 §20) |
 | 2026-12-09 | 구축 검토 **Codex 조건부 승인**: 에이전트 연결 전 관리자 자격 증명 격리 + §8-2 우회 시험 필수 |
+| 2026-12-09 | 호스트 맥 재부팅 시험 통과 (UTM LaunchAgent, log-proxy DNS 수정) |
+| 2026-12-09 | **결정 11 확정**: 에이전트는 사용자 맥 계정에서 격리 없이 실행(위험 감수) + 실수 방지 장치 3개(CLAUDE.md 규칙, kubectl 기본 = 에이전트 kubeconfig, Claude Code 거부 규칙). PAT 생략 → v3.8 |
 
 ## 3. 현재 서버 상태
 

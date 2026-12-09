@@ -37,8 +37,8 @@ flowchart LR
 | VM NIC (`enp0s1`) | **ufw** | NAT 쪽 접근 (호스트 맥 SSH 예외 1개만 허용) |
 | Tailscale (`tailscale0`) | **Tailscale ACL(grants)** | 어떤 tailnet 기기가 어느 포트에 접근하는지. ufw는 이 경계를 막지 못합니다 (아래 2-3) |
 | 클러스터 | RBAC, ArgoCD AppProject, NetworkPolicy, Pod Security | 서비스 간 침범, 권한 상승 |
-| 저장소 | `infra`(사용자만, 에이전트 PAT에서 제외) / `infra-apps`(값 파일만) | CI나 에이전트를 통한 플랫폼 변조 |
-| 에이전트 실행 환경 | 관리자 자격 증명 분리 (SSH 키, 관리자 kubeconfig, `gh` 기본 토큰) | 에이전트가 관리자 권한을 그대로 쓰는 것 ([01 §8-2](01-plan-a-k3s-nginx-argocd.md)) |
+| 저장소 | `infra`(사용자만. 에이전트는 규칙·거부 설정으로 수정 금지, 실수 방지만 — 결정 11) / `infra-apps`(값 파일만, ruleset) | CI나 에이전트를 통한 플랫폼 변조 |
+| 에이전트 실행 환경 | (결정 11, v3.8) 격리 없음 — 사용자 맥 계정에서 실행. 규칙 문서 + `kubectl` 기본 = 에이전트 kubeconfig + 도구 거부 규칙으로 **실수 방지만**. 관리자 자격 증명 오용 위험은 감수 | 에이전트가 실수로 관리자 권한을 쓰는 것 ([01 §8-2](01-plan-a-k3s-nginx-argocd.md)) |
 
 ## 1. 호스트 맥북
 
@@ -158,7 +158,7 @@ Tailscale은 iptables `ts-input` 체인에서 `-i tailscale0 -j ACCEPT`로 **tai
 | 비밀값 원본 | **`.env` 파일** (git에 올리지 않음). 관리자 비밀값은 관리자 맥 `~/.infra-secrets/`(권한 600, 에이전트 환경에서 차단), 앱 비밀값은 서비스 저장소의 `.env`(`.gitignore`·`.dockerignore`) ([01 §9-4](01-plan-a-k3s-nginx-argocd.md)) |
 | DB 비밀번호, S3 키, 터널 토큰, 앱 비밀값 | `.env` 값을 공개 인증서로 봉인한 **Sealed Secrets** (strict scope: namespace와 이름에 묶임)를 git으로 전달 |
 | CI 비밀값 | GitHub Actions secrets (deploy-bot 개인 키는 서비스 저장소에, `infra-apps`에만 설치된 App) |
-| 에이전트 GitHub 토큰 | 사용자 계정의 **fine-grained PAT**: 서비스 저장소 + `infra-apps`만, Contents·PR 쓰기, 90일 만료. `infra` 제외 |
+| 에이전트 GitHub 토큰 | (결정 11, v3.8) 별도 토큰 없음 — 사용자 `gh` 로그인 사용. 격리가 없어 PAT로 범위를 좁혀도 실효가 없기 때문. `infra-apps` main은 ruleset으로 관리자 계정도 직접 push 불가 |
 | **복구 키트** | 지금: `.env` 원본 + Sealed Secrets 개인 키 → 관리자 맥 `~/.infra-secrets/`, **선택: 암호화 USB 사본**. 비밀번호 관리자는 쓰지 않음. 2단계: + rclone crypt 비밀번호, R2 토큰, **USB 사본 필수** ([01 §12-3](01-plan-a-k3s-nginx-argocd.md)) |
 
 📝 Sealed Secrets: **자동 키 갱신 끔**(`keyrenewperiod: "0"`). 키 갱신은 정기 점검 때 수동으로 **갱신 → 복구 키트에 백업 확인 → 새 공개 인증서 게시 → 새 키로 봉인** 순서로만 진행
@@ -192,7 +192,7 @@ Tailscale은 iptables `ts-input` 체인에서 `-i tailscale0 -j ACCEPT`로 **tai
 - [ ] ArgoCD default project 잠금, 서비스별 AppProject + 정적 Application
 - [ ] `infra-apps` 브랜치 보호 + values-check, deploy-bot 우회 설정
 - [ ] admission 정책 (Service 타입, externalIPs, host* 거부) + 거부 실험
-- [ ] 에이전트 실행 환경 자격 증명 분리, fine-grained PAT 발급
+- [ ] 에이전트 실수 방지 장치 ①~③ 설치 + 실수 방지 확인 시험 통과 ([01 §8-2](01-plan-a-k3s-nginx-argocd.md))
 - [ ] 공개 저장소: secret scanning, push protection (✅ `infra`, `infra-apps` 2026-12-09), gitleaks
 - [ ] ⏸️ 도메인 확보 후: Cloudflare `media.`: WAF 메서드 차단, 캐시 우회, no-store 헤더
 - [ ] Pod Security, NetworkPolicy(허용·차단 실험), ResourceQuota, RBAC `auth can-i`(port-forward는 자기 namespace만)
