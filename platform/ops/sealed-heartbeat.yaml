@@ -1,0 +1,9 @@
+# 원본: 관리자 맥 ~/.infra-secrets/healthchecks.env (docs/01 §9-4)
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata: { name: heartbeat, namespace: ops }
+spec:
+  encryptedData:
+    HC_PING_URL: AgCNxH2HSlQExTUJ+/jK/2a1YCNRXzeG2SDLjGRw61OunjYjuZFLyx/xvOLht8soVgEChViB1FeN4G9Mnjb8nIr2kt68sLmbQkPHIwiUjbAcdghMwo7ROifn6l+40OpPKvDwWz2Rr1Egg3PrHioNc5Z7OvOS0ykLA50AbqJZ07zVZutaktT6ZoXwZToyOI4jXLKTNuAG9TnocqLjRx51rTJ3gcDPmzwP90flmYivdM4OCGQ61vlfafilDX9eqGKIYjUmT91qkaTRJHv18dCCpV3278d9C4WX+Whele3VRn3jFwZg0AwZwNlVm1BDDrmNL7pqRZEhzSvINr68HTrK9/T5iGrxa/ZjRpZ+JHiJyBbEfWs7qgQYup7Y/tR+tLLN87VdLWN1pcnmS/8n7rvzJcaHrnIOT4Z/dxxyGQifwbHJGGVqGHx97byeEcg6ra5wzLi1t9OAw9t7f9O0vhX1Lt5Ze5+9urF3RD0ABzMDUOh8yRkt6CPq/yyg+CofTFZJfJxhfENuyxLkBJG4ZnylkwEzWYS78Z6Pt+dUfY8qNA3+gzRgwoE+OCh1UTpWHJ6409uM7Ez/s9iC1ATTWACd6uZlgBM3BFRaQ2J8dhbJCi2cDSgTyEDDSJWoOv0c+Yr/PBitnjGdEGhwtIEgBUYudyT0or7h0otWyv8/mWLhfbGnwef85xAFsO79K1eBvA4WuRJhk/d4VJmwM4iiDR4SUZIkfNKBonK/4tFYyrXbbGS/qe/wG0xr5DxaI3dnMvSlyshMLeXJ6Nbi4A==
+  template:
+    metadata: { name: heartbeat, namespace: ops }

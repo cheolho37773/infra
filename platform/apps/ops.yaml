@@ -1,0 +1,13 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: { name: ops, namespace: argocd }
+spec:
+  project: platform
+  source: { repoURL: https://github.com/cheolho37773/infra.git, targetRevision: main, path: platform/ops }
+  destination: { server: https://kubernetes.default.svc, namespace: ops }
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true]
+    managedNamespaceMetadata:
+      labels:
+        pod-security.kubernetes.io/enforce: restricted

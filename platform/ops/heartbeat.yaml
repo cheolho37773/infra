@@ -1,0 +1,58 @@
+# 서버 생존 신호: 30분마다 healthchecks.io로 ping (Period 30분, Grace 6시간). docs/01 §13
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: heartbeat, namespace: ops }
+spec:
+  schedule: "*/30 * * * *"
+  startingDeadlineSeconds: 300        # 긴 정지 후 "누락 실행 100회 초과"로 멈추지 않게
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 120
+      ttlSecondsAfterFinished: 3600
+      template:
+        metadata: { labels: { app: heartbeat } }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: ping
+              image: curlimages/curl:8.17.0
+              command: ["sh", "-c", 'curl -fsS -m 10 --retry 3 -o /dev/null "$HC_PING_URL"']
+              envFrom: [{ secretRef: { name: heartbeat } }]
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+              resources:
+                requests: { cpu: 10m, memory: 16Mi }
+                limits: { memory: 32Mi }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: default-deny, namespace: ops }
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: heartbeat-egress, namespace: ops }
+spec:
+  podSelector: { matchLabels: { app: heartbeat } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }, podSelector: { matchLabels: { k8s-app: kube-dns } } }]
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10]   # 인터넷만
+      ports: [{ port: 443, protocol: TCP }]
