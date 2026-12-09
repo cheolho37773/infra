@@ -81,7 +81,7 @@ admin_token_file = "/etc/garage/secrets/admin_token"
 ### 3-2. 최초 1회 (관리자)
 ```bash
 garage status
-garage layout assign -z dc1 -c 16G <node-id>   # /srv/media 20GiB의 80%
+garage layout assign -z dc1 -c 16GiB <node-id>   # /srv/media 20GiB의 80%. "16G"는 GB(14.9GiB)로 해석됨 (2026-12-09 구축 시 확인)
 garage layout apply --version 1
 # garage key create backup-key        ← 2단계 (백업 도입 시)
 ```
@@ -174,7 +174,7 @@ sequenceDiagram
 | GET/HEAD 외 메서드 차단 | Cloudflare WAF 사용자 정의 규칙 (`http.host eq "media.example.com" and not http.request.method in {"GET" "HEAD"}` → Block) | 쓰기 키를 가진 사람이 직접 서명해도 외부 경로로는 쓰기 불가 |
 | 캐시 우회 | Cloudflare Cache Rule (`media.example.com` → Bypass cache) | 만료된 서명 URL이 캐시로 응답되는 것 방지 |
 | `Cache-Control: private, no-store` | Cloudflare 응답 헤더 변환 규칙 | 브라우저와 중간 캐시 저장 방지 |
-| 수용 시험 | **지금 (단계 7, port-forward)**: ① 유효한 URL 200 ② 같은 URL을 만료 후 재요청하면 403 ③ 다른 버킷 경로로 바꾸면 403 ④ 서명 없는 요청 403. **도메인 확보 후 (단계 6)**: ⑤ PUT은 WAF가 차단 ⑥ 만료 후 재요청이 캐시로 응답되지 않음 | |
+| 수용 시험 | **지금 (단계 7, port-forward)**: ① 유효한 URL 200 ② 같은 URL을 만료 후 재요청하면 거부 (Garage v2.6.0은 **400**으로 응답, 2026-12-09 확인) ③ 다른 버킷 경로로 바꾸면 403 ④ 서명 없는 요청 403. **도메인 확보 후 (단계 6)**: ⑤ PUT은 WAF가 차단 ⑥ 만료 후 재요청이 캐시로 응답되지 않음 | |
 
 - HEAD가 필요하면 HEAD용 서명을 따로 발급합니다 (서명에 메서드가 포함됨).
 - `<img>`, `<video>` 태그는 CORS가 필요 없습니다. `fetch`나 canvas로 다룰 때만 추가합니다.

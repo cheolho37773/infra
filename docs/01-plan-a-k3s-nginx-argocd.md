@@ -903,7 +903,7 @@ flowchart TB
 
 | 항목 | 설정 |
 |---|---|
-| 수집 | **Grafana Alloy** DaemonSet이 `/var/log/pods`를 읽음 (`logging` namespace, hostPath 읽기 전용. `logging`은 tenant 라벨이 없어 admission 대상 아님, PSS privileged). `svc-*`는 **tenant = namespace 이름**, 플랫폼 namespace는 tenant `platform` |
+| 수집 | **Grafana Alloy** Deployment 1개가 **Kubernetes API로 파드 로그를 읽음**(`loki.source.kubernetes`, hostPath 불필요 → `logging` namespace PSS baseline. 2026-12-09 구축 시 hostPath 방식에서 변경). `svc-*`는 **tenant = namespace 이름**, 플랫폼 namespace는 tenant `platform` |
 | 저장 | **Loki** 단일 바이너리, `auth_enabled: true`(멀티 tenant), 파일시스템 저장 `/srv/logs/loki`, 보관 **14일**(compactor retention), tenant별 수집 속도 제한(예: 1MB/s)과 조회 범위 제한(최대 14일, 조회 시간 제한 60초) |
 | 에이전트 조회 | 서비스 차트가 `svc-<svc>`에 **log-proxy**를 만듦. nginx 설정(관리자 고정): `GET`만, `/loki/api/v1/{query, query_range, labels, label/*/values, series, index/stats}`만 허용, **`X-Scope-OrgID: svc-<svc>`로 덮어씀**(클라이언트가 보낸 값 무시). 에이전트는 port-forward로 log-proxy에만 접속 |
 | 관리자 조회 | 관리자 kubeconfig로 Loki에 직접 port-forward (모든 tenant). Grafana UI는 **선택**(관리자 전용, 필요해지면 추가, 메모리 ~150Mi) |
@@ -982,7 +982,7 @@ flowchart LR
 | 4 | ArgoCD, default project 잠금, platform 루트 앱 | port-forward 접속, 내부 통신 정상 |
 | 5 | admission 정책 + 시험용 `policy-test` namespace(tenant 라벨), NGINX Ingress (ClusterIP) | §5-3 전부 통과, 거부 메시지가 정책 이름과 일치 |
 | 6 | ⏸️ **도메인 확보 후**: cloudflared + 터널 + DNS + WAF 규칙 + `media.` 캐시 우회 | 없는 호스트 404, §5-3 재통과 |
-| 7 | Garage 초기화 | port-forward(`localhost:3900`)로: 서명 없는 요청 403, 유효 서명 200, 만료 후 403, 다른 버킷 403 ([04 §6](04-nas-storage.md)). WAF·캐시 시험은 단계 6 |
+| 7 | Garage 초기화 | port-forward(`localhost:3900`)로: 서명 없는 요청 403, 유효 서명 200, 만료 후 거부(400), 다른 버킷 403 ([04 §6](04-nas-storage.md)). WAF·캐시 시험은 단계 6 |
 | 8 | heartbeat (백업 Job은 2단계) | ping 수신 |
 | 8-1 | Loki + Alloy (`logging`), `kubectl top` 확인 | ① 플랫폼 로그가 tenant `platform`으로 조회됨 ② `X-Scope-OrgID` 없이 조회하면 거부 ③ 앱 파드에서 Loki 3100 접속 차단 ④ `kubectl top nodes` 동작 |
 | 9 | 서비스 차트 + **샘플 서비스 `sample`** 온보딩 + 태그 ruleset(`v*` 수정·삭제 금지) (§16: `svc-sample`, PV 하위 디렉터리는 마운트 후 생성, 소유자 UID 999(postgres), claimRef `data-sample-postgres-0`) → 에이전트 연결은 **§8-2 우회 시험 통과 후** | ① 태그 없는 push → 배포 안 됨 ② `v0.1.0` 태그 push → 자동 배포 → port-forward로 `/healthz` 200 ③ 역대 최고 이하 버전 태그 → 반영 안 됨 ④ main에 없는 커밋에 태그 → 실패 ⑤ 이미지 push 후 값 반영 전에 실패한 실행을 재실행 → 빌드 생략, 값만 반영 (이미 반영된 같은 버전 재실행은 정상 스킵) ⑥ 두 버전 동시 태그 → 높은 버전만 남음 ⑦ revert 롤백 후 역대 최고 이하 버전 실행 → 반영 안 됨, **역대 최고보다 높은 대기 버전은 배포됨**(의도된 정책) ⑩ 오류 주입: 잘못된 GHCR 인증·버전 비교 실패 → 워크플로가 **실패**로 끝남(정상 스킵 아님) ⑧ 렌더링 결과가 `repository:tag@digest` ⑨ schema 거부 실험 ⑪ **마이그레이션**: 테이블 추가 마이그레이션 포함 태그 → Job 성공 후 앱 배포, 이력 테이블에 기록 / 일부러 실패하는 마이그레이션 → Job 실패, 앱은 이전 버전 유지, Job 로그 조회 가능 / env만 바꾼 sync → 마이그레이션 "적용할 것 없음"으로 통과 ⑫ **DB 읽기**: 에이전트 port-forward + `sample_read`로 SELECT 성공, INSERT·CREATE 거부, 30초 넘는 조회 중단, backend 파드에서 `sample_read` 접속 거부 ⑬ **로그 분석**: log-proxy로 `svc-sample` 로그 조회 성공, `X-Scope-OrgID: platform`을 보내도 `svc-sample` 결과만, POST·삭제 API 거부, 다른 namespace port-forward 거부 |
