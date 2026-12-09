@@ -28,3 +28,6 @@ server:
   resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { memory: 128Mi } }
 redis:
   resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 64Mi } }
+global:
+  networkPolicy:
+    create: false                       # 차트 기본 정책(argocd-server 전체 허용) 대신 platform/netpol의 "같은 namespace만" 사용
