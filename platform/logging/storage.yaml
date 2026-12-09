@@ -1,0 +1,15 @@
+# Loki 저장소: /srv/logs/loki 정적 local PV (docs/01 §11)
+apiVersion: v1
+kind: PersistentVolume
+metadata: { name: loki-logs }
+spec:
+  capacity: { storage: 4Gi }
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-logs
+  claimRef: { namespace: logging, name: storage-loki-0 }
+  local: { path: /srv/logs/loki }
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions: [{ key: kubernetes.io/hostname, operator: In, values: [u-server] }]

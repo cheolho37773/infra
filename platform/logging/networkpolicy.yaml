@@ -1,0 +1,50 @@
+# logging namespace: 기본 차단 + 허용 목록 (docs/01 §10)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: default-deny, namespace: logging }
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-dns, namespace: logging }
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }, podSelector: { matchLabels: { k8s-app: kube-dns } } }]
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+---
+# Alloy → Kubernetes API (파드 목록·로그 조회), Alloy → Loki
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: alloy-egress, namespace: logging }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: alloy } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ ipBlock: { cidr: 192.168.64.2/32 } }]
+      ports: [{ port: 6443, protocol: TCP }]
+    - to: [{ ipBlock: { cidr: 10.43.0.1/32 } }]
+      ports: [{ port: 443, protocol: TCP }]
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: loki } } }]
+      ports: [{ port: 3100, protocol: TCP }]
+---
+# Loki로 들어올 수 있는 것: Alloy(수집), svc-* log-proxy(조회), Loki 자신(memberlist 등)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: loki-ingress, namespace: logging }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: loki } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app.kubernetes.io/name: alloy } } }]
+      ports: [{ port: 3100, protocol: TCP }]
+    - from:
+        - namespaceSelector: { matchLabels: { tenant: "true" } }
+          podSelector: { matchLabels: { app.kubernetes.io/component: log-proxy } }
+      ports: [{ port: 3100, protocol: TCP }]
+    - from: [{ podSelector: { matchLabels: { app.kubernetes.io/name: loki } } }]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: loki } } }]

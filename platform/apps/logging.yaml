@@ -1,0 +1,28 @@
+# logging: PV·NetworkPolicy(git) + Loki + Alloy (helm). docs/01 §13-1
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: { name: logging, namespace: argocd }
+spec:
+  project: platform
+  sources:
+    - repoURL: https://github.com/cheolho37773/infra.git
+      targetRevision: main
+      path: platform/logging
+      directory: { include: '{storage.yaml,networkpolicy.yaml}' }
+      ref: values
+    - repoURL: https://grafana.github.io/helm-charts
+      chart: loki
+      targetRevision: 7.7.0
+      helm: { releaseName: loki, valueFiles: [$values/platform/logging/loki-values.yaml] }
+    - repoURL: https://grafana.github.io/helm-charts
+      chart: alloy
+      targetRevision: 1.16.0
+      helm: { releaseName: alloy, valueFiles: [$values/platform/logging/alloy-values.yaml] }
+  destination: { server: https://kubernetes.default.svc, namespace: logging }
+  syncPolicy:
+    automated: { prune: false, selfHeal: true }
+    syncOptions: [CreateNamespace=true]
+    managedNamespaceMetadata:
+      labels:
+        pod-security.kubernetes.io/enforce: baseline
+        pod-security.kubernetes.io/warn: restricted
