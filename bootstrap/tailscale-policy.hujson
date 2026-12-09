@@ -1,0 +1,14 @@
+// Tailscale 접근 정책 (docs/00 §3). 관리 콘솔 Access controls에 붙여 넣어 사용.
+// - 기본 "모두 허용" 제거
+// - 내 기기 → u-server(tag:server): SSH(22), Kubernetes API(6443)만
+// - u-server → 다른 기기: 없음
+// - 내 기기끼리는 모두 허용
+{
+  "tagOwners": {
+    "tag:server": ["autogroup:admin"],
+  },
+  "grants": [
+    { "src": ["autogroup:member"], "dst": ["tag:server"], "ip": ["tcp:22", "tcp:6443"] },
+    { "src": ["autogroup:member"], "dst": ["autogroup:self"], "ip": ["*"] },
+  ],
+}
