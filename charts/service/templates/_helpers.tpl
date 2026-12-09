@@ -61,12 +61,15 @@ host   {{ $db }}  {{ $db }}_owner,{{ $db }}_app  10.42.0.0/16  scram-sha-256
 server {
   listen 8080;
   server_tokens off;
+  # 재부팅 직후 DNS 준비 전에도 기동되도록 upstream 이름은 요청 시점에 해석 (k3s 기본 cluster DNS)
+  resolver 10.43.0.10 valid=30s ipv6=off;
+  set $loki_upstream http://loki.logging.svc.cluster.local:3100;
   location ~ ^/loki/api/v1/(query|query_range|labels|label/[A-Za-z0-9_]+/values|series|index/stats|index/volume|index/volume_range)$ {
     limit_except GET { deny all; }
     proxy_set_header X-Scope-OrgID "{{ include "svc.ns" . }}";   # 클라이언트가 보낸 값은 덮어씀
     proxy_set_header Authorization "";
     proxy_read_timeout 70s;
-    proxy_pass http://loki.logging.svc.cluster.local:3100;
+    proxy_pass $loki_upstream;   # 변수 사용 → 원래 요청 URI·쿼리 그대로 전달
   }
   location / { return 403; }
 }
