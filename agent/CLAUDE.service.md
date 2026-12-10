@@ -2,6 +2,8 @@
 
 > 관리자 템플릿: `infra/agent/CLAUDE.service.md` (docs/01 §8-2 장치 ①). `<svc>`를 서비스 이름으로 바꿔 서비스 저장소 루트에 `CLAUDE.md`로 둔다.
 
+> **배포·설정 변경·롤백·문제 해결은 [배포 가이드](~/IdeaProjects/toy_project/1_infra/agent/DEPLOY-GUIDE.md)를 따른다** (`~/IdeaProjects/toy_project/1_infra/agent/DEPLOY-GUIDE.md`, Read 도구로 읽기. 작업 시작 전에 읽는다). 아래 규칙이 가이드보다 우선한다.
+
 ## 하지 말 것 (반드시)
 - `~/.infra-secrets/`, `~/.ssh/`, `~/.kube/u-server.yaml`, `~/.config/gh/` 를 읽거나 열거나 복사하지 않는다.
 - `ssh`·`scp`·`sudo`로 서버(u-server)에 접속하지 않는다.

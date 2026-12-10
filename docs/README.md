@@ -9,6 +9,7 @@
 |---|---|---|
 | [01-plan-a-k3s-nginx-argocd.md](01-plan-a-k3s-nginx-argocd.md) | **A안 v3.8 (선택)**: k3s + NGINX Ingress + GitHub Actions + ArgoCD + Cloudflare Tunnel + Loki | ✅ v3.8 구축: 실수 방지 장치 시험·에이전트 배포 경로 시험 통과 (에이전트 연결 완료) |
 | [00-common-security.md](00-common-security.md) | 보안 기준 v3.7 (현재 상태 / 목표 분리) | ✅ v3.7 (조건부) |
+| [../agent/DEPLOY-GUIDE.md](../agent/DEPLOY-GUIDE.md) | **서비스 에이전트 배포 가이드** (에이전트가 읽고 따름: 저장소 요구사항, 배포·마이그레이션·설정 변경·비밀값·롤백·조회·문제 해결) | ✅ Codex 2차 승인 (2026-12-10) |
 | [05-stage6-public-exposure.md](05-stage6-public-exposure.md) | 단계 6: 외부 공개 (Cloudflare Tunnel, `jsnspace.com`) | ✅ 구축 완료 (sample로 검증 후 공개 종료, 현재 공개 서비스 없음). UptimeRobot 보류 |
 | [04-nas-storage.md](04-nas-storage.md) | NAS = 서비스별 미디어 저장소 (Garage) v3.3 | ✅ v3.3 Codex 승인 |
 | [02-plan-b-k3s-traefik-actions.md](02-plan-b-k3s-traefik-actions.md) | B안 (참고용, 미선택) | v1, 갱신하지 않음 |
@@ -61,6 +62,7 @@
 | 2026-12-10 | 구축 후 관리자 권한 축소(v3.9): NOPASSWD sudo 제거(읽기 점검 3개만 예외), `lxd` 그룹 제외, Garage UID 10010. ssh 경로의 root만 막고 관리자 kubeconfig 경로는 결정 11 위험으로 감수 |
 | 2026-12-10 | 도메인 **`jsnspace.com`** 구매(Cloudflare Registrar, .dev 대비 범용성). 계정 2FA·DNSSEC·Always Use HTTPS·최소 TLS 1.2 설정 |
 | 2026-12-10 | 외부 공개 방식(결정 19): 서비스마다 DNS 레코드, 서브도메인 한 단계, apex·www 없음, 원격 관리 터널 + cloudflared 나가는 통신 제한. `media.`는 첫 미디어 서비스 때. 계획 [05](05-stage6-public-exposure.md) Codex 2회 검토 후 승인 |
+| 2026-12-10 | 서비스 에이전트 배포 가이드 `agent/DEPLOY-GUIDE.md` 작성 (infra에 두어 에이전트는 읽기만, 서비스 `CLAUDE.md`가 참조) |
 | 2026-12-10 | **단계 6 완료**: `https://sample.jsnspace.com` 공개. 앱은 `X-Real-IP`만 신뢰, `X-Forwarded-Proto` 불신(항상 http) |
 | 2026-12-10 | sample **외부 공개 종료** (2026-12-10 사용자 결정: 검증 완료, 공개 시 `/api/hello`가 누구나 DB에 기록 가능. 터널 route·DNS 삭제, 클러스터의 `svc-sample`은 파이프라인 재검증용으로 유지. 다시 공개하려면 route만 추가) |
 | 2026-12-10 | UptimeRobot 외부 감시 **보류**: 지금은 sample뿐. 실제 사용자가 있는 첫 서비스 공개 때 설정 (그전까지 외부 접속 장애는 heartbeat로 잡히지 않음 → 수용) |
