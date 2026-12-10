@@ -1,6 +1,6 @@
 # 단계 6: 외부 공개 (Cloudflare Tunnel) 계획
 
-> 상태: **✅ 구축 완료 (2026-12-10. UptimeRobot은 보류)** (Codex 1차 지적 9건·2차 지적 3건 반영 후 조건부 승인, 2026-12-10 사용자 승인: 추천안 D1~D4) · 작성 2026-12-10 · 상위 문서: [01 §5, §10, §17](01-plan-a-k3s-nginx-argocd.md), [00 §4](00-common-security.md)
+> 상태: **✅ 구축 완료 (2026-12-10. UptimeRobot은 보류, sample 외부 공개는 검증 후 종료 §6-2)** (Codex 1차 지적 9건·2차 지적 3건 반영 후 조건부 승인, 2026-12-10 사용자 승인: 추천안 D1~D4) · 작성 2026-12-10 · 상위 문서: [01 §5, §10, §17](01-plan-a-k3s-nginx-argocd.md), [00 §4](00-common-security.md)
 > 도메인: **`jsnspace.com`** (Cloudflare Registrar, 2026-12-10 구매). 기본 설정은 §3-0
 
 ## 0. 범위
@@ -186,6 +186,11 @@ set-real-ip-from: "10.42.0.0/16"   # 파드 대역 (NGINX에 들어올 수 있�
 | 차트 schema(host 패턴)와 sample host 값을 한 커밋에 바꾸자 `svc-sample`이 잠시 `Unknown`(새 차트 + 옛 Application 값) | `tenants` 앱 동기화 후 자동 해소. 이후 schema를 좁힐 때는 값 먼저, schema 나중 |
 | Cloudflare 대시보드 이름 변경: 터널 Public hostname → **Published application** route(Service URL에 `http://` 포함), WAF → **Security rules** | 이 문서 §3에 반영 |
 | 무료 Rate Limit은 저장만 하고 **Deploy** 안 하면 동작 안 함 | 시험으로 확인 |
+
+## 6-2. sample 공개 종료 (2026-12-10)
+- **외부 공개 종료** (2026-12-10 사용자 결정: 검증 완료, 공개 시 `/api/hello`가 누구나 DB에 기록 가능. 터널 route·DNS 삭제, 클러스터의 `svc-sample`은 파이프라인 재검증용으로 유지. 다시 공개하려면 route만 추가)
+- 확인: `sample.jsnspace.com` DNS 없음, 접속 불가. cloudflared 원격 설정 = catch-all 404만 (`version=4`). `svc-sample` Synced/Healthy
+- 이후 상태: 공개된 서비스 없음. 터널·cloudflared·NetworkPolicy·Cloudflare 규칙은 그대로 (다음 서비스는 Ingress + route 추가만)
 
 ## 7. 문서 갱신 (구축 후)
 - 01: §1 결정 8 해소(→ 결정 19: 도메인·D1~D4), §2 표, §4·§6 그림 `example.com` → `jsnspace.com`, §5-1, §10 표(cloudflared·NGINX egress), §17 단계 6, §20 결과·편차, 변경 이력 v4.0

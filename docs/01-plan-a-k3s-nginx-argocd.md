@@ -1072,7 +1072,7 @@ flowchart LR
 | 3 | ✅ | Sealed Secrets 2.22.0, 키·인증서 `~/.infra-secrets/`, 인증서 `infra-apps` 게시, 봉인·복호화 시험 |
 | 4 | ✅ | ArgoCD 10.20.6(v3.6.4), default project 잠금, 루트 앱 `platform/apps` |
 | 5 | ✅ | admission 정책 2개(거부 메시지 확인), F5 NGINX Ingress 2.9.1 ClusterIP, 외부 포트 닫힘 |
-| 6 | ✅ | `https://sample.jsnspace.com` 공개. 통신 차단 46개·헤더 위조·413·Rate Limit·단절 복구·토큰 미노출 ([05 §6-1](05-stage6-public-exposure.md)). UptimeRobot 보류 |
+| 6 | ✅ | `https://sample.jsnspace.com` 공개해 검증 후 **공개 종료**(svc-sample은 유지, [05 §6-2](05-stage6-public-exposure.md)). 통신 차단 46개·헤더 위조·413·Rate Limit·단절 복구·토큰 미노출 ([05 §6-1](05-stage6-public-exposure.md)). UptimeRobot 보류 |
 | 7 | ✅ | Garage v2.6.0, 서명 없음 403·유효 200·만료 400·다른 버킷 403 |
 | 8 | ✅ | heartbeat 30분(CronJob), VM 디스크 80% 감시(systemd timer, 즉시 `/fail`) |
 | 8-1 | ✅ | Loki 7.7.0 + Alloy 1.16.0, tenant 강제, 앱 파드 → Loki 차단 |
