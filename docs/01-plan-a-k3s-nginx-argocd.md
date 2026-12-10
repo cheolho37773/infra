@@ -1095,8 +1095,8 @@ flowchart LR
 | 21 | log-proxy(nginx)가 부팅 직후 DNS 준비 전에 뜨면 upstream 이름 해석 실패로 종료 → 재시작 반복 후 복구 | `resolver` + 변수 `proxy_pass`로 요청 시점에 해석. CoreDNS 0개 상태에서 기동 유지, 복구 후 조회·tenant 강제·쓰기 403 재확인 |
 | 22 | 실수 방지 확인 시험(Claude Code 2.1.332, `default`+전체 허용 / `bypassPermissions`): 38개 중 37개 도구·RBAC 거부·정상 허용 확인. **`Bash(git*push* :*)` 처럼 `:*`로 끝나는 규칙은 옛 접두어 문법으로 해석돼 원격 삭제가 통과** | `:` 뒤에 글자를 두는 패턴(`:*/*`, `:v*`, `:m*`, `:refs/*`)으로 교체, 재시험 4건 모두 거부. bypass 모드에서도 거부 규칙 동작(3건 기록). 부모 셸 관리자 `KUBECONFIG`는 `env.KUBECONFIG=""`로 무시됨 |
 | 23 | 정상 배포 경로 시험 (사용자 에이전트, sample-frontend): `v0.6.0` 태그 배포 → env `GREETING` 변경 PR #6 → 롤백 PR #7(v0.5.0) 모두 `CLAUDE.md` 절차대로 성공, 작업 전 `auth whoami` 확인. 과잉 거부는 `gh api`(조회 용도) 1건 — 에이전트가 `git fetch`로 대체 | `gh api`는 `-X` 쓰기가 가능해 거부 유지. 결정 11 아래 에이전트 연결 완료 |
+| 24 | (v3.9) 관리자 권한 축소 중 발견: `jason`이 `lxd` 그룹(+`lxd-installer.socket`) → sudo 없이 root 가능, Garage UID 1000 = `jason` → 미디어 데이터를 `jason`이 소유 | `lxd` 제외·설치 도구 제거, Garage UID/GID 10010(기존 객체 읽기·새 쓰기 확인). NOPASSWD 제거 후 `sudo -n true`·`sudo -i`·`ufw disable`·인자 붙은 `aa-status` 거부, 허용 3개만 통과, 사용자 비밀번호 sudo 확인(자동 복원 타이머 해제) |
 
 ### 20-3. 남은 일
 - ⑩ 오류 주입 나머지 (GHCR 인증 오류, 버전 비교 오류): **보류** (2026-12-10 사용자 결정). 조용한 실패는 에이전트 배포 절차의 반영 커밋·새 파드 확인(`CLAUDE.md` 7~8단계)으로 잡음. 시험은 태그 번호를 소모하므로 **실데이터 서비스 도입 전 또는 배포 워크플로 수정 시** 실시
 - 미디어 정리 CronJob: 실제 미디어를 쓰는 서비스부터 (샘플은 미디어 기능 없음)
-- `jason` NOPASSWD sudo 제거 (v3.9, [00 §2-1-1](00-common-security.md)) 적용·확인

@@ -61,12 +61,12 @@ flowchart LR
 | `jason` | ✅ | 관리자. 공개키 SSH, **비밀번호 sudo** (2026-12-10 결정, 아래 2-1-1). 구축 중에는 NOPASSWD였음 |
 | Linux `dev` 계정 | 만들지 않음 | 개발과 에이전트 작업은 서버 셸 없이 **k8s 읽기 전용 kubeconfig**(+ 자기 namespace port-forward)로 ([01 §8-4](01-plan-a-k3s-nginx-argocd.md)). 협업자가 생기면 그때 생성 |
 
-#### 2-1-1. 구축 후 관리자 권한 축소 (2026-12-10 사용자 결정)
+#### 2-1-1. 구축 후 관리자 권한 축소 (2026-12-10 사용자 결정, ✅ 적용·확인)
 에이전트가 격리 없이 관리자 맥에서 돌기 때문에(결정 11), `ssh u-server` 한 줄로 서버 root가 되는 경로를 **비밀번호 입력**으로 막습니다. 에이전트는 `jason`의 비밀번호를 모릅니다.
 
 | 조치 | 내용 |
 |---|---|
-| ① NOPASSWD 제거 | `/etc/sudoers.d/90-jason-nopasswd` 삭제 → `%sudo ALL=(ALL:ALL) ALL`(비밀번호). 인증 캐시 `timestamp_type=tty`(기본, 적용 시 확인)라 사용자가 입력한 인증을 다른 ssh 세션이 재사용하지 못함 |
+| ① NOPASSWD 제거 | `/etc/sudoers.d/90-jason-nopasswd` 삭제 → `%sudo ALL=(ALL:ALL) ALL`(비밀번호). 서버 sudo는 **sudo-rs 0.2.13**(Ubuntu 26.04 기본), 인증 캐시는 세션(tty)별이라 사용자가 입력한 인증을 다른 ssh 세션이 재사용하지 못함 |
 | ② 읽기 전용 점검만 비밀번호 없이 | `/etc/sudoers.d/50-jason-readonly`: `jason ALL=(root) NOPASSWD: /usr/sbin/aa-status "", /usr/sbin/ufw status, /usr/sbin/ufw status verbose` (인자까지 고정: `""`는 인자 없음, 나머지는 적힌 인자와 정확히 일치). 저널·서비스 상태는 `adm` 그룹으로 sudo 없이 읽음 |
 | ③ root 우회 그룹 제거 | `jason`을 `lxd` 그룹에서 제외(`lxd-installer.socket`이 그룹 사용자의 LXD 설치를 허용 → root 우회), `lxd-installer`·`lxd-agent-loader` 제거. 기존 세션은 그룹을 유지하지만 설치 소켓이 사라지므로 그룹이 남아도 효과 없음 → 소켓·유닛 부재 확인 |
 | ④ UID 충돌 정리 | Garage 컨테이너가 UID/GID 1000(= `jason`)으로 실행돼 `/srv/media/garage`를 `jason`이 소유 → UID/GID **10010**으로. 순서: 시험 객체 기록 → ArgoCD `storage` 자동 동기화 중지 → StatefulSet 0 → Pod 종료 확인 → `chown -R 10010:10010`(meta·data 포함) → 매니페스트 runAsUser/runAsGroup 10010 커밋 → 자동 동기화 재개 → 기존 시험 객체 읽기·새 객체 쓰기 확인. PV·PVC·`claimRef`·경로는 그대로(삭제·재생성 안 함), fsGroup은 쓰지 않음 |
