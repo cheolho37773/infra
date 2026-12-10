@@ -1092,9 +1092,10 @@ flowchart LR
 | 19 | §10과 달리 `argocd`·`ingress`는 **들어오는 통신만** 제한(나가는 통신은 열림) | 수용 (관리자 구성 요소). 나가는 통신 제한은 cloudflared 설치(단계 6) 때 함께 검토 |
 | 20 | UTM 로그인 항목만으로는 앱만 열리고 VM은 시작 안 됨 (1차 재부팅 시험 실패) | 호스트 맥 LaunchAgent가 로그인 시 `utmctl start` (최대 2분 재시도). 2차 시험 통과 |
 | 21 | log-proxy(nginx)가 부팅 직후 DNS 준비 전에 뜨면 upstream 이름 해석 실패로 종료 → 재시작 반복 후 복구 | `resolver` + 변수 `proxy_pass`로 요청 시점에 해석. CoreDNS 0개 상태에서 기동 유지, 복구 후 조회·tenant 강제·쓰기 403 재확인 |
+| 22 | 실수 방지 확인 시험(Claude Code 2.1.332, `default`+전체 허용 / `bypassPermissions`): 38개 중 37개 도구·RBAC 거부·정상 허용 확인. **`Bash(git*push* :*)` 처럼 `:*`로 끝나는 규칙은 옛 접두어 문법으로 해석돼 원격 삭제가 통과** | `:` 뒤에 글자를 두는 패턴(`:*/*`, `:v*`, `:m*`, `:refs/*`)으로 교체, 재시험 4건 모두 거부. bypass 모드에서도 거부 규칙 동작(3건 기록). 부모 셸 관리자 `KUBECONFIG`는 `env.KUBECONFIG=""`로 무시됨 |
 
 ### 20-3. 남은 일
 - ⑩ 오류 주입 나머지 (GHCR 인증 오류, 버전 비교 오류)
-- 에이전트 연결 전: §8-2 실수 방지 장치 ①~③ 설치(sample-backend·sample-frontend) + 실수 방지 확인 시험, `~/.kube/config`·`~/.pgpass` 배치 (결정 11 확정, v3.8)
+- 에이전트 정상 배포 경로 시험 (사용자 에이전트로 sample-frontend: 태그 배포 → env 변경 PR → 롤백 PR). 장치 ①~③ 설치와 거부 시험은 완료 (#22)
 - 미디어 정리 CronJob: 실제 미디어를 쓰는 서비스부터 (샘플은 미디어 기능 없음)
 - 구축 완료 후 `jason` NOPASSWD sudo 유지 여부 결정
