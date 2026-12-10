@@ -55,8 +55,8 @@ spec:
     spec:
       automountServiceAccountToken: false
       securityContext:
-        runAsUser: 1000
-        runAsGroup: 1000
+        runAsUser: 10010    # 호스트 jason(1000)과 겹치지 않게 (00 §2-1-1). /srv/media/garage 소유자도 10010
+        runAsGroup: 10010
         runAsNonRoot: true
         seccompProfile: { type: RuntimeDefault }
       containers:
