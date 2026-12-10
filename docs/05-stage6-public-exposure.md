@@ -1,6 +1,6 @@
 # 단계 6: 외부 공개 (Cloudflare Tunnel) 계획
 
-> 상태: **✅ 구축 완료 (2026-12-10, UptimeRobot만 남음)** (Codex 1차 지적 9건·2차 지적 3건 반영 후 조건부 승인, 2026-12-10 사용자 승인: 추천안 D1~D4) · 작성 2026-12-10 · 상위 문서: [01 §5, §10, §17](01-plan-a-k3s-nginx-argocd.md), [00 §4](00-common-security.md)
+> 상태: **✅ 구축 완료 (2026-12-10. UptimeRobot은 보류)** (Codex 1차 지적 9건·2차 지적 3건 반영 후 조건부 승인, 2026-12-10 사용자 승인: 추천안 D1~D4) · 작성 2026-12-10 · 상위 문서: [01 §5, §10, §17](01-plan-a-k3s-nginx-argocd.md), [00 §4](00-common-security.md)
 > 도메인: **`jsnspace.com`** (Cloudflare Registrar, 2026-12-10 구매). 기본 설정은 §3-0
 
 ## 0. 범위
@@ -8,7 +8,7 @@
 | 구분 | 내용 |
 |---|---|
 | **이번에 함 (6-A)** | cloudflared 설치, 원격 관리 터널, `sample.jsnspace.com` 공개, 실제 사용자 IP, WAF 기본·Rate Limit, cloudflared·NGINX 나가는 통신 제한(편차 #19 해소), 서브도메인 규칙을 차트 schema로 강제 |
-| **이번에 함 (6-B)** | UptimeRobot 외부 감시 (사용자 계정) |
+| **보류 (6-B)** | UptimeRobot 외부 감시 (사용자 계정) — **보류** (2026-12-10 사용자 결정: 지금은 sample뿐. 실제 사용자가 있는 첫 서비스 공개 때 설정) |
 | **미룸** | `media.jsnspace.com` (미디어를 실제로 쓰는 첫 서비스 때. 샘플은 미디어 기능 없음 → 공개 면을 늘리지 않음). 그때 [04 §6](04-nas-storage.md)의 WAF 메서드 차단·캐시 우회·`no-store` 헤더와 시험 ⑤⑥을 함께 함 |
 | **안 함** | apex(`jsnspace.com`)·`www` 레코드, HSTS, Access(공개할 관리 UI 없음), ArgoCD UI 공개 |
 
@@ -135,7 +135,7 @@ set-real-ip-from: "10.42.0.0/16"   # 파드 대역 (NGINX에 들어올 수 있�
 | 3 | 나 | NetworkPolicy 시험 (§6 ③) | 표대로 |
 | 4 | 사용자 | Public hostname `sample.jsnspace.com` 추가 (DNS 자동 생성), WAF·Rate Limit 설정 (§3-2) | `dig sample.jsnspace.com` → Cloudflare IP |
 | 5 | 나 | 외부 시험 (§6 ①②④~⑧) | 전부 통과 |
-| 6 | 사용자 | UptimeRobot: `https://sample.jsnspace.com/api/visits` 5분, 알림 메일. 잠자기 정지(결정 12)를 감안해 연속 실패 시 알림 | 시험 알림 수신 |
+| 6 | 사용자 | ⏸️ 보류 — UptimeRobot: `https://sample.jsnspace.com/api/visits` 5분, 알림 메일. 잠자기 정지(결정 12)를 감안해 연속 실패 시 알림 | 시험 알림 수신 |
 | 7 | 나 | 01·00·README 갱신 (§7), 메모리 | — |
 
 ## 6. 시험 (통과 기준)
@@ -176,7 +176,7 @@ set-real-ip-from: "10.42.0.0/16"   # 파드 대역 (NGINX에 들어올 수 있�
 | ⑩ | ✅ 파드 삭제·재시작 후 자동 재연결 |
 | ⑩-2 | ✅ 7844 차단 → **기존 연결은 유지됨**(conntrack: 정책 변경은 새 연결부터) → 차단 상태에서 파드 재시작 → 연결 실패(startup 503), 재시작 0회 → 정책 복구 후 자동 연결. ArgoCD selfHeal이 정책을 git과 일치시킴 |
 | ⑪ | ✅ 토큰 문자열: infra·infra-apps git 기록, 대화 기록, cloudflared 로그, 작업 폴더 모두 0건 |
-| UptimeRobot | ⏳ 사용자 설정 대기 |
+| UptimeRobot | ⏸️ **보류** (2026-12-10 사용자 결정: 지금은 sample뿐. 실제 사용자가 있는 첫 서비스 공개 때 설정) |
 
 ### 구축 중 발견
 | 발견 | 조치 |
@@ -200,7 +200,7 @@ set-real-ip-from: "10.42.0.0/16"   # 파드 대역 (NGINX에 들어올 수 있�
 | 터널 토큰 유출 → 다른 곳에서 커넥터를 띄워 트래픽 일부를 가로챔 | `~/.infra-secrets/`·SealedSecret에만. 유출 의심 시 §4-1 토큰 교체 절차(회전 + 기존 커넥터 강제 해제 + 재시작) |
 | Cloudflare 계정 탈취 (계정 = 신뢰 주체) | 2FA. 클러스터 안 도달 범위는 NGINX와 cloudflared 자신의 localhost(메트릭·`/debug` 정보)뿐. **남는 위험(수용)**: 공개 서비스 트래픽 조작·차단, Host 헤더 변경으로 다른 Ingress 호스트 선택(모두 공개 대상이라 추가 노출은 없음), 메트릭 정보 노출, 터널 자체를 다른 곳으로 돌림 |
 | 공개 후 앱 취약점이 바로 인터넷에 노출 | WAF 관리형 규칙·Rate Limit, 앱 파드 egress 기본 차단(기존), DB는 앱 계정 권한만 |
-| 호스트 맥 잠자기 → 사이트 중단 | 결정 12 수용. UptimeRobot이 알림 |
+| 호스트 맥 잠자기 → 사이트 중단 | 결정 12 수용. 장시간 정지는 heartbeat가 알림. 외부 접속만 안 되는 장애는 UptimeRobot 도입 전까지 알림 없음 (보류, 수용) |
 | `X-Forwarded-Proto`가 `http`로 전달될 수 있음 (cloudflared→NGINX가 HTTP) | 구축 시 실측. 앱이 절대 URL·Secure 쿠키를 만들 때 문제가 되면 NGINX 설정으로 `CF-Visitor`/원래 값 전달 검토 |
 
 ## 9. 되돌리기

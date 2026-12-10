@@ -92,7 +92,7 @@
 | 백업 | ~~단일 백업 Job~~ | — | **2단계 (현재 미적용)**, §12 |
 | 로그 | **Loki**(단일 바이너리, 파일시스템 저장, 멀티 tenant) + **Grafana Alloy**(DaemonSet 수집) | `logging` | 보관 14일, `/srv/logs`. 에이전트는 서비스별 log-proxy로만 조회 (§13-1) |
 | 자원 지표 | k3s 내장 **metrics-server** | `kube-system` | `kubectl top` |
-| 감시 | healthchecks.io (heartbeat). UptimeRobot은 도메인 확보 후 | `ops` | 무료 |
+| 감시 | healthchecks.io (heartbeat). UptimeRobot은 **보류**(실사용자 서비스 공개 때) | `ops` | 무료 |
 
 > 커뮤니티판 `kubernetes/ingress-nginx`는 2026년 3월에 지원이 종료되었습니다. 여기서 말하는 NGINX는 **F5/NGINX의 `nginx-ingress`** 입니다. 모든 구성 요소는 버전을 고정합니다.
 
@@ -936,7 +936,7 @@ flowchart TB
 | 감시 | 방법 | 알림 |
 |---|---|---|
 | 서버 생존 | `ops` CronJob **30분마다** healthchecks.io ping (healthchecks 설정: Period 30분, Grace 6시간 → 약 6시간 30분 동안 신호가 없으면 알림) | 잠자기 보류(결정 12)로 맥이 잠들 때마다 알림이 오지 않도록 **유예 시간을 길게(6시간)** 설정. "오래 멈춰 있음"만 감지 |
-| 외부 접속 | UptimeRobot 5분마다 `/healthz` (**도메인 확보 후**) | 실패 시 메일 |
+| 외부 접속 | UptimeRobot 5분마다 `https://<svc>.jsnspace.com/…` — **보류** (2026-12-10 사용자 결정: 지금은 sample뿐. 실제 사용자가 있는 첫 서비스 공개 때 설정) | 실패 시 메일 |
 | 백업 | 단일 Job 완료 ping (**2단계**) | 26시간 없으면 메일 |
 | VM 디스크 | **VM의 systemd timer**: `/`, `/srv/db`, `/srv/media` 80% | 실패 ping |
 | 로그 | kubelet `container-log-max-size=10Mi`, `max-files=3`, journald 1G. 장기 조회는 Loki(§13-1) | — |
@@ -1054,7 +1054,7 @@ flowchart LR
 - loop 온라인 확장 실행 시: 이미지 절대경로와 연결된 loop 장치(`losetup -j <이미지>`) 확인, 게스트 루트 여유 확인, 확장 후 `df`
 - Garage 용량 확장 절차: `/srv/media` 확장 → `garage layout assign -z dc1 -c <새 용량> <node-id>` → `garage layout show` → `garage layout apply --version <현재+1>` → 쿼터 변경. 고정 버전에서 `16G`의 단위(GB/GiB) 해석 확인, ext4 예약 공간과 메타데이터 실측
 - 잠자기 복귀 시험(단계 0): 긴 잠자기 후 Tailscale 재접속, Node Ready와 파드 정상화, ArgoCD 동기화, heartbeat 재개, `timedatectl`·`chronyc tracking`으로 시간 복구 (시각 오차는 TLS와 서명 URL 검증에 영향)
-- heartbeat CronJob에 `startingDeadlineSeconds`(예: 300) 지정 → 장시간 정지 후 "누락 실행 100회 초과"로 멈추지 않는지 재개 시험. UptimeRobot(도메인 확보 후)도 잠자기 정지를 감안해 알림 조건 설정
+- heartbeat CronJob에 `startingDeadlineSeconds`(예: 300) 지정 → 장시간 정지 후 "누락 실행 100회 초과"로 멈추지 않는지 재개 시험. UptimeRobot(보류, 도입 시)도 잠자기 정지를 감안해 알림 조건 설정
 - Cloudflare 무료 플랜에서 영상 대량 전송의 약관 적합성 (영상 비중이 클 경우)
 - Loki·Alloy 고정 버전의 설정 키: `auth_enabled`, compactor retention(`retention_enabled`, `delete_request_store`), Alloy의 namespace → tenant 지정(`stage.tenant`)은 **Kubernetes가 붙인 namespace 메타데이터**에서만 가져오는지(로그 내용으로 바뀌지 않는지), 보관 기간 동작을 위한 TSDB 인덱스 주기 `24h`
 - k3s 내장 metrics-server가 켜져 있는지(`--disable metrics-server` 아님) 확인
@@ -1072,7 +1072,7 @@ flowchart LR
 | 3 | ✅ | Sealed Secrets 2.22.0, 키·인증서 `~/.infra-secrets/`, 인증서 `infra-apps` 게시, 봉인·복호화 시험 |
 | 4 | ✅ | ArgoCD 10.20.6(v3.6.4), default project 잠금, 루트 앱 `platform/apps` |
 | 5 | ✅ | admission 정책 2개(거부 메시지 확인), F5 NGINX Ingress 2.9.1 ClusterIP, 외부 포트 닫힘 |
-| 6 | ✅ | `https://sample.jsnspace.com` 공개. 통신 차단 46개·헤더 위조·413·Rate Limit·단절 복구·토큰 미노출 ([05 §6-1](05-stage6-public-exposure.md)). UptimeRobot 대기 |
+| 6 | ✅ | `https://sample.jsnspace.com` 공개. 통신 차단 46개·헤더 위조·413·Rate Limit·단절 복구·토큰 미노출 ([05 §6-1](05-stage6-public-exposure.md)). UptimeRobot 보류 |
 | 7 | ✅ | Garage v2.6.0, 서명 없음 403·유효 200·만료 400·다른 버킷 403 |
 | 8 | ✅ | heartbeat 30분(CronJob), VM 디스크 80% 감시(systemd timer, 즉시 `/fail`) |
 | 8-1 | ✅ | Loki 7.7.0 + Alloy 1.16.0, tenant 강제, 앱 파드 → Loki 차단 |
@@ -1112,6 +1112,6 @@ flowchart LR
 ### 20-3. 남은 일
 - ⑩ 오류 주입 나머지 (GHCR 인증 오류, 버전 비교 오류): **보류** (2026-12-10 사용자 결정). 조용한 실패는 에이전트 배포 절차의 반영 커밋·새 파드 확인(`CLAUDE.md` 7~8단계)으로 잡음. 시험은 태그 번호를 소모하므로 **실데이터 서비스 도입 전 또는 배포 워크플로 수정 시** 실시
 - 에이전트 kubeconfig 토큰 수동 재발급: 다음 **2027-01-09 전** (§8-4, 자동화 A안은 보류)
-- UptimeRobot 외부 감시 (사용자 계정, [05 §5](05-stage6-public-exposure.md) 6번)
+- UptimeRobot 외부 감시: **보류** (2026-12-10 사용자 결정: 지금은 sample뿐. 실제 사용자가 있는 첫 서비스 공개 때 설정). 그전까지 서버는 살아 있는데 외부 접속만 안 되는 장애(터널·Cloudflare 설정·NGINX·앱)는 알림 없음 → 수용. 절차 [05 §5](05-stage6-public-exposure.md) 6번
 - `media.jsnspace.com`: 첫 미디어 서비스 때 ([04 §6](04-nas-storage.md) WAF·캐시·헤더 + 시험 ⑤⑥)
 - 미디어 정리 CronJob: 실제 미디어를 쓰는 서비스부터 (샘플은 미디어 기능 없음)

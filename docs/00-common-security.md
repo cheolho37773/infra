@@ -212,6 +212,6 @@ Tailscale은 iptables `ts-input` 체인에서 `-i tailscale0 -j ACCEPT`로 **tai
 - [ ] DB 읽기 계정: 쓰기·DDL 거부, 앱 파드에서 접속 거부, 조회 시간 제한
 - [ ] Loki: tenant 강제(log-proxy가 헤더 덮어쓰기), 앱 파드에서 Loki 접근 차단, 다른 서비스 로그 조회 불가
 - [x] ✅(2026-12-10) Cloudflare Tunnel(`sample.jsnspace.com`), 관리형 규칙, Rate Limit(`/api` IP당 10초 100회), DNSSEC, cloudflared·NGINX 통신 제한 ([05](05-stage6-public-exposure.md))
-- [ ] ⏳ UptimeRobot 외부 감시
+- [ ] ⏸️ UptimeRobot 외부 감시: **보류** (2026-12-10 사용자 결정: 지금은 sample뿐. 실제 사용자가 있는 첫 서비스 공개 때 설정)
 - 📝 실제 사용자 IP가 NGINX 접근 로그(Loki 14일)에 남음 → 토이 프로젝트 수용
 - [ ] ⏸️ 2단계: 백업(DB, 미디어) + healthchecks 알림 + **복원 훈련** (실제 데이터가 생기는 첫 서비스 전에)

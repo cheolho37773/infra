@@ -9,7 +9,7 @@
 |---|---|---|
 | [01-plan-a-k3s-nginx-argocd.md](01-plan-a-k3s-nginx-argocd.md) | **A안 v3.8 (선택)**: k3s + NGINX Ingress + GitHub Actions + ArgoCD + Cloudflare Tunnel + Loki | ✅ v3.8 구축: 실수 방지 장치 시험·에이전트 배포 경로 시험 통과 (에이전트 연결 완료) |
 | [00-common-security.md](00-common-security.md) | 보안 기준 v3.7 (현재 상태 / 목표 분리) | ✅ v3.7 (조건부) |
-| [05-stage6-public-exposure.md](05-stage6-public-exposure.md) | 단계 6: 외부 공개 (Cloudflare Tunnel, `jsnspace.com`) | ✅ 구축 완료 (`https://sample.jsnspace.com`), UptimeRobot 대기 |
+| [05-stage6-public-exposure.md](05-stage6-public-exposure.md) | 단계 6: 외부 공개 (Cloudflare Tunnel, `jsnspace.com`) | ✅ 구축 완료 (`https://sample.jsnspace.com`). UptimeRobot 보류 |
 | [04-nas-storage.md](04-nas-storage.md) | NAS = 서비스별 미디어 저장소 (Garage) v3.3 | ✅ v3.3 Codex 승인 |
 | [02-plan-b-k3s-traefik-actions.md](02-plan-b-k3s-traefik-actions.md) | B안 (참고용, 미선택) | v1, 갱신하지 않음 |
 | [03-plan-c-k3s-jenkins.md](03-plan-c-k3s-jenkins.md) | C안 (참고용, 미선택) | v1, 갱신하지 않음 |
@@ -62,6 +62,7 @@
 | 2026-12-10 | 도메인 **`jsnspace.com`** 구매(Cloudflare Registrar, .dev 대비 범용성). 계정 2FA·DNSSEC·Always Use HTTPS·최소 TLS 1.2 설정 |
 | 2026-12-10 | 외부 공개 방식(결정 19): 서비스마다 DNS 레코드, 서브도메인 한 단계, apex·www 없음, 원격 관리 터널 + cloudflared 나가는 통신 제한. `media.`는 첫 미디어 서비스 때. 계획 [05](05-stage6-public-exposure.md) Codex 2회 검토 후 승인 |
 | 2026-12-10 | **단계 6 완료**: `https://sample.jsnspace.com` 공개. 앱은 `X-Real-IP`만 신뢰, `X-Forwarded-Proto` 불신(항상 http) |
+| 2026-12-10 | UptimeRobot 외부 감시 **보류**: 지금은 sample뿐. 실제 사용자가 있는 첫 서비스 공개 때 설정 (그전까지 외부 접속 장애는 heartbeat로 잡히지 않음 → 수용) |
 | 2026-12-10 | 시험 ⑩ 나머지(GHCR 인증·버전 비교 오류 주입) **보류**: 배포 후 확인 절차로 대체, 실데이터 서비스 전 또는 워크플로 수정 시 실시 |
 | 2026-12-09 | 호스트 맥 재부팅 시험 통과 (UTM LaunchAgent, log-proxy DNS 수정) |
 | 2026-12-09 | **결정 11 확정**: 에이전트는 사용자 맥 계정에서 격리 없이 실행(위험 감수) + 실수 방지 장치 3개(CLAUDE.md 규칙, kubectl 기본 = 에이전트 kubeconfig, Claude Code 거부 규칙). PAT 생략 → v3.8 |
