@@ -15,8 +15,14 @@ trap 'rm -f "$TMP"; pbcopy < /dev/null' EXIT
 
 [ -f "$CERT" ] || { echo "공개 인증서 없음: $CERT" >&2; exit 1; }
 # 클립보드에 설치 명령 전체를 복사했어도 토큰(eyJ…)만 골라냄
-pbpaste | tr ' \t\r' '\n\n\n' | grep -E '^eyJ[A-Za-z0-9+/=_-]{50,}$' | head -1 > "$TMP" || true
-[ -s "$TMP" ] || { echo "클립보드에서 토큰을 찾지 못함 (eyJ로 시작하는 값). 다시 복사해 주세요." >&2; exit 1; }
+pbpaste | grep -oE 'eyJ[A-Za-z0-9+/=_-]{50,}' | head -1 > "$TMP" || true
+if [ ! -s "$TMP" ]; then
+  # 진단: 토큰 내용은 출력하지 않고 클립보드의 모양만
+  n=$(pbpaste | wc -c | tr -d ' ')
+  e=$(pbpaste | grep -c 'eyJ' || true)
+  echo "클립보드에서 토큰을 찾지 못함 (클립보드 ${n}바이트, 'eyJ' 포함 줄 ${e}개). 대시보드에서 설치 명령을 다시 복사한 뒤 바로 실행해 주세요." >&2
+  exit 1
+fi
 python3 -I -c '
 import base64, json, sys
 t = open(sys.argv[1]).read().strip()
