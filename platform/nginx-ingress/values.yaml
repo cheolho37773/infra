@@ -10,6 +10,7 @@ controller:
   enableCustomResources: false     # Ingress 리소스만 사용
   enableSnippets: false            # 스니펫 금지 (설정 주입 방지)
   enableTLSPassthrough: false
+  telemetryReporting: { enable: false }   # F5 사용 통계 전송 끔 (나가는 통신도 NetworkPolicy로 막힘)
   service:
     create: true
     type: ClusterIP                # 외부 노출은 Cloudflare Tunnel(cloudflared)만
