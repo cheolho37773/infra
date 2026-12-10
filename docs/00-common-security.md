@@ -111,7 +111,7 @@ Tailscale은 iptables `ts-input` 체인에서 `-i tailscale0 -j ACCEPT`로 **tai
 | 관리자 기기 → `u-server` | `tcp:22`, `tcp:6443` |
 | `u-server` → 다른 기기 | 없음 |
 | 에이전트 실행 기기(관리자 맥) → `u-server` | `tcp:6443` (에이전트 kubeconfig: 읽기 + 자기 namespace port-forward) |
-| 키 만료 | `u-server`는 만료 비활성화 |
+| 키 만료 | `u-server`는 만료 비활성화 (`tag:server` 노드, 2026-12-10 관리 콘솔에서 "Expiry disabled" 확인) |
 | 오래된 노드 | `ubuntu-server`, `ubuntu-server-2`(35일 이상 오프라인) 삭제 |
 
 ## 4. Cloudflare (⏸️ 도메인 확보 후)
