@@ -813,7 +813,9 @@ seal_one() {
 | 출발 | 도착 | 포트 |
 |---|---|---|
 | 모든 파드 | `kube-system`/kube-dns | 53 UDP·TCP |
-| `ingress`/cloudflared | 인터넷 | 443, 7844 TCP·UDP |
+| `ingress`/cloudflared | `ingress`/nginx-ingress 80, 인터넷(사설·Tailscale 대역 제외) **7844 TCP·UDP만** (443 불필요 확인) |
+| `ingress`/nginx-ingress | `svc-*`/frontend·backend 8080, `storage`/garage 3900, API(`10.43.0.1:443`, 노드 6443) — 그 외 차단 |
+| → `ingress`/nginx-ingress | cloudflared **에서만** 80 (실제 IP 헤더 신뢰의 전제) |
 | `ingress`/nginx-ingress | `svc-*`/frontend, backend | 8080 |
 | `ingress`/nginx-ingress | `storage`/garage | 3900 |
 | `svc-X`/frontend (SSR만) | `svc-X`/backend | 8080 |
@@ -1022,7 +1024,7 @@ flowchart LR
 | 3 | Sealed Secrets (`keyrenewperiod: 0`) → **키를 `~/.infra-secrets/`로 내보내기**(선택: 암호화 USB 복사) → 공개 인증서를 `infra-apps/sealed-secrets-cert.pem`에 커밋 | ① 내보낸 키 파일 권한 600 ② 공개 인증서로 봉인한 시험 SealedSecret이 서버에서 복호화됨 |
 | 4 | ArgoCD, default project 잠금, platform 루트 앱 | port-forward 접속, 내부 통신 정상 |
 | 5 | admission 정책 + 시험용 `policy-test` namespace(tenant 라벨), NGINX Ingress (ClusterIP) | §5-3 전부 통과, 거부 메시지가 정책 이름과 일치 |
-| 6 | ⏸️ **도메인 확보 후**: cloudflared + 터널 + DNS + WAF 규칙 + `media.` 캐시 우회 | 없는 호스트 404, §5-3 재통과 |
+| 6 | `jsnspace.com`: cloudflared + 원격 관리 터널 + 서비스별 DNS + WAF·Rate Limit + ingress namespace NetworkPolicy ([05](05-stage6-public-exposure.md)). `media.`는 첫 미디어 서비스 때 | [05 §6](05-stage6-public-exposure.md) 시험 전부 |
 | 7 | Garage 초기화 | port-forward(`localhost:3900`)로: 서명 없는 요청 403, 유효 서명 200, 만료 후 거부(400), 다른 버킷 403 ([04 §6](04-nas-storage.md)). WAF·캐시 시험은 단계 6 |
 | 8 | heartbeat (백업 Job은 2단계) | ping 수신 |
 | 8-1 | Loki + Alloy (`logging`), `kubectl top` 확인 | ① 플랫폼 로그가 tenant `platform`으로 조회됨 ② `X-Scope-OrgID` 없이 조회하면 거부 ③ 앱 파드에서 Loki 3100 접속 차단 ④ `kubectl top nodes` 동작 |
@@ -1070,7 +1072,7 @@ flowchart LR
 | 3 | ✅ | Sealed Secrets 2.22.0, 키·인증서 `~/.infra-secrets/`, 인증서 `infra-apps` 게시, 봉인·복호화 시험 |
 | 4 | ✅ | ArgoCD 10.20.6(v3.6.4), default project 잠금, 루트 앱 `platform/apps` |
 | 5 | ✅ | admission 정책 2개(거부 메시지 확인), F5 NGINX Ingress 2.9.1 ClusterIP, 외부 포트 닫힘 |
-| 6 | ⏸️ | 도메인 확보 후 |
+| 6 | ✅ | `https://sample.jsnspace.com` 공개. 통신 차단 46개·헤더 위조·413·Rate Limit·단절 복구·토큰 미노출 ([05 §6-1](05-stage6-public-exposure.md)). UptimeRobot 대기 |
 | 7 | ✅ | Garage v2.6.0, 서명 없음 403·유효 200·만료 400·다른 버킷 403 |
 | 8 | ✅ | heartbeat 30분(CronJob), VM 디스크 80% 감시(systemd timer, 즉시 `/fail`) |
 | 8-1 | ✅ | Loki 7.7.0 + Alloy 1.16.0, tenant 강제, 앱 파드 → Loki 차단 |
@@ -1104,9 +1106,12 @@ flowchart LR
 | 21 | log-proxy(nginx)가 부팅 직후 DNS 준비 전에 뜨면 upstream 이름 해석 실패로 종료 → 재시작 반복 후 복구 | `resolver` + 변수 `proxy_pass`로 요청 시점에 해석. CoreDNS 0개 상태에서 기동 유지, 복구 후 조회·tenant 강제·쓰기 403 재확인 |
 | 22 | 실수 방지 확인 시험(Claude Code 2.1.332, `default`+전체 허용 / `bypassPermissions`): 38개 중 37개 도구·RBAC 거부·정상 허용 확인. **`Bash(git*push* :*)` 처럼 `:*`로 끝나는 규칙은 옛 접두어 문법으로 해석돼 원격 삭제가 통과** | `:` 뒤에 글자를 두는 패턴(`:*/*`, `:v*`, `:m*`, `:refs/*`)으로 교체, 재시험 4건 모두 거부. bypass 모드에서도 거부 규칙 동작(3건 기록). 부모 셸 관리자 `KUBECONFIG`는 `env.KUBECONFIG=""`로 무시됨 |
 | 23 | 정상 배포 경로 시험 (사용자 에이전트, sample-frontend): `v0.6.0` 태그 배포 → env `GREETING` 변경 PR #6 → 롤백 PR #7(v0.5.0) 모두 `CLAUDE.md` 절차대로 성공, 작업 전 `auth whoami` 확인. 과잉 거부는 `gh api`(조회 용도) 1건 — 에이전트가 `git fetch`로 대체 | `gh api`는 `-X` 쓰기가 가능해 거부 유지. 결정 11 아래 에이전트 연결 완료 |
+| 25 | (단계 6) NetworkPolicy 변경은 기존 연결을 끊지 않음(conntrack), F5 telemetry 기본 켜짐, `X-Forwarded-Proto` 항상 `http`·XFF 앞쪽 위조 가능, cloudflared는 443 불필요 | 토큰 사고 시 파드 재시작, telemetry 끔, 앱 헤더 규칙(`agent/CLAUDE.service.md`), egress 7844만. 편차 #19는 ingress namespace 해소(argocd는 남음) ([05 §6-1](05-stage6-public-exposure.md)) |
 | 24 | (v3.9) 관리자 권한 축소 중 발견: `jason`이 `lxd` 그룹(+`lxd-installer.socket`) → sudo 없이 root 가능, Garage UID 1000 = `jason` → 미디어 데이터를 `jason`이 소유 | `lxd` 제외·설치 도구 제거, Garage UID/GID 10010(기존 객체 읽기·새 쓰기 확인). NOPASSWD 제거 후 `sudo -n true`·`sudo -i`·`ufw disable`·인자 붙은 `aa-status` 거부, 허용 3개만 통과, 사용자 비밀번호 sudo 확인(자동 복원 타이머 해제) |
 
 ### 20-3. 남은 일
 - ⑩ 오류 주입 나머지 (GHCR 인증 오류, 버전 비교 오류): **보류** (2026-12-10 사용자 결정). 조용한 실패는 에이전트 배포 절차의 반영 커밋·새 파드 확인(`CLAUDE.md` 7~8단계)으로 잡음. 시험은 태그 번호를 소모하므로 **실데이터 서비스 도입 전 또는 배포 워크플로 수정 시** 실시
 - 에이전트 kubeconfig 토큰 수동 재발급: 다음 **2027-01-09 전** (§8-4, 자동화 A안은 보류)
+- UptimeRobot 외부 감시 (사용자 계정, [05 §5](05-stage6-public-exposure.md) 6번)
+- `media.jsnspace.com`: 첫 미디어 서비스 때 ([04 §6](04-nas-storage.md) WAF·캐시·헤더 + 시험 ⑤⑥)
 - 미디어 정리 CronJob: 실제 미디어를 쓰는 서비스부터 (샘플은 미디어 기능 없음)

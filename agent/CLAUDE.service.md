@@ -31,6 +31,12 @@
 - 로그: `kubectl --context agent-<svc> -n svc-<svc> port-forward svc/<svc>-logs 13100:8080` → `curl -G localhost:13100/loki/api/v1/query_range --data-urlencode 'query={namespace="svc-<svc>"}'`
 - 상태: `kubectl --context agent-<svc> -n svc-<svc> get pods`, `kubectl --context agent-<svc> -n svc-<svc> logs …`, `kubectl --context agent-<svc> top pods -n svc-<svc>`
 
+## 앱 코드 규칙 (외부 공개, infra docs/05 §6 ⑥ 실측)
+- 외부 주소: `https://<svc>.jsnspace.com` (Cloudflare → 터널 → NGINX). 외부 접속은 **항상 https**
+- 사용자 IP는 `X-Real-IP`(또는 `CF-Connecting-IP`)만 쓴다. `X-Forwarded-For`의 앞쪽 값은 사용자가 위조할 수 있으니 쓰지 않는다
+- `X-Forwarded-Proto`는 항상 `http`로 들어온다 → 이 값으로 https 여부를 판단하지 않는다 (필요하면 `CF-Visitor`의 `scheme`)
+- 업로드는 95MB 이하 (초과 시 NGINX 413). `/api` 경로는 IP당 10초 100회 초과 시 Cloudflare가 10초 차단(429, 모든 서비스 공유)
+
 ## 앱 비밀값 추가 (결정 18)
 `.env`(git에 올리지 않음)의 값을 `echo -n "$VALUE" | kubeseal --raw --cert ../infra-apps/sealed-secrets-cert.pem --scope strict --namespace svc-<svc> --name <svc>-app-env` 로 봉인 → `apps/<svc>/app-secret.yaml`에 암호문만 넣어 아래 PR 절차. 평문을 커밋·출력하지 않는다.
 

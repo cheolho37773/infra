@@ -1,6 +1,6 @@
 # 단계 6: 외부 공개 (Cloudflare Tunnel) 계획
 
-> 상태: **계획 확정 → 구축 중** (Codex 1차 지적 9건·2차 지적 3건 반영 후 조건부 승인, 2026-12-10 사용자 승인: 추천안 D1~D4) · 작성 2026-12-10 · 상위 문서: [01 §5, §10, §17](01-plan-a-k3s-nginx-argocd.md), [00 §4](00-common-security.md)
+> 상태: **✅ 구축 완료 (2026-12-10, UptimeRobot만 남음)** (Codex 1차 지적 9건·2차 지적 3건 반영 후 조건부 승인, 2026-12-10 사용자 승인: 추천안 D1~D4) · 작성 2026-12-10 · 상위 문서: [01 §5, §10, §17](01-plan-a-k3s-nginx-argocd.md), [00 §4](00-common-security.md)
 > 도메인: **`jsnspace.com`** (Cloudflare Registrar, 2026-12-10 구매). 기본 설정은 §3-0
 
 ## 0. 범위
@@ -58,15 +58,16 @@ flowchart LR
 |---|---|
 | 이름 | `u-server` |
 | 종류 | Cloudflared, 원격 관리 |
-| Public hostname | `sample.jsnspace.com` → Type `HTTP` → URL `nginx-ingress-controller.ingress.svc.cluster.local:80` (HTTP Host Header 비움 = 원래 Host 유지, 기타 옵션 기본값) |
+| Published application route (옛 이름 Public hostname) | `sample.jsnspace.com` → Service URL `http://nginx-ingress-controller.ingress.svc.cluster.local:80` (Additional settings 기본값 = 원래 Host 유지) |
+| 터널 ID | 대시보드 `u-server` 행. DNS CNAME 대상 `<터널 ID>.cfargotunnel.com` |
 | 나머지 요청 | 기본 catch-all `http_status:404` |
 | 토큰 | 대시보드 설치 명령 안의 토큰 → **채팅에 붙이지 않음**. 클립보드 → `bootstrap/06-cloudflared-token.sh`가 `~/.infra-secrets/cloudflared.env`(600) 저장 + SealedSecret 생성 + 클립보드 비움 (§4-1) |
 
-### 3-2. 보안 규칙 (Security → WAF)
+### 3-2. 보안 규칙 (도메인 → Security → **Security rules**, 옛 이름 WAF)
 | 항목 | 값 |
 |---|---|
 | 관리형 규칙 | 무료 관리형 규칙셋 켬 (기본) |
-| Rate Limiting (무료 1개) | `starts_with(http.request.uri.path, "/api")` → IP당 **10초에 100회** 초과 시 10초 차단. 무료 플랜은 규칙 1개·10초 집계·10초 차단이고 표현식에 `http.host`를 쓸 수 없음(경로 기반만) → **zone 안 모든 서비스가 같은 IP 카운터를 공유** (수용). 실제 서비스의 로그인·업로드 경로가 생기면 그 경로로 좁힘 |
+| Rate Limiting (무료 1개, `api-rate-limit`, ✅ 배포) | `starts_with(http.request.uri.path, "/api")` → IP당 **10초에 100회** 초과 시 10초 차단. 무료 플랜은 규칙 1개·10초 집계·10초 차단이고 표현식에 `http.host`를 쓸 수 없음(경로 기반만) → **zone 안 모든 서비스가 같은 IP 카운터를 공유** (수용). 실제 서비스의 로그인·업로드 경로가 생기면 그 경로로 좁힘 |
 | Bot Fight Mode | **끔** (UptimeRobot·에이전트 `curl` 확인이 막힐 수 있음) |
 | 업로드 상한 | 무료 플랜 100MB, NGINX·앱 95MB (기존 차트 값) |
 
@@ -154,6 +155,37 @@ set-real-ip-from: "10.42.0.0/16"   # 파드 대역 (NGINX에 들어올 수 있�
 | ⑩ | 재시작 내성: cloudflared 파드 삭제, (선택) VM 재부팅 | 자동 재연결, 사이트 복구 |
 | ⑩-2 | **외부 단절 복구** (공개 전, 순서 3에서): `cloudflared` Application 자동 동기화를 잠시 끔 → `cloudflared-egress`에서 7844를 빼도록 정책 수정(허용 정책은 합집합이라 차단 정책 추가로는 못 막음) → 대시보드·로그로 **실제 단절 확인** → 2분 뒤 자동 동기화 복원(selfHeal이 정책 복구) | 단절 중 재시작 폭주 없음(liveness 5분 여유), 복구 후 자동 재연결, 정책이 git과 일치 |
 | ⑪ | 토큰 미노출: `git log -p`·작업 출력·Loki에 토큰 문자열 없음 (`grep -c` 개수만 확인) | 0 |
+
+## 6-1. 구축 결과 (2026-12-10)
+
+| # | 결과 |
+|---|---|
+| 설치 | cloudflared 2026.11.2, QUIC 연결 4개(서울 icn01·05·06·07), 경고 없음 |
+| ① | ✅ `/`·`/api/visits` 200 (HTTP/2), 응답에 `server: cloudflare`만, NGINX 버전 없음 |
+| ② | ✅ HTTP → 301 `https://` |
+| ③ | ✅ **46개 전부 기대대로**. 대조군(정책 없는 namespace) 7개 성공으로 거짓 성공 배제. cloudflared: NGINX 80·CF 7844만 성공, 앱·Garage·ArgoCD·노드(443·6443·10250)·호스트 맥·Tailscale·인터넷 80 차단. NGINX: tenant 앱(R1)·Garage·API 성공, 라벨 없는 대상(R2)·ArgoCD·인터넷 차단. 같은 namespace 비인가 파드 → NGINX·cloudflared 메트릭 차단. NGINX 재시작 후 Ingress 반영 정상 |
+| 443 제거 | ✅ 443 없이 터널·원격 설정 정상 (사전 점검만 "degraded transport", API 연결 실패 표시) → **7844만 허용** |
+| ④ | ✅ `nothere.`·apex: DNS 레코드 없음 |
+| ④-2 | ✅ DNS만 있는 `t-catchall` → 404 (터널 catch-all). 처음 530/1033은 CNAME 대상 터널 ID 오류 → 수정 후 통과, 레코드 삭제 |
+| ⑤ | ✅ 터널 route는 있고 Ingress는 없는 호스트 → NGINX 404, 버전 표시 없음 |
+| ⑥ | ✅ 앱이 받는 `X-Real-IP` = 실제 IP. `CF-Connecting-IP` 위조 → **Cloudflare가 403(1000)으로 거부**. `X-Forwarded-For` 위조 → 맨 앞에 위조값이 남음(`1.2.3.4,<실제>,<실제>`) → **앱은 XFF를 쓰지 않음**. `X-Forwarded-Host` 위조 → NGINX가 덮어씀. `X-Forwarded-Proto`는 **항상 `http`** (위조값도 덮어씀), 실제 scheme은 `CF-Visitor` → 앱 규칙에 반영 (`agent/CLAUDE.service.md`) |
+| 실제 IP | ✅ NGINX 접근 로그 클라이언트 IP = 내 공인 IP |
+| ⑦ | ✅ 96MiB POST → 413, NGINX 로그에 413 |
+| ⑧ | ✅ 초당 20회 30초 → **7초째부터 429** (600건 중 384건), 제한 중 `/`(프론트엔드)는 200, 15초 뒤 회복. (규칙 배포 전 시험 1,500건은 전부 200 → 규칙 미배포였음) |
+| ⑨ | 노드·hostPort·Service 변화 없음 (Service는 모두 ClusterIP 유지, 들어오는 포트 없음) |
+| ⑩ | ✅ 파드 삭제·재시작 후 자동 재연결 |
+| ⑩-2 | ✅ 7844 차단 → **기존 연결은 유지됨**(conntrack: 정책 변경은 새 연결부터) → 차단 상태에서 파드 재시작 → 연결 실패(startup 503), 재시작 0회 → 정책 복구 후 자동 연결. ArgoCD selfHeal이 정책을 git과 일치시킴 |
+| ⑪ | ✅ 토큰 문자열: infra·infra-apps git 기록, 대화 기록, cloudflared 로그, 작업 폴더 모두 0건 |
+| UptimeRobot | ⏳ 사용자 설정 대기 |
+
+### 구축 중 발견
+| 발견 | 조치 |
+|---|---|
+| NetworkPolicy 변경은 **이미 맺어진 연결을 끊지 않음** (conntrack) | 토큰 유출 대응(§4-1)에 파드 재시작이 이미 포함. 정책으로 "즉시 차단"을 기대하지 않음 |
+| F5 NGINX Ingress 기본값이 사용 통계 전송(`-enable-telemetry-reporting=true`) | `controller.telemetryReporting.enable: false` (나가는 통신도 정책으로 차단) |
+| 차트 schema(host 패턴)와 sample host 값을 한 커밋에 바꾸자 `svc-sample`이 잠시 `Unknown`(새 차트 + 옛 Application 값) | `tenants` 앱 동기화 후 자동 해소. 이후 schema를 좁힐 때는 값 먼저, schema 나중 |
+| Cloudflare 대시보드 이름 변경: 터널 Public hostname → **Published application** route(Service URL에 `http://` 포함), WAF → **Security rules** | 이 문서 §3에 반영 |
+| 무료 Rate Limit은 저장만 하고 **Deploy** 안 하면 동작 안 함 | 시험으로 확인 |
 
 ## 7. 문서 갱신 (구축 후)
 - 01: §1 결정 8 해소(→ 결정 19: 도메인·D1~D4), §2 표, §4·§6 그림 `example.com` → `jsnspace.com`, §5-1, §10 표(cloudflared·NGINX egress), §17 단계 6, §20 결과·편차, 변경 이력 v4.0

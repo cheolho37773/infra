@@ -131,8 +131,8 @@ Tailscale은 iptables `ts-input` 체인에서 `-i tailscale0 -j ACCEPT`로 **tai
 | 항목 | 조치 |
 |---|---|
 | 계정·도메인 | ✅(2026-12-10) 계정 2FA, Cloudflare Registrar 구매, **DNSSEC 켬**(DS 게시 확인), Universal SSL(`jsnspace.com`, `*.jsnspace.com`) Active |
-| Tunnel | ⏳ 원격 관리 터널, 규칙: **서비스마다** `<svc>.jsnspace.com` → NGINX Ingress(ClusterIP), 나머지는 catch-all 404. Cloudflare 계정은 라우팅을 통제하는 신뢰 주체 → cloudflared 나가는 통신은 NGINX 80·공인 IP 7844만 |
-| DNS | ⏳ 서비스마다 터널 CNAME(프록시 켬, Public hostname 추가 시 자동 생성). 와일드카드·apex·`www` 레코드 없음. 서브도메인은 한 단계만(무료 인증서 범위) |
+| Tunnel | ✅(2026-12-10) 원격 관리 터널, 규칙: **서비스마다** `<svc>.jsnspace.com` → NGINX Ingress(ClusterIP), 나머지는 catch-all 404. Cloudflare 계정은 라우팅을 통제하는 신뢰 주체 → cloudflared 나가는 통신은 NGINX 80·공인 IP 7844만 |
+| DNS | ✅ 서비스마다 터널 CNAME(프록시 켬, Public hostname 추가 시 자동 생성). 와일드카드·apex·`www` 레코드 없음. 서브도메인은 한 단계만(무료 인증서 범위) |
 | TLS | ✅(2026-12-10) Always Use HTTPS, 최소 TLS 1.2. (SSL "Full" 모드는 cloudflared → Ingress 내부 구간과 무관) |
 | 와일드카드의 의미 | **Ingress가 생기는 순간 그 호스트가 공개됨** → Ingress는 `infra`(관리자)에서만 생성 |
 | Access | 관리 UI는 기본적으로 공개하지 않음. 공개가 필요하면 **Access 앱(관리자 이메일만 허용)을 먼저 만든 뒤** Ingress 추가 |
@@ -207,9 +207,11 @@ Tailscale은 iptables `ts-input` 체인에서 `-i tailscale0 -j ACCEPT`로 **tai
 - [ ] admission 정책 (Service 타입, externalIPs, host* 거부) + 거부 실험
 - [ ] 에이전트 실수 방지 장치 ①~③ 설치 + 실수 방지 확인 시험 통과 ([01 §8-2](01-plan-a-k3s-nginx-argocd.md))
 - [ ] 공개 저장소: secret scanning, push protection (✅ `infra`, `infra-apps` 2026-12-09), gitleaks
-- [ ] ⏸️ 도메인 확보 후: Cloudflare `media.`: WAF 메서드 차단, 캐시 우회, no-store 헤더
+- [ ] ⏸️ 첫 미디어 서비스 때: Cloudflare `media.`: WAF 메서드 차단, 캐시 우회, no-store 헤더
 - [ ] Pod Security, NetworkPolicy(허용·차단 실험), ResourceQuota, RBAC `auth can-i`(port-forward는 자기 namespace만)
 - [ ] DB 읽기 계정: 쓰기·DDL 거부, 앱 파드에서 접속 거부, 조회 시간 제한
 - [ ] Loki: tenant 강제(log-proxy가 헤더 덮어쓰기), 앱 파드에서 Loki 접근 차단, 다른 서비스 로그 조회 불가
-- [ ] ⏸️ 도메인 확보 후: Cloudflare Tunnel, WAF, Rate Limit
+- [x] ✅(2026-12-10) Cloudflare Tunnel(`sample.jsnspace.com`), 관리형 규칙, Rate Limit(`/api` IP당 10초 100회), DNSSEC, cloudflared·NGINX 통신 제한 ([05](05-stage6-public-exposure.md))
+- [ ] ⏳ UptimeRobot 외부 감시
+- 📝 실제 사용자 IP가 NGINX 접근 로그(Loki 14일)에 남음 → 토이 프로젝트 수용
 - [ ] ⏸️ 2단계: 백업(DB, 미디어) + healthchecks 알림 + **복원 훈련** (실제 데이터가 생기는 첫 서비스 전에)
