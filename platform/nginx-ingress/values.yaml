@@ -19,5 +19,8 @@ controller:
   config:
     entries:
       server-tokens: "False"
+      # 실제 사용자 IP (docs/05 §4-3). NGINX 80에는 cloudflared만 접근(NetworkPolicy nginx-in)
+      real-ip-header: "CF-Connecting-IP"
+      set-real-ip-from: "10.42.0.0/16"
 prometheus:
   create: false

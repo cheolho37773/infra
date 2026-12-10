@@ -126,13 +126,14 @@ Tailscale은 iptables `ts-input` 체인에서 `-i tailscale0 -j ACCEPT`로 **tai
 | 키 만료 | `u-server`는 만료 비활성화 (`tag:server` 노드, 2026-12-10 관리 콘솔에서 "Expiry disabled" 확인) |
 | 오래된 노드 | `ubuntu-server`, `ubuntu-server-2`(35일 이상 오프라인) 삭제 |
 
-## 4. Cloudflare (⏸️ 도메인 확보 후)
+## 4. Cloudflare (도메인 `jsnspace.com`, 단계 6 상세: [05](05-stage6-public-exposure.md))
 
 | 항목 | 조치 |
 |---|---|
-| Tunnel | 원격 관리 터널, 규칙: `*.example.com` → NGINX Ingress(ClusterIP), 나머지는 404 |
-| DNS | `*`와 apex를 터널 CNAME으로 (프록시 켬) |
-| TLS | Always Use HTTPS, 최소 TLS 1.2. (SSL "Full" 모드는 cloudflared → Ingress 내부 구간과 무관) |
+| 계정·도메인 | ✅(2026-12-10) 계정 2FA, Cloudflare Registrar 구매, **DNSSEC 켬**(DS 게시 확인), Universal SSL(`jsnspace.com`, `*.jsnspace.com`) Active |
+| Tunnel | ⏳ 원격 관리 터널, 규칙: **서비스마다** `<svc>.jsnspace.com` → NGINX Ingress(ClusterIP), 나머지는 catch-all 404. Cloudflare 계정은 라우팅을 통제하는 신뢰 주체 → cloudflared 나가는 통신은 NGINX 80·공인 IP 7844만 |
+| DNS | ⏳ 서비스마다 터널 CNAME(프록시 켬, Public hostname 추가 시 자동 생성). 와일드카드·apex·`www` 레코드 없음. 서브도메인은 한 단계만(무료 인증서 범위) |
+| TLS | ✅(2026-12-10) Always Use HTTPS, 최소 TLS 1.2. (SSL "Full" 모드는 cloudflared → Ingress 내부 구간과 무관) |
 | 와일드카드의 의미 | **Ingress가 생기는 순간 그 호스트가 공개됨** → Ingress는 `infra`(관리자)에서만 생성 |
 | Access | 관리 UI는 기본적으로 공개하지 않음. 공개가 필요하면 **Access 앱(관리자 이메일만 허용)을 먼저 만든 뒤** Ingress 추가 |
 | WAF | 무료 관리형 규칙, 로그인·업로드 API에 Rate Limiting 1개 |

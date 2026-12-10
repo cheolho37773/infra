@@ -19,6 +19,7 @@
 | v3.6 | 2026-12-09 | 사용자 결정 반영: **비밀값 원본은 `.env` 파일**(git에 올리지 않음)로 관리하고, 서버 전달은 지금처럼 **kubeseal로 봉인한 SealedSecret을 git 경유**(A 방식 유지). **비밀번호 관리자는 필수 아님**: 원본은 관리자 맥 + 서버 2곳, 암호화 USB 사본은 선택(2단계 백업 도입 시 필수). Sealed Secrets 공개 인증서를 `infra-apps`에 게시 (§9-4, 결정 18) |
 | v3.7 | 2026-12-09 | **구축 중 발견 사항 반영** (§20): AppArmor 컨테이너 프로필 보정, 에이전트 조회 계정을 `pg_read_all_data` → **public 스키마 SELECT**로 축소(pg_authid 노출 방지), pg_hba 서비스 DB만, PostgreSQL startupProbe, Loki rules 사이드카 끔, ArgoCD Ingress 상태 판정·차트 NetworkPolicy 끔, 플랫폼 namespace 들어오는 통신 제한, Garage 16GiB, heartbeat 30분, loop sparse 방지 |
 | v3.8 | 2026-12-09 | **결정 11 확정 (사용자)**: 에이전트는 사용자 맥 계정에서 그대로 실행(격리 없음, 위험 감수). 대신 **실수 방지 장치 3개**(① 서비스 저장소 `CLAUDE.md` 규칙 ② `kubectl` 기본 설정 = 에이전트 읽기 전용 kubeconfig ③ Claude Code 거부 규칙) + §8-2 우회 시험을 "실수 방지 확인 시험"으로 교체. fine-grained PAT 생략(격리가 없어 효과 없음) |
+| v4.0 | 2026-12-10 | **도메인 `jsnspace.com` 확보** → 결정 8 해소, 결정 19(외부 공개 방식) 확정. 단계 6 상세 계획 [05](05-stage6-public-exposure.md) (Codex 2회 검토 후 조건부 승인) |
 | v3.9 | 2026-12-10 | 구축 후 관리자 권한 축소 ([00 §2-1-1](00-common-security.md)): NOPASSWD sudo 제거(읽기 전용 점검 3개만 예외), `lxd` 그룹 제외, Garage UID 1000 → 10010 |
 
 ### Codex 2차 검수 반영표
@@ -61,7 +62,8 @@
 | **결정 5** | GitHub 계정 = **사용자 본인 계정 하나**. 따라서 git 단계의 **서비스 간 격리는 제공하지 않습니다.** 보장하는 경계는 "플랫폼 보호"와 "실수 방지"입니다. |
 | **결정 6** | GitHub 저장소 = **공개**. 공개 운영 규칙은 §18 |
 | **결정 7** | **백업 Job은 아직 만들지 않음** (2단계). §12 설계는 보관만 하고 적용하지 않음. 수용 위험은 §12-0 |
-| **결정 8** | 도메인 없음 → Cloudflare Tunnel과 외부 공개(§17 단계 6)는 **도메인 확보 후**. 그 전까지는 Tailscale + `kubectl port-forward`로만 접근 |
+| **결정 8** | ~~도메인 없음 → 외부 공개는 도메인 확보 후~~ → **2026-12-10 해소**: `jsnspace.com` 구매 (결정 19) |
+| **결정 19** | (2026-12-10) 외부 공개: 도메인 **`jsnspace.com`**(Cloudflare Registrar), ① DNS는 **서비스마다** 레코드(터널 Public hostname, 와일드카드 레코드 없음) ② 서브도메인 **한 단계만**(`<svc>.jsnspace.com`, 차트 schema 강제) ③ apex·`www` 레코드 없음 ④ 터널은 **원격 관리**(Cloudflare 계정 = 신뢰 주체, 2FA) + cloudflared 나가는 통신은 NGINX·공인 IP 7844만. `media.`는 첫 미디어 서비스 때. 상세 [05](05-stage6-public-exposure.md) |
 | **결정 9** | 서비스 미정 → **샘플 서비스 `sample`**(Node 백엔드 + 정적 프론트 + PostgreSQL)로 차트, schema, 배포 흐름 검증 |
 | **결정 10** | 추가 가상 디스크 없음 → **DB와 NAS 모두 VM 안에서 해결**: VM 디스크 안의 고정 크기 loop 파일시스템 (§11). 서비스 규모가 크지 않으므로 **db 10GiB, media 20GiB**로 시작하고 필요하면 온라인 확장. 호스트 맥 저장소는 총 500GB |
 | **결정 11** | (v3.8 확정) 에이전트는 **사용자 맥 계정에서 격리 없이** 실행. 관리자 자격 증명에 원칙적으로 닿을 수 있음을 **위험으로 감수**하고, 실수 방지 장치 3개로 줄임 (§8-2). 컨테이너 격리는 필요해지면 재검토 |

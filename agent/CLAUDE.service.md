@@ -22,7 +22,7 @@
 5. `git tag vX.Y.Z && git push origin vX.Y.Z`
 6. `gh run watch` 로 워크플로 성공 확인 (실패하면 로그를 보고 보고, 임의 재시도 금지)
 7. `infra-apps`에 `deploy(<svc>/<comp>): vX.Y.Z` 커밋이 생겼는지 확인
-8. `kubectl --context agent-<svc> -n svc-<svc> get pods,jobs` 로 새 버전·migration Job 확인 → 결과 보고
+8. `kubectl --context agent-<svc> -n svc-<svc> get pods,jobs` 로 새 버전·migration Job 확인 + `curl -fsS -o /dev/null -w "%{http_code}\n" https://<svc>.jsnspace.com/` 200 확인 → 결과 보고
 
 롤백: `infra-apps`에서 해당 deploy 커밋을 되돌리는 PR (`change/<svc>/rollback-…` 브랜치). 롤백 뒤에는 역대 최고보다 높은 버전만 다시 배포된다.
 

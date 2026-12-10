@@ -1,5 +1,7 @@
-# 플랫폼 namespace(argocd, ingress) 들어오는 통신 제한 (docs/01 §10)
-# 같은 namespace 안의 통신은 허용(ArgoCD 구성 요소 간 등). 관리자 port-forward는 NetworkPolicy 대상 아님
+# 플랫폼 namespace 통신 제한 (docs/01 §10, docs/05 §4-2)
+# 관리자 port-forward·kubelet probe(노드 출발)는 NetworkPolicy 대상 아님
+
+# argocd: 같은 namespace 안에서만 들어옴 (나가는 통신은 열림, 편차 #19 남은 부분)
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata: { name: same-namespace-only, namespace: argocd }
@@ -9,12 +11,64 @@ spec:
   ingress:
     - from: [{ podSelector: {} }]
 ---
-# ingress: 같은 namespace(cloudflared, 도메인 확보 후)에서만 NGINX로 들어올 수 있음
+# ingress namespace: 기본 전부 차단 → 아래 허용만 (허용 정책은 합집합이므로 넓은 허용을 두지 않음)
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
-metadata: { name: same-namespace-only, namespace: ingress }
+metadata: { name: default-deny, namespace: ingress }
 spec:
   podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-dns, namespace: ingress }
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }, podSelector: { matchLabels: { k8s-app: kube-dns } } }]
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+---
+# NGINX로 들어오는 것: cloudflared의 TCP 80만 (real-ip 신뢰 범위의 전제)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: nginx-in, namespace: ingress }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: nginx-ingress } }
   policyTypes: [Ingress]
   ingress:
-    - from: [{ podSelector: {} }]
+    - from: [{ podSelector: { matchLabels: { app.kubernetes.io/name: cloudflared } } }]
+      ports: [{ port: 80, protocol: TCP }]
+---
+# NGINX에서 나가는 것: tenant 앱 8080, Garage 3900, API 서버(ClusterIP DNAT 전후 둘 다)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: nginx-egress, namespace: ingress }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: nginx-ingress } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { tenant: "true" } }, podSelector: { matchExpressions: [{ key: app.kubernetes.io/component, operator: In, values: [frontend, backend] }] } }]
+      ports: [{ port: 8080, protocol: TCP }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: storage } }, podSelector: { matchLabels: { app: garage } } }]
+      ports: [{ port: 3900, protocol: TCP }]
+    - to: [{ ipBlock: { cidr: 192.168.64.2/32 } }]
+      ports: [{ port: 6443, protocol: TCP }]
+    - to: [{ ipBlock: { cidr: 10.43.0.1/32 } }]
+      ports: [{ port: 443, protocol: TCP }]
+---
+# cloudflared에서 나가는 것: NGINX 80 + 공인 IP의 7844(터널). 443은 시험 후 제거 여부 결정 (docs/05 §4-2)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: cloudflared-egress, namespace: ingress }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: cloudflared } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: nginx-ingress } } }]
+      ports: [{ port: 80, protocol: TCP }]
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, 127.0.0.0/8]
+      ports: [{ port: 7844, protocol: TCP }, { port: 7844, protocol: UDP }, { port: 443, protocol: TCP }]

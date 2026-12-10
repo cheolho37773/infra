@@ -1,4 +1,4 @@
-{{- /* Ingress: frontend(/), backend(/api). 외부 공개는 Cloudflare Tunnel 설치 후 (docs/01 §5) */ -}}
+{{- /* Ingress: frontend(/), backend(/api). 외부 공개 = Ingress + Cloudflare 터널 Public hostname 두 단계 (docs/05 D1) */ -}}
 {{- if and (eq .Values.platform.mode "normal") (or .Values.frontend.image .Values.backend.image) }}
 {{- $svc := include "svc.name" . }}
 apiVersion: networking.k8s.io/v1

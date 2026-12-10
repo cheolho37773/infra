@@ -20,7 +20,7 @@ spec:
           platform:
             service: sample
             mode: normal
-            host: sample.example.com
+            host: sample.jsnspace.com
             dbStorage: 10Gi
             maxUploadMiB: 95
             mediaPublicEndpoint: http://localhost:3900
