@@ -7,7 +7,7 @@
 
 | 파일 | 내용 | 상태 |
 |---|---|---|
-| [01-plan-a-k3s-nginx-argocd.md](01-plan-a-k3s-nginx-argocd.md) | **A안 v3.8 (선택)**: k3s + NGINX Ingress + GitHub Actions + ArgoCD + Cloudflare Tunnel + Loki | ✅ v3.8 (결정 11 확정) Codex 조건부 승인 → 지적 반영, 실수 방지 장치 구축·시험 중 |
+| [01-plan-a-k3s-nginx-argocd.md](01-plan-a-k3s-nginx-argocd.md) | **A안 v3.8 (선택)**: k3s + NGINX Ingress + GitHub Actions + ArgoCD + Cloudflare Tunnel + Loki | ✅ v3.8 구축: 실수 방지 장치 시험·에이전트 배포 경로 시험 통과 (에이전트 연결 완료) |
 | [00-common-security.md](00-common-security.md) | 보안 기준 v3.7 (현재 상태 / 목표 분리) | ✅ v3.7 (조건부) |
 | [04-nas-storage.md](04-nas-storage.md) | NAS = 서비스별 미디어 저장소 (Garage) v3.3 | ✅ v3.3 Codex 승인 |
 | [02-plan-b-k3s-traefik-actions.md](02-plan-b-k3s-traefik-actions.md) | B안 (참고용, 미선택) | v1, 갱신하지 않음 |
