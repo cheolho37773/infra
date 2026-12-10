@@ -58,10 +58,22 @@ flowchart LR
 ### 2-1. 계정
 | 계정 | 상태 | 용도 |
 |---|---|---|
-| `jason` | ✅ | 관리자. 공개키 SSH, NOPASSWD sudo (✅ 2026-12-04, 구축 단계용) |
+| `jason` | ✅ | 관리자. 공개키 SSH, **비밀번호 sudo** (2026-12-10 결정, 아래 2-1-1). 구축 중에는 NOPASSWD였음 |
 | Linux `dev` 계정 | 만들지 않음 | 개발과 에이전트 작업은 서버 셸 없이 **k8s 읽기 전용 kubeconfig**(+ 자기 namespace port-forward)로 ([01 §8-4](01-plan-a-k3s-nginx-argocd.md)). 협업자가 생기면 그때 생성 |
 
-📝 구축이 끝나면 `jason`의 NOPASSWD sudo를 다시 비밀번호 방식으로 돌릴지 결정합니다 (`/etc/sudoers.d/90-jason-nopasswd` 삭제).
+#### 2-1-1. 구축 후 관리자 권한 축소 (2026-12-10 사용자 결정)
+에이전트가 격리 없이 관리자 맥에서 돌기 때문에(결정 11), `ssh u-server` 한 줄로 서버 root가 되는 경로를 **비밀번호 입력**으로 막습니다. 에이전트는 `jason`의 비밀번호를 모릅니다.
+
+| 조치 | 내용 |
+|---|---|
+| ① NOPASSWD 제거 | `/etc/sudoers.d/90-jason-nopasswd` 삭제 → `%sudo ALL=(ALL:ALL) ALL`(비밀번호). 인증 캐시 `timestamp_type=tty`(기본, 적용 시 확인)라 사용자가 입력한 인증을 다른 ssh 세션이 재사용하지 못함 |
+| ② 읽기 전용 점검만 비밀번호 없이 | `/etc/sudoers.d/50-jason-readonly`: `jason ALL=(root) NOPASSWD: /usr/sbin/aa-status "", /usr/sbin/ufw status, /usr/sbin/ufw status verbose` (인자까지 고정: `""`는 인자 없음, 나머지는 적힌 인자와 정확히 일치). 저널·서비스 상태는 `adm` 그룹으로 sudo 없이 읽음 |
+| ③ root 우회 그룹 제거 | `jason`을 `lxd` 그룹에서 제외(`lxd-installer.socket`이 그룹 사용자의 LXD 설치를 허용 → root 우회), `lxd-installer`·`lxd-agent-loader` 제거. 기존 세션은 그룹을 유지하지만 설치 소켓이 사라지므로 그룹이 남아도 효과 없음 → 소켓·유닛 부재 확인 |
+| ④ UID 충돌 정리 | Garage 컨테이너가 UID/GID 1000(= `jason`)으로 실행돼 `/srv/media/garage`를 `jason`이 소유 → UID/GID **10010**으로. 순서: 시험 객체 기록 → ArgoCD `storage` 자동 동기화 중지 → StatefulSet 0 → Pod 종료 확인 → `chown -R 10010:10010`(meta·data 포함) → 매니페스트 runAsUser/runAsGroup 10010 커밋 → 자동 동기화 재개 → 기존 시험 객체 읽기·새 객체 쓰기 확인. PV·PVC·`claimRef`·경로는 그대로(삭제·재생성 안 함), fsGroup은 쓰지 않음 |
+| 적용 순서 | ③④ 먼저 → 새 sudoers `visudo -cf` 검사 후 설치(root, 0440) → 전체 `visudo -c` → **자동 복구 타이머**(20분 뒤 NOPASSWD 파일 복원) 설치 → 기존 파일 삭제 → `sudo -k` 후 `sudo -n true` 실패·`sudo -n /usr/sbin/aa-status` 성공·`ufw status` 성공·`ufw disable` 거부 확인 → 사용자가 `ssh -t u-server sudo systemctl stop sudo-rollback.timer`로 비밀번호 sudo 확인 겸 타이머 해제. 실패해도 20분 뒤 자동 복원, 최후 수단은 UTM 콘솔. `timestamp_type`(tty) 확인 |
+
+- **운영 방식**: 클러스터 작업은 관리자 kubeconfig(`~/.kube/u-server.yaml`, sudo 불필요). 서버 변경(패키지·설정·k3s 업그레이드)은 관리자가 명령을 준비하고 사용자가 `! ssh -t u-server sudo …`로 비밀번호를 입력해 실행. 보안 업데이트는 unattended-upgrades가 계속 처리(root 서비스)
+- **남는 경로 (감수, 결정 11)**: ⓐ 관리자 맥의 관리자 kubeconfig(`~/.kube/u-server.yaml`)는 cluster-admin이라 **특권 Pod·hostPath 마운트로 서버 root까지 도달 가능**(admission 정책은 서비스 namespace에만 적용). 에이전트가 이 파일을 쓰면 비밀번호 sudo로도 막지 못함 → 실수 방지 장치(②③)만 적용 ⓑ `jason` 셸 자체(사용자 파일, `adm` 그룹의 로그 읽기). 즉 이번 조치는 **`ssh` 경로의 root만** 막음
 
 ### 2-2. SSH: ✅ 적용됨 (2026-12-04)
 `/etc/ssh/sshd_config.d/10-hardening.conf` (기존 `50-cloud-init.conf`보다 먼저 읽혀서 우선 적용)

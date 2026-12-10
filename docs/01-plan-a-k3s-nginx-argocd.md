@@ -1,4 +1,4 @@
-# 추천안 A (v3.8) ⭐ 선택됨: GitOps 표준형
+# 추천안 A (v3.9) ⭐ 선택됨: GitOps 표준형
 
 > **k3s + NGINX Ingress Controller + GitHub Actions(CI) + ArgoCD(CD) + Cloudflare Tunnel + Garage(NAS) + Loki(로그)**
 >
@@ -19,6 +19,7 @@
 | v3.6 | 2026-12-09 | 사용자 결정 반영: **비밀값 원본은 `.env` 파일**(git에 올리지 않음)로 관리하고, 서버 전달은 지금처럼 **kubeseal로 봉인한 SealedSecret을 git 경유**(A 방식 유지). **비밀번호 관리자는 필수 아님**: 원본은 관리자 맥 + 서버 2곳, 암호화 USB 사본은 선택(2단계 백업 도입 시 필수). Sealed Secrets 공개 인증서를 `infra-apps`에 게시 (§9-4, 결정 18) |
 | v3.7 | 2026-12-09 | **구축 중 발견 사항 반영** (§20): AppArmor 컨테이너 프로필 보정, 에이전트 조회 계정을 `pg_read_all_data` → **public 스키마 SELECT**로 축소(pg_authid 노출 방지), pg_hba 서비스 DB만, PostgreSQL startupProbe, Loki rules 사이드카 끔, ArgoCD Ingress 상태 판정·차트 NetworkPolicy 끔, 플랫폼 namespace 들어오는 통신 제한, Garage 16GiB, heartbeat 30분, loop sparse 방지 |
 | v3.8 | 2026-12-09 | **결정 11 확정 (사용자)**: 에이전트는 사용자 맥 계정에서 그대로 실행(격리 없음, 위험 감수). 대신 **실수 방지 장치 3개**(① 서비스 저장소 `CLAUDE.md` 규칙 ② `kubectl` 기본 설정 = 에이전트 읽기 전용 kubeconfig ③ Claude Code 거부 규칙) + §8-2 우회 시험을 "실수 방지 확인 시험"으로 교체. fine-grained PAT 생략(격리가 없어 효과 없음) |
+| v3.9 | 2026-12-10 | 구축 후 관리자 권한 축소 ([00 §2-1-1](00-common-security.md)): NOPASSWD sudo 제거(읽기 전용 점검 3개만 예외), `lxd` 그룹 제외, Garage UID 1000 → 10010 |
 
 ### Codex 2차 검수 반영표
 
@@ -540,8 +541,8 @@ jobs:
 
 | 관리자 자격 증명 (같은 맥 계정) | 에이전트가 쓰면 |
 |---|---|
-| `~/.ssh/id_ed25519` + `ssh u-server`(NOPASSWD sudo) | 서버 root |
-| `~/.kube/u-server.yaml` | cluster-admin |
+| `~/.ssh/id_ed25519` + `ssh u-server` | `jason` 셸 (v3.9부터 sudo는 비밀번호 필요 → **ssh 경로의 root만** 막힘. 관리자 kubeconfig로는 특권 Pod를 통해 여전히 서버 root 가능) |
+| `~/.kube/u-server.yaml` | cluster-admin → 특권 Pod로 **서버 root** |
 | `~/.infra-secrets/` (Sealed Secrets 키, DB·S3 비밀번호, deploy-bot 키) | 모든 비밀값 복호화, `infra-apps` ruleset 우회 |
 | `gh` 로그인 토큰 (모든 저장소 쓰기) | `infra` 수정 (자기 저장소이므로 ruleset 없음) |
 
@@ -1098,4 +1099,4 @@ flowchart LR
 ### 20-3. 남은 일
 - ⑩ 오류 주입 나머지 (GHCR 인증 오류, 버전 비교 오류): **보류** (2026-12-10 사용자 결정). 조용한 실패는 에이전트 배포 절차의 반영 커밋·새 파드 확인(`CLAUDE.md` 7~8단계)으로 잡음. 시험은 태그 번호를 소모하므로 **실데이터 서비스 도입 전 또는 배포 워크플로 수정 시** 실시
 - 미디어 정리 CronJob: 실제 미디어를 쓰는 서비스부터 (샘플은 미디어 기능 없음)
-- 구축 완료 후 `jason` NOPASSWD sudo 유지 여부 결정
+- `jason` NOPASSWD sudo 제거 (v3.9, [00 §2-1-1](00-common-security.md)) 적용·확인
