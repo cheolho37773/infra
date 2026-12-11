@@ -1,0 +1,188 @@
+# 배포 방식 2 (한 저장소형): 태그 1개 → backend·frontend 이미지 → infra-apps 커밋 1개 (docs/06 §2)
+# 서비스 저장소 ci.yml에서 커밋 SHA로 고정해 호출한다:
+#   deploy:
+#     if: startsWith(github.ref, 'refs/tags/v')
+#     needs: [<배포 전 필수 검사 job 전부>]
+#     permissions: { contents: read, packages: write }
+#     uses: cheolho37773/infra/.github/workflows/deploy-mono.yml@<40자 SHA>
+#     with: { service: <svc>, backend-dockerfile: backend/Dockerfile, frontend-dockerfile: frontend/Dockerfile }
+#     secrets: { deploy-bot-private-key: "${{ secrets.DEPLOY_BOT_PRIVATE_KEY }}" }
+# 규칙: 한 서비스의 writer는 이 워크플로 하나 (방식 1 deploy job과 같이 쓰지 않음). 배포 태그는 하나씩 push.
+name: deploy-mono
+on:
+  workflow_call:
+    inputs:
+      service:
+        description: 서비스 이름 (infra-apps/apps/<service>, 이미지 ghcr.io/cheolho37773/<service>-backend|frontend)
+        type: string
+        required: true
+      backend-dockerfile:
+        type: string
+        required: true
+      frontend-dockerfile:
+        type: string
+        required: true
+      context:
+        description: 빌드 컨텍스트 (두 이미지 공통)
+        type: string
+        default: .
+      frontend-build-args:
+        description: frontend 빌드 인자 (줄마다 NAME=값, 비밀값 금지 — 이미지에 남음)
+        type: string
+        default: ''
+    secrets:
+      deploy-bot-private-key:
+        required: true
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: deploy-${{ inputs.service }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    env:
+      SERVICE: ${{ inputs.service }}
+      BACKEND_DOCKERFILE: ${{ inputs.backend-dockerfile }}
+      FRONTEND_DOCKERFILE: ${{ inputs.frontend-dockerfile }}
+      BUILD_CONTEXT: ${{ inputs.context }}
+      FRONTEND_BUILD_ARGS: ${{ inputs.frontend-build-args }}
+    steps:
+      - name: 입력 검사
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$SERVICE" =~ ^[a-z][a-z0-9-]{1,20}$ ]] || { echo "::error::service 형식 오류"; exit 1; }
+          for p in "$BACKEND_DOCKERFILE" "$FRONTEND_DOCKERFILE" "$BUILD_CONTEXT"; do
+            [[ "$p" =~ ^[A-Za-z0-9._/-]+$ && "$p" != /* && "$p" != *..* ]] || { echo "::error::경로 형식 오류: $p"; exit 1; }
+          done
+          while IFS= read -r line; do
+            [ -z "$line" ] && continue
+            [[ "$line" =~ ^[A-Z][A-Z0-9_]*=[^[:space:]]+$ ]] || { echo "::error::frontend-build-args 형식 오류 (NAME=값, 공백 없음)"; exit 1; }
+            if [[ "${line%%=*}" =~ (SECRET|TOKEN|PASSWORD|PRIVATE|_KEY$) ]]; then
+              echo "::error::frontend-build-args에 비밀값으로 보이는 이름: ${line%%=*}"; exit 1
+            fi
+          done <<< "$FRONTEND_BUILD_ARGS"
+          [ "${GITHUB_REF_TYPE}" = tag ] || { echo "::error::태그 push에서만 실행"; exit 1; }
+          echo "BACKEND_IMAGE=ghcr.io/cheolho37773/${SERVICE}-backend" >> "$GITHUB_ENV"
+          echo "FRONTEND_IMAGE=ghcr.io/cheolho37773/${SERVICE}-frontend" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.sha }}", fetch-depth: 0, persist-credentials: false }
+      - name: 태그 검사 (형식, main에 포함된 커밋인지)
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME}"
+          [[ "$VERSION" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "::error::태그 형식은 vX.Y.Z (선행 0 금지)"; exit 1; }
+          git fetch -q origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::main에 머지된 커밋에만 배포 태그를 달 수 있음"; exit 1; }
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - name: 같은 버전 이미지 확인 (덮어쓰기 방지, 재실행 복구)
+        id: exists
+        shell: bash
+        run: |
+          set -euo pipefail
+          for comp in backend frontend; do
+            IMG_VAR="${comp^^}_IMAGE"; IMG="${!IMG_VAR}"
+            if OUT=$(docker buildx imagetools inspect "${IMG}:${VERSION}" \
+                       --format '{{ index .Image.Config.Labels "org.opencontainers.image.revision" }}|{{ .Manifest.Digest }}' 2>&1); then
+              REV="${OUT%%|*}"; DIG="${OUT##*|}"
+              if [ "$REV" = "$GITHUB_SHA" ]; then
+                echo "${comp}: 같은 커밋으로 이미 빌드됨 → 빌드 생략"
+                echo "${comp}_skip=true" >> "$GITHUB_OUTPUT"; echo "${comp}_digest=$DIG" >> "$GITHUB_OUTPUT"
+              else
+                echo "::error::${IMG}:${VERSION}이 다른 커밋(${REV})으로 이미 존재. 새 버전 번호를 사용하세요"; exit 1
+              fi
+            elif grep -qF "${IMG}:${VERSION}: not found" <<<"$OUT"; then
+              echo "${comp}_skip=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "::error::레지스트리 조회 실패 (인증·네트워크): $OUT"; exit 1
+            fi
+          done
+      - id: build_backend
+        if: steps.exists.outputs.backend_skip != 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ env.BUILD_CONTEXT }}
+          file: ${{ env.BACKEND_DOCKERFILE }}
+          platforms: linux/amd64
+          push: true
+          provenance: false            # 단일 manifest 유지 (.Image 라벨 조회용, docs/01 §19)
+          sbom: false
+          tags: ${{ env.BACKEND_IMAGE }}:${{ env.VERSION }}
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+      - id: build_frontend
+        if: steps.exists.outputs.frontend_skip != 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ env.BUILD_CONTEXT }}
+          file: ${{ env.FRONTEND_DOCKERFILE }}
+          platforms: linux/amd64
+          push: true
+          provenance: false
+          sbom: false
+          build-args: ${{ env.FRONTEND_BUILD_ARGS }}
+          tags: ${{ env.FRONTEND_IMAGE }}:${{ env.VERSION }}
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with: { image-ref: "${{ env.BACKEND_IMAGE }}:${{ env.VERSION }}", severity: "HIGH,CRITICAL", exit-code: "0" }
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with: { image-ref: "${{ env.FRONTEND_IMAGE }}:${{ env.VERSION }}", severity: "HIGH,CRITICAL", exit-code: "0", skip-setup-trivy: true }
+      - id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.DEPLOY_BOT_APP_ID }}
+          private-key: ${{ secrets.deploy-bot-private-key }}
+          repositories: infra-apps
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: cheolho37773/infra-apps
+          ref: main
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+          path: infra-apps
+      - name: 역대 최고 버전보다 높을 때만 두 파일을 커밋 1개로 반영 (시도마다 최신 main에서 다시 계산)
+        shell: bash
+        env:
+          BACKEND_DIGEST: ${{ steps.build_backend.outputs.digest || steps.exists.outputs.backend_digest }}
+          FRONTEND_DIGEST: ${{ steps.build_frontend.outputs.digest || steps.exists.outputs.frontend_digest }}
+        run: |
+          set -euo pipefail
+          for d in "$BACKEND_DIGEST" "$FRONTEND_DIGEST"; do
+            [[ "$d" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::digest 없음 (두 이미지 모두 필요)"; exit 1; }
+          done
+          FB="apps/${SERVICE}/backend.yaml"; FF="apps/${SERVICE}/frontend.yaml"
+          cd infra-apps
+          [ -f "$FB" ] && [ -f "$FF" ] || { echo "::error::${FB}, ${FF}가 없음 (관리자 온보딩 필요)"; exit 1; }
+          git config user.name  "cheolho37773-deploy-bot[bot]"
+          git config user.email "366875615+cheolho37773-deploy-bot[bot]@users.noreply.github.com"
+          for i in 1 2 3; do
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            # 서비스 단위 최고 버전: 방식 2 제목 + (있다면) 방식 1 제목 모두
+            MAX=$(git log --format=%s origin/main -- "$FB" "$FF" \
+                  | sed -nE "s#^deploy\(${SERVICE}(/(backend|frontend))?\): (v[0-9]+\.[0-9]+\.[0-9]+)\$#\3#p" \
+                  | sort -V | tail -1)
+            MAX="${MAX:-v0.0.0}"
+            HIGHER=$(printf '%s\n%s\n' "$MAX" "$VERSION" | sort -V | tail -1)
+            [[ "$HIGHER" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::버전 비교 실패"; exit 1; }
+            if [ "$MAX" = "$VERSION" ] || [ "$HIGHER" != "$VERSION" ]; then
+              echo "역대 최고 버전(${MAX}) 이하라서 반영하지 않음"; exit 0
+            fi
+            yq -i ".backend.image.tag = \"${VERSION}\" | .backend.image.digest = \"${BACKEND_DIGEST}\"" "$FB"
+            yq -i ".frontend.image.tag = \"${VERSION}\" | .frontend.image.digest = \"${FRONTEND_DIGEST}\"" "$FF"
+            git commit -qam "deploy(${SERVICE}): ${VERSION}"
+            if git push -q origin HEAD:main; then echo "반영: ${VERSION} (backend ${BACKEND_DIGEST}, frontend ${FRONTEND_DIGEST})"; exit 0; fi
+            sleep $((i * 5))
+          done
+          echo "::error::infra-apps push 3회 실패"; exit 1
