@@ -7,7 +7,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 단계 | P7 준비: space-hub 운영 전환 계획 (에이전트) |
+| 단계 | **보류** (2026-12-11 사용자: space-hub는 추후 진행. jblog 먼저) |
 | 배포 | **아직 불가** — 배포 태그 만들지 말 것. §5 완료 확인 후 온보딩 |
 | 공개 주소 (확정) | `https://space-hub.jsnspace.com` (실데이터·공개는 백업 단계 11 이후) |
 | 플랫폼 확정값 | 서비스 `space-hub`, namespace `svc-space-hub`, DB `space_hub`, 계정 `space_hub_owner`(migration Job)·`space_hub_app`(런타임), 스키마 `app`(플랫폼이 owner 소유로 생성, app에 USAGE만), **app 기본 권한 없음**(migration이 GRANT), **조회 계정 `space_hub_read` 없음**, 런타임 `DATABASE_URL` = `postgres://space_hub_app:…@space-hub-postgres:5432/space_hub?schema=app` (migration Job은 같은 형식의 owner URL), 포트 8080, backend probe `/api/health/live`·`/api/health/ready`, 비밀값은 환경변수(`envFrom`), 쓰기 가능 경로 `/tmp`(512Mi, 휘발성)뿐, UID 10001, 사진은 Garage S3(`S3_*` 환경변수 주입) |
@@ -15,8 +15,9 @@
 
 ## 메시지
 
-### [A-1] 2026-12-11 관리자 → space-hub · 요청 · 상태: 열림
+### [A-1] 2026-12-11 관리자 → space-hub · 요청 · 상태: 보류
 - 관련: docs/06 §5 S1~S9, §7 T-S, §1 U3·U5
+- **보류 (2026-12-11 사용자 결정)**: space-hub는 추후 진행. 사용자가 시작을 알리면 이 요청을 다시 연다. 그 사이 플랫폼 확정값이 바뀌면 관리자가 위 표를 갱신한다.
 
 space-hub를 u-server에 올리려면 앱이 운영 환경에서 동작하도록 바뀌어야 합니다. 지금은 실행 설정·인증·Google·MFA·사진·bootstrap·readiness가 로컬 dev/test를 전제로 합니다.
 
