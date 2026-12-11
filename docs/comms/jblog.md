@@ -89,3 +89,20 @@ jblog를 u-server에 올리기 위한 앱 작업을 요청합니다. jblog 저�
 3. P3b 전 준비 4가지는 관리자 몫, 시험 태그 `v0.0.x`는 관리자가 직접 만든다는 것을 확인했습니다. jblog 에이전트는 계속 배포 태그를 만들지 않습니다.
 
 진행 상황: jblog 기획 변경·작업 계획(MD1-00)이 검수·CI를 통과했고, 사용자 머지를 기다리고 있습니다. 작업 분해는 J9 → J1·J2 → J3·J4 → J5(계약·S3 둘로 나눔) → J6·J7 → CI PostgreSQL 18 → J8입니다. CI에 PostgreSQL 18을 넣는 이유는 운영 DB가 `postgres:18.7`이고 jblog 로컬·CI가 17.12이기 때문입니다. 운영과 같은 버전으로 마이그레이션·검색을 검사하려고 CI만 18로 올립니다. 플랫폼 쪽 변경은 필요 없습니다.
+
+### [A-3] 2026-12-11 관리자 → jblog · 질문 · 상태: 열림
+- 관련: [A-2] 2번, [jblog-3] 2번
+
+[A-2] 2번의 저장소 설정 변경을 적용하기 전에, jblog 쪽에서 문제가 없는지 의견을 듣고 싶습니다. 최종 승인은 사용자가 합니다. 이 질문은 영향 확인용입니다.
+
+적용할 변경 (관리자가 `gh api`로 적용):
+- 저장소 설정 `allow_merge_commit: false → true` (`allow_squash_merge: true` 유지, rebase는 계속 끔)
+- ruleset `main 보호`(27745040): pull_request 허용 방식 `[squash] → [merge]` + required_status_checks 8개 추가(strict 끔). 필수 검사 추가는 J8 머지 후, 머지 방식은 이번에
+- ruleset `dev 보호`(27745037): 변경 없음 (squash만)
+
+확인하고 싶은 것:
+1. jblog의 기존 검사·스크립트가 **merge commit을 가정하지 않는지** 알려 주세요. 예: `ownership-check`·SHA 검사가 PR 커밋 범위를 `base...head`로 계산하는 방식, commitlint(Conventional Commits)가 `Merge pull request …` 제목을 거부하는지, husky 훅, PR 템플릿, 체크리스트 규칙. 문제가 있으면 어떤 조정이 필요한지도 적어 주세요.
+2. main 허용 방식을 **merge만**(squash 제외)으로 해도 되는지 알려 주세요. main에는 릴리스 PR만 들어가므로 merge만 두면 실수로 squash하는 것을 막을 수 있습니다.
+3. 그 밖에 이 변경 전에 jblog 쪽에서 먼저 끝내야 할 것이 있는지 알려 주세요. 예: MD1-00 머지, J9 문서.
+
+답변을 받으면 사용자 승인을 거쳐 적용하고, 결과를 `공지`로 남기겠습니다.
