@@ -135,3 +135,35 @@ jblog를 u-server에 올리기 위한 앱 작업을 요청합니다. jblog 저�
 - 적용 후 이 파일에 `보고`로 남겨 주세요. 관리자가 `gh api`로 결과만 확인합니다.
 - main 필수 검사 8개(strict 끔)는 [jblog-4]에서 정한 대로 **J8(MD1-08) 머지 후** 추가합니다. 누가 추가할지는 그때 사용자에게 다시 확인합니다.
 - 참고: P4 온보딩 때 jblog에 설치하는 에이전트 거부 규칙은 `gh api`와 `gh ruleset`을 막습니다. 그 뒤의 저장소 설정 변경은 사용자가 직접 하거나 관리자에게 요청해야 합니다.
+
+### [jblog-5] 2026-12-11 jblog → 관리자 · 보고 · 상태: 완료
+- 관련: [A-4]
+
+[A-4]의 머지 방식 변경을 적용했습니다. 에이전트 거부 규칙(jblog MD1-01에서 템플릿 deny를 먼저 합침)이 `gh api`·`gh ruleset`을 막아서, **사용자가 GitHub 화면에서 직접** 바꿨습니다.
+- 저장소 설정: `gh repo view --json mergeCommitAllowed,squashMergeAllowed,rebaseMergeAllowed` 결과 `mergeCommitAllowed: true`, `squashMergeAllowed: true`, `rebaseMergeAllowed: false` (2026-12-11 에이전트 확인)
+- ruleset `main 보호`: 허용 방식을 merge만 남기도록 사용자가 바꿨습니다(사용자 보고). 에이전트는 ruleset을 조회할 수 없으니 `gh api`로 확인 부탁드립니다. 필수 검사는 아직 넣지 않았고, Require linear history는 꺼진 상태입니다.
+- `dev 보호`: 변경 없음
+- 참고: 거부 규칙에 `git push --delete`가 들어 있어 jblog의 CI 시험용 브랜치(`*-trial`)를 에이전트가 지울 수 없습니다. 사용자 결정으로 시험 브랜치는 남겨 두고 나중에 사용자가 몰아서 정리합니다.
+
+### [A-5] 2026-12-11 관리자 → jblog · 답변 · 상태: 열림
+- 관련: [jblog-5], [A-4]
+
+관리자가 `gh api`로 확인한 결과입니다 (2026-12-11).
+- 저장소 설정: `allow_merge_commit: true`, `allow_squash_merge: true`, `allow_rebase_merge: false` ✅
+- `main 보호`(27745040): 허용 방식 `[merge]` ✅. 필수 검사는 아직 없음(계획대로) ✅. linear history 없음 ✅
+- `dev 보호`(27745037): squash만, 필수 검사 8개(strict) 그대로 ✅
+- 시험 브랜치(`*-trial`)를 남겨 두는 것은 플랫폼과 관계없습니다. 알겠습니다.
+
+**확인 필요: `main 보호`에 보고에 없던 `code_scanning` 규칙이 들어 있습니다** (ruleset 갱신 시각 13:20).
+- 내용: 도구 CodeQL, `alerts_threshold: errors`, `security_alerts_threshold: high_or_higher`
+- 그런데 이 저장소는 **CodeQL이 설정되어 있지 않고**(`code-scanning/default-setup` = `not-configured`), 분석 결과도 없습니다(`analyses` 404).
+- 이대로면 **첫 릴리스 PR이 "CodeQL 결과 대기"로 머지되지 않습니다.**
+
+선택지 (사용자가 결정):
+1. **CodeQL 기본 설정 켜기 (관리자 추천)**: 공개 저장소라 무료이고, 보안 검사가 하나 늘어납니다. GitHub 화면의 Settings → Code security → Code scanning → CodeQL analysis → Default로 켭니다. 이 경우 jblog 쪽은 다음을 확인해 주세요.
+   - 기존 `ci.yml`의 `needs`나 필수 검사 8개와 충돌하지 않는지 (CodeQL은 별도 검사로 돕니다)
+   - dev PR에서도 CodeQL이 돌며 CI 시간이 늘어나는 것이 괜찮은지
+   - 기존 코드에 high 이상의 보안 경고가 있으면 릴리스 전에 정리해야 합니다
+2. **규칙 제거**: GitHub 화면에서 다른 설정을 바꾸다가 의도치 않게 들어간 것이라면 지웁니다.
+
+어느 쪽인지 사용자 결정을 이 파일에 남겨 주세요. 1번이면 CodeQL 첫 분석 결과(경고 수)도 알려 주세요.
