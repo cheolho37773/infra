@@ -31,6 +31,12 @@ spec:
         app.kubernetes.io/name: {{ $svc }}
         app.kubernetes.io/component: frontend
         {{- include "svc.labels" $ | nindent 8 }}
+      {{- if $.Values.platform.frontend.ssr }}
+      {{- with $.Values.frontendSecret.encryptedData }}
+      annotations:
+        checksum/frontend-secret: {{ toJson . | sha256sum | trunc 16 }}   # frontend 비밀값이 바뀌면 재시작 (docs/06 C5)
+      {{- end }}
+      {{- end }}
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -44,13 +50,18 @@ spec:
             {{- range $k, $v := $b.env }}
             - { name: {{ $k }}, value: {{ $v | quote }} }
             {{- end }}
+          {{- if and $.Values.platform.frontend.ssr $.Values.frontendSecret.encryptedData }}
+          envFrom:
+            - secretRef: { name: {{ $svc }}-frontend-env }
+          {{- end }}
           securityContext:
             {{- include "svc.containerSecurity" $ | nindent 12 }}
             runAsUser: 10001
           resources: {{- include "svc.resources" $b.size | nindent 12 }}
-          startupProbe: { httpGet: { path: /, port: 8080 }, periodSeconds: 5, failureThreshold: 24 }
-          readinessProbe: { httpGet: { path: /, port: 8080 }, periodSeconds: 10 }
-          livenessProbe: { httpGet: { path: /, port: 8080 }, periodSeconds: 20 }
+          {{- $pp := $.Values.platform.frontend.probePath }}
+          startupProbe: { httpGet: { path: {{ $pp }}, port: 8080 }, periodSeconds: 5, failureThreshold: 24 }
+          readinessProbe: { httpGet: { path: {{ $pp }}, port: 8080 }, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: {{ $pp }}, port: 8080 }, periodSeconds: 20 }
           volumeMounts: [{ name: tmp, mountPath: /tmp }]
       volumes:
         - name: tmp

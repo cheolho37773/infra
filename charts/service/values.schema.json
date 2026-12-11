@@ -82,7 +82,9 @@
         "maxUploadMiB",
         "mediaPublicEndpoint",
         "frontend",
-        "backend"
+        "backend",
+        "db",
+        "ingress"
       ],
       "properties": {
         "service": {
@@ -118,7 +120,8 @@
           "additionalProperties": false,
           "required": [
             "repository",
-            "ssr"
+            "ssr",
+            "probePath"
           ],
           "properties": {
             "repository": {
@@ -127,6 +130,10 @@
             },
             "ssr": {
               "type": "boolean"
+            },
+            "probePath": {
+              "type": "string",
+              "pattern": "^/[A-Za-z0-9/_.-]{0,100}$"
             }
           }
         },
@@ -136,7 +143,8 @@
           "required": [
             "repository",
             "runtime",
-            "migration"
+            "migration",
+            "probes"
           ],
           "properties": {
             "repository": {
@@ -168,6 +176,67 @@
                   }
                 }
               }
+            },
+            "probes": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "live",
+                "ready"
+              ],
+              "properties": {
+                "live": {
+                  "type": "string",
+                  "pattern": "^/[A-Za-z0-9/_.-]{0,100}$"
+                },
+                "ready": {
+                  "type": "string",
+                  "pattern": "^/[A-Za-z0-9/_.-]{0,100}$"
+                }
+              }
+            }
+          }
+        },
+        "db": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "schema",
+            "appDefaultGrants",
+            "readRole"
+          ],
+          "properties": {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,30}$",
+              "not": {
+                "pattern": "^(pg_|information_schema$)"
+              }
+            },
+            "appDefaultGrants": {
+              "type": "boolean"
+            },
+            "readRole": {
+              "type": "boolean"
+            }
+          }
+        },
+        "ingress": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "backendPaths"
+          ],
+          "properties": {
+            "backendPaths": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 4,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^/[a-z0-9-]+$"
+              }
             }
           }
         }
@@ -180,6 +249,22 @@
       "$ref": "#/definitions/component"
     },
     "appSecret": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "encryptedData": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/definitions/envKey"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9+/]+={0,2}$"
+          }
+        }
+      }
+    },
+    "frontendSecret": {
       "type": "object",
       "additionalProperties": false,
       "properties": {

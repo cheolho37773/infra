@@ -39,7 +39,7 @@ capabilities: { drop: [ALL] }
 - { name: PGUSER, value: {{ include "svc.db" .ctx }}_{{ .role }} }
 - name: PGPASSWORD
   valueFrom: { secretKeyRef: { name: {{ include "svc.name" .ctx }}-db, key: {{ .role | upper }}_PASSWORD } }
-- { name: DATABASE_URL, value: "postgres://$(PGUSER):$(PGPASSWORD)@$(PGHOST):$(PGPORT)/$(PGDATABASE)" }
+- { name: DATABASE_URL, value: "postgres://$(PGUSER):$(PGPASSWORD)@$(PGHOST):$(PGPORT)/$(PGDATABASE){{ with .ctx.Values.platform.db.schema }}{{ if ne . "public" }}?schema={{ . }}{{ end }}{{ end }}" }
 {{- end -}}
 
 {{/* pg_hba.conf: 첫 번째로 일치하는 규칙 적용. trust 없음 (docs/01 §8-5, §11) */}}
@@ -47,10 +47,12 @@ capabilities: { drop: [ALL] }
 {{- $db := include "svc.db" . -}}
 local  all          postgres                         peer
 local  all          all                              scram-sha-256
+{{- if .Values.platform.db.readRole }}
 host   {{ $db }}  {{ $db }}_read   127.0.0.1/32         scram-sha-256
 host   {{ $db }}  {{ $db }}_read   ::1/128              scram-sha-256
 host   all          {{ $db }}_read   0.0.0.0/0            reject
 host   all          {{ $db }}_read   ::/0                 reject
+{{- end }}
 host   all          postgres         0.0.0.0/0            reject
 host   all          postgres         ::/0                 reject
 host   {{ $db }}  {{ $db }}_owner,{{ $db }}_app  10.42.0.0/16  scram-sha-256

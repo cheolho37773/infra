@@ -31,6 +31,10 @@ spec:
         app.kubernetes.io/name: {{ $svc }}
         app.kubernetes.io/component: backend
         {{- include "svc.labels" $ | nindent 8 }}
+      {{- with $.Values.appSecret.encryptedData }}
+      annotations:
+        checksum/app-secret: {{ toJson . | sha256sum | trunc 16 }}   # 앱 비밀값이 바뀌면 재시작 (docs/06 C5)
+      {{- end }}
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -60,9 +64,10 @@ spec:
             {{- include "svc.containerSecurity" $ | nindent 12 }}
             runAsUser: 10001
           resources: {{- include "svc.resources" $b.size | nindent 12 }}
-          startupProbe: { httpGet: { path: /healthz, port: 8080 }, periodSeconds: 5, failureThreshold: 24 }
-          readinessProbe: { httpGet: { path: /healthz, port: 8080 }, periodSeconds: 10 }
-          livenessProbe: { httpGet: { path: /healthz, port: 8080 }, periodSeconds: 20 }
+          {{- $p := $.Values.platform.backend.probes }}
+          startupProbe: { httpGet: { path: {{ $p.live }}, port: 8080 }, periodSeconds: 5, failureThreshold: 24 }
+          readinessProbe: { httpGet: { path: {{ $p.ready }}, port: 8080 }, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: {{ $p.live }}, port: 8080 }, periodSeconds: 20 }
           volumeMounts: [{ name: tmp, mountPath: /tmp }]
       volumes:
         - name: tmp

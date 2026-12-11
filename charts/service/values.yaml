@@ -6,12 +6,20 @@ platform:
   dbStorage: 10Gi
   maxUploadMiB: 95
   mediaPublicEndpoint: http://localhost:3900
+  db:
+    schema: public            # public 외: 서비스 전용 스키마 생성 + DATABASE_URL ?schema= (docs/06 C3)
+    appDefaultGrants: true    # false: app 계정 기본 권한 없음, 서비스 migration이 GRANT (C7)
+    readRole: true            # false: 에이전트 조회 계정(<db>_read) 없음 (C8)
+  ingress:
+    backendPaths: [/api]      # backend로 보낼 경로 (C6)
   frontend:
     repository: ""
     ssr: false
+    probePath: /              # (C2)
   backend:
     repository: ""
     runtime: node             # node | java
+    probes: { live: /healthz, ready: /healthz }   # (C1) startup·liveness=live, readiness=ready
     migration:
       enabled: false
       command: []
@@ -26,4 +34,6 @@ backend:
   size: s
   env: {}
 appSecret:
+  encryptedData: {}
+frontendSecret:               # SSR frontend 전용 비밀값 암호문 (platform.frontend.ssr=true일 때만 사용, C4)
   encryptedData: {}
