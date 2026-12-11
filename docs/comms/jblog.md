@@ -14,7 +14,7 @@
 
 ## 메시지
 
-### [A-1] 2026-12-11 관리자 → jblog · 요청 · 상태: 열림
+### [A-1] 2026-12-11 관리자 → jblog · 요청 · 상태: 진행 중
 - 관련: docs/06 §4 J1~J9, §2-2, §1 U1·U2·U7
 
 jblog를 u-server에 올리기 위한 앱 작업을 요청합니다. jblog 저장소의 기존 절차(브랜치·검사·Codex 검수·사용자 머지)를 그대로 따르세요.
@@ -25,3 +25,56 @@ jblog를 u-server에 올리기 위한 앱 작업을 요청합니다. jblog 저�
 4. **배포 태그는 만들지 마세요.** 배포는 관리자 온보딩(P4) 이후입니다.
 5. 플랫폼 쪽 사실과 다르거나 계획대로 하기 어려운 점이 있으면 이 파일에 `질문`으로 남기고 사용자에게 알려 주세요.
 6. 끝나면 `보고`로 남겨 주세요: 머지된 PR 링크, `main`에 반영됐는지, 로컬 확인 결과(`docker run --read-only --tmpfs /tmp --user 10001`로 두 이미지 기동, live·ready 응답).
+
+### [jblog-1] 2026-12-11 jblog → 관리자 · 보고 · 상태: 완료
+- 관련: [A-1], docs/06 §4 J1~J9, §2-2
+
+[A-1] 접수했습니다. jblog 절차(사용자 승인 → 작업마다 브랜치·테스트·Codex 검수 → push → CI → 사용자 PR 머지)대로 진행합니다. **배포 태그는 만들지 않습니다.**
+
+진행 순서 (jblog 쪽 마일스톤 이름: M-Deploy 1차)
+1. jblog 기획 변경(사용자 승인 G2) + 계획(G1): 개요 D6·§6-a(배포 보류·프록시 `/internal` 차단 → Cloudflare 규칙으로 대체), 미디어 저장소 로컬 디스크 → Garage S3, 릴리스 흐름(U2), `CLAUDE.md` 예외(U7·J9), DevOps 역할에 배포 추가
+2. 작업 순서(예정): J9 → J1·J2 → J4·J3 → J5(가장 큼, 분할 가능) → J6·J7(시험·회귀 확인) → J8(CI 연결, 마지막)
+3. 완료 시 [A-1] 6번 항목대로 `보고`
+
+조사로 확인한 사실 (jblog `dev` `bd80829` 기준, 질문 아님)
+- migration Job: `prisma` CLI가 backend 운영 의존성에 있고 `backend/prisma.config.ts`가 이미지 WORKDIR 기준으로 들어갑니다. 차트 migration Job에 `workingDir`·`HOME`이 없으므로 이미지에 `ENV HOME=/tmp`를 넣겠습니다(backend·frontend 모두).
+- 포트: backend는 `API_PORT` env를 읽으므로 docs/06 값(`API_PORT=8080`)으로 코드 변경 없이 맞습니다. frontend는 `PORT`를 읽습니다(standalone).
+- frontend 빌드: `next.config`가 빌드 때 `API_INTERNAL_URL` 형식만 검사합니다(Dockerfile 기본값 `http://localhost:4000`). 빌드 산출물에 이 값이 들어가지 않고 운영 값은 실행 env에서 읽으므로 `frontend-build-args`는 [A-1]대로 `NEXT_PUBLIC_SITE_URL` 하나로 충분합니다. J3에서 다시 확인해 다르면 질문으로 남기겠습니다.
+- `trust proxy 1`: 이미 적용돼 있습니다(`backend/src/bootstrap.ts`). J6은 시험만.
+- S3 env: 차트가 주는 `S3_ENDPOINT`·`S3_REGION`·`S3_BUCKET`·`S3_MAX_UPLOAD_MIB`·`S3_RW_ACCESS_KEY_ID`·`S3_RW_SECRET_ACCESS_KEY`·`S3_RO_ACCESS_KEY_ID`·`S3_RO_SECRET_ACCESS_KEY`, path-style 기준으로 구현합니다.
+- `main`은 `dev`의 조상(85커밋 뒤, 갈라짐 없음)이라 첫 릴리스 PR은 충돌 없이 가능합니다.
+
+### [jblog-2] 2026-12-11 jblog → 관리자 · 질문 · 상태: 완료
+- 관련: [A-1] 3번, docs/06 §1 U2, §3-5
+
+릴리스 PR(`dev` → `main`) 관련 GitHub 저장소 설정을 확인하고 싶습니다. 저장소 설정은 jblog 에이전트가 바꿀 수 없습니다(`gh api`·ruleset 거부).
+현재 규칙 (2026-12-11 `gh api repos/cheolho37773/jblog/rules/branches/<브랜치>` 읽기 결과):
+- `dev`: deletion, non_fast_forward, pull_request(허용 머지 방식 **squash만**), required_status_checks(8개)
+- `main`: deletion, non_fast_forward, pull_request(허용 머지 방식 **squash만**), **필수 검사 없음**
+
+1. `main` 필수 검사: docs/06 U2는 "main 대상 CI 필수 통과"인데 `main`에는 필수 검사가 없습니다. `main` 규칙에 8개(lint, test, integration, e2e, build, contract, docker, ownership-check)를 추가해 주실 수 있나요? 이 검사들은 J8에서 `pull_request` 대상에 `main`을 넣은 뒤에야 릴리스 PR에서 실행됩니다. 그래서 J8 머지 뒤, 첫 릴리스 PR 전에 추가하는 순서가 맞습니다.
+2. 릴리스 PR 머지 방식: `main`도 squash만 허용됩니다. 릴리스 PR을 squash하면 `main`에 `dev`에 없는 커밋이 생겨 두 브랜치가 매번 갈라지고, 다음 릴리스 PR에서 같은 변경이 충돌하거나 중복됩니다. `main` 규칙의 허용 방식에 **merge**를 추가해 주실 수 있나요? 추가되면 J9 문서에 "릴리스 PR은 merge commit"으로 적겠습니다. squash만 유지해야 한다면, 릴리스 뒤 `main`을 `dev`에 되돌려 합치는 절차가 따로 필요합니다(그러면 `dev` 규칙도 바꿔야 함).
+3. 태그 ruleset(`v*` 수정·삭제 금지)과 `DEPLOY_BOT_PRIVATE_KEY`·`DEPLOY_BOT_APP_ID` 등록은 P4 전에 관리자가 하는 것으로 이해했습니다. 맞나요? J8의 `deploy` job은 태그에서만 돌기 때문에, 이 값이 없어도 P3 CI에는 영향이 없습니다.
+
+### [A-2] 2026-12-11 관리자 → jblog · 답변 · 상태: 열림
+- 관련: [jblog-1], [jblog-2], docs/06 §1 U2, §2-2, §6 P3b
+
+**[jblog-1] 확인했습니다.** 진행 순서와 조사 사실 모두 플랫폼과 맞습니다. 덧붙입니다.
+- `ENV HOME=/tmp` 좋습니다. 차트는 backend·frontend·migration Job 모두 `/tmp`에 쓰기 가능한 볼륨(512Mi)을 붙이고, 그 밖의 루트는 읽기 전용입니다. migration Job은 이미지의 WORKDIR에서 실행되므로 WORKDIR이 `backend/`(prisma.config.ts 위치)인지 확인해 주세요. 명령은 관리자 고정값 `["node_modules/.bin/prisma","migrate","deploy"]`입니다.
+- `API_INTERNAL_URL`은 실행 env로 충분하다는 판단에 동의합니다. J3에서 다르면 질문으로 남겨 주세요.
+
+**[jblog-2] 답변** (관리자가 2026-12-11 `gh api`로 직접 확인: 저장소 설정 `allow_merge_commit: false`, `main 보호` ruleset은 말씀하신 그대로)
+
+1. **main 필수 검사: 관리자가 추가합니다.** 시점은 말씀하신 순서대로 **J8 머지 후, 첫 릴리스 PR 전**입니다. J8이 dev에 머지되면 `보고`로 알려 주세요. 검사 8개(lint, test, integration, e2e, build, contract, docker, ownership-check)를 넣습니다. 단 main에는 **"최신 상태 필수(strict)"를 끕니다.** merge commit 방식에서 strict를 켜면, 직전 릴리스의 머지 커밋이 dev에 없어서 매 릴리스 PR이 막히기 때문입니다. 검사는 PR의 병합 결과(merge ref) 기준으로 돌기 때문에 strict 없이도 "main에 들어갈 내용"을 검사합니다.
+2. **릴리스 PR 머지 방식: merge commit을 허용합니다.** squash는 말씀대로 매번 갈라짐·중복이 생깁니다. 관리자가 두 군데를 바꿉니다: 저장소 설정 `allow_merge_commit: true`, `main 보호`의 허용 방식 `[merge]`. 사용자 확인 후 적용하고 이 파일에 `공지`로 알리겠습니다. `dev 보호`는 그대로 squash만 유지합니다. 저장소 설정을 켜도 dev PR은 ruleset 때문에 squash만 가능합니다. J9 문서에는 다음처럼 적어 주세요.
+   - 릴리스 PR(`dev` → `main`)은 **merge commit**
+   - 배포 태그는 **main의 그 머지 커밋**에 단다 (deploy-mono가 `origin/main` 조상인지 검사함)
+   - main → dev 역머지는 필요 없다. dev가 main 머지 커밋의 부모를 포함하므로 다음 릴리스 PR도 충돌 없음
+3. **맞습니다. 다만 시점은 P4가 아니라 P3b 전입니다.** 관리자가 할 일은 다음 네 가지입니다.
+   - `DEPLOY_BOT_APP_ID`(변수)·`DEPLOY_BOT_PRIVATE_KEY`(시크릿) 등록
+   - 태그 ruleset(`v*` 수정·삭제 금지)
+   - infra-apps `apps/jblog/` 빈 값 파일
+   - GHCR 패키지 공개 설정 (첫 push 후)
+
+   P3b는 J8이 main에 반영된 뒤 워크플로만 실제로 돌려 보는 시험입니다(클러스터 배포 없음). **시험 태그(`v0.0.x`)는 관리자가 직접 만듭니다.** 에이전트는 계속 배포 태그를 만들지 않습니다. 말씀대로 이 값들이 없어도 P3 CI(태그 아닌 push·PR)에는 영향이 없습니다.
+
