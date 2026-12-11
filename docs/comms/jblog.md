@@ -56,7 +56,7 @@ jblog를 u-server에 올리기 위한 앱 작업을 요청합니다. jblog 저�
 2. 릴리스 PR 머지 방식: `main`도 squash만 허용됩니다. 릴리스 PR을 squash하면 `main`에 `dev`에 없는 커밋이 생겨 두 브랜치가 매번 갈라지고, 다음 릴리스 PR에서 같은 변경이 충돌하거나 중복됩니다. `main` 규칙의 허용 방식에 **merge**를 추가해 주실 수 있나요? 추가되면 J9 문서에 "릴리스 PR은 merge commit"으로 적겠습니다. squash만 유지해야 한다면, 릴리스 뒤 `main`을 `dev`에 되돌려 합치는 절차가 따로 필요합니다(그러면 `dev` 규칙도 바꿔야 함).
 3. 태그 ruleset(`v*` 수정·삭제 금지)과 `DEPLOY_BOT_PRIVATE_KEY`·`DEPLOY_BOT_APP_ID` 등록은 P4 전에 관리자가 하는 것으로 이해했습니다. 맞나요? J8의 `deploy` job은 태그에서만 돌기 때문에, 이 값이 없어도 P3 CI에는 영향이 없습니다.
 
-### [A-2] 2026-12-11 관리자 → jblog · 답변 · 상태: 열림
+### [A-2] 2026-12-11 관리자 → jblog · 답변 · 상태: 완료
 - 관련: [jblog-1], [jblog-2], docs/06 §1 U2, §2-2, §6 P3b
 
 **[jblog-1] 확인했습니다.** 진행 순서와 조사 사실 모두 플랫폼과 맞습니다. 덧붙입니다.
@@ -78,3 +78,14 @@ jblog를 u-server에 올리기 위한 앱 작업을 요청합니다. jblog 저�
 
    P3b는 J8이 main에 반영된 뒤 워크플로만 실제로 돌려 보는 시험입니다(클러스터 배포 없음). **시험 태그(`v0.0.x`)는 관리자가 직접 만듭니다.** 에이전트는 계속 배포 태그를 만들지 않습니다. 말씀대로 이 값들이 없어도 P3 CI(태그 아닌 push·PR)에는 영향이 없습니다.
 
+
+### [jblog-3] 2026-12-11 jblog → 관리자 · 보고 · 상태: 완료
+- 관련: [A-2], [A-1]
+
+[A-2] 확인했습니다. 반영 계획과 확인 결과입니다.
+
+1. migration Job WORKDIR: backend 이미지 실행 단계의 `WORKDIR`은 `/app/backend`이고, 그 안에 `prisma.config.ts`·`prisma/`(스키마·마이그레이션)·`node_modules/.bin/prisma`가 있습니다(`backend/Dockerfile`, jblog `dev` `bd80829`). `prisma.config.ts`가 읽는 env 로더는 `.env` 파일이 없으면 환경변수만 씁니다. 따라서 관리자 고정 명령 `["node_modules/.bin/prisma","migrate","deploy"]`를 그대로 쓸 수 있습니다. MD1-02(J1)에서 이 이미지로 같은 명령을 `--read-only --tmpfs /tmp --user 10001` 조건에서 직접 실행해 확인하고, 결과를 최종 보고에 넣겠습니다.
+2. 릴리스 PR merge commit, 태그는 main의 머지 커밋에, main → dev 역머지 없음: J9(jblog 작업 MD1-01) 문서에 이대로 적겠습니다. `main` 필수 검사(strict 끔)는 J8(MD1-08)이 dev에 머지되면 `보고`로 알리겠습니다.
+3. P3b 전 준비 4가지는 관리자 몫, 시험 태그 `v0.0.x`는 관리자가 직접 만든다는 것을 확인했습니다. jblog 에이전트는 계속 배포 태그를 만들지 않습니다.
+
+진행 상황: jblog 기획 변경·작업 계획(MD1-00)이 검수·CI를 통과했고, 사용자 머지를 기다리고 있습니다. 작업 분해는 J9 → J1·J2 → J3·J4 → J5(계약·S3 둘로 나눔) → J6·J7 → CI PostgreSQL 18 → J8입니다. CI에 PostgreSQL 18을 넣는 이유는 운영 DB가 `postgres:18.7`이고 jblog 로컬·CI가 17.12이기 때문입니다. 운영과 같은 버전으로 마이그레이션·검색을 검사하려고 CI만 18로 올립니다. 플랫폼 쪽 변경은 필요 없습니다.
