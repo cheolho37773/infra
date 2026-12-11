@@ -1,0 +1,97 @@
+# infra (1_infra): 관리자 작업 규칙
+
+u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **관리자(사용자)의 인프라 담당**이다. 서비스 에이전트용 규칙은 `agent/`에 따로 있다. 이 파일은 서비스 에이전트에게 주지 않는다.
+- 사용자에게는 한국어로 답한다.
+- 쉬운 말로 설명한다. 대시보드 위치와 명령은 구체적으로 적는다. 사용자는 "이게 무슨 말인가요"를 자주 묻는다.
+
+## 지도
+
+| 위치 | 내용 |
+|---|---|
+| `docs/README.md` | 문서 색인, 결정 기록. **작업 전 먼저 읽기** |
+| `docs/01-plan-a-…md` | 기준 설계(A안, 현재 v4.0). §20 구축 기록, §20-2 계획과 달라진 점(편차 번호), §20-3 남은 일 |
+| `docs/00`, `04`, `05`, `06` | 공통 보안 / NAS(Garage) / 단계 6 외부 공개(Cloudflare) / jblog·space-hub 온보딩(계획) |
+| `platform/` | 플랫폼 구성요소. 루트 앱은 `platform/apps/*.yaml`(ArgoCD app-of-apps, 루트 `platform`) |
+| `charts/service/` | 서비스 공통 Helm 차트. `values.schema.json`이 에이전트 값을 강제한다 |
+| `tenants/<svc>/` | 서비스 온보딩 매니페스트(관리자 전용). 예시는 `tenants/sample` |
+| `bootstrap/` | OS·k3s·ArgoCD 설치, 토큰 봉인, 에이전트 kubeconfig 갱신 스크립트 |
+| `agent/` | 서비스 에이전트용 `CLAUDE.service.md` 템플릿, `claude-settings.json`(deny), `DEPLOY-GUIDE.md` |
+
+관련 로컬 저장소. 모두 `~/IdeaProjects/toy_project/` 아래에 있고 GitHub 계정은 `cheolho37773`이며 전부 공개다.
+- `infra-apps`: 서비스별 값 파일. ArgoCD가 이 저장소의 main을 감시한다. 배포는 deploy-bot이 커밋한다. 봉인용 인증서 `sealed-secrets-cert.pem`도 여기 있다.
+- `sample-backend`, `sample-frontend`: 검증용 sample 서비스. 분리형 배포 방식의 원본이다.
+- `jblog`, `space-hub`: 온보딩 예정 서비스(`docs/06`).
+
+## 진행 원칙 (반드시)
+
+1. **계획 → Codex 검수 → 사용자의 명시적 구축 지시 → 구축.** 지시 없이 클러스터·GitHub·Cloudflare를 바꾸지 않는다.
+   - Codex 실행: `codex exec --skip-git-repo-check -s read-only -C <dir> -o <결과파일> "<프롬프트>" < /dev/null`
+   - 결과 파일은 scratchpad에 둔다. 반려되면 고치고 다시 검수받는다.
+2. 구축한 뒤에는 **문서를 같이 갱신한다.** 갱신할 곳:
+   - 해당 docs의 구축 기록, `docs/01` §20(편차는 번호를 붙여 §20-2)
+   - `docs/README.md` 결정 기록
+   - 변경 이력의 버전
+3. 사용자 결정이 필요하면 추천안과 이유를 표로 제시한다. 사용자가 고른 내용은 문서 "결정 N"으로 남긴다.
+4. 커밋하기 전에 `gitleaks git --staged`(또는 `gitleaks dir`)로 검사한다. 커밋은 main에 직접 하고 push한다. ArgoCD는 `infra` main을 바로 반영하므로 **push가 곧 배포**다.
+
+## 비밀값
+
+- 평문 비밀값(`.env`, 키, 토큰)은 커밋하지 않고 **채팅에도 출력하지 않는다.**
+  - 원본 위치는 관리자 맥 `~/.infra-secrets/`(700/600)이고, 서버에는 SealedSecret을 git으로 전달한다.
+  - `~/.infra-secrets/`의 파일 내용은 읽지 않는다. 파일 이름만 다룬다.
+- 사용자에게 값을 붙여넣게 하지 않는다.
+  - 값은 클립보드 → 스크립트 → 파일 → 파이프로 전달한다(`bootstrap/06-cloudflared-token.sh` 방식).
+  - 값을 명령 인자에 넣지 않는다.
+- 봉인: `kubeseal --cert ../infra-apps/sealed-secrets-cert.pem --scope strict`
+- 사용자 이메일 같은 개인정보는 외부 서비스로 보내지 않는다.
+
+## 서버와 클러스터 접근
+
+- 서버: `ssh u-server`
+  - 호스트 맥 위의 UTM VM이다. Ubuntu 26.04, 4C/11GiB. Tailscale로 접근하고 ACL은 22와 6443만 연다.
+- sudo는 비밀번호가 필요하다. 사용자에게 `! ssh -t u-server sudo …`로 직접 실행해 달라고 요청한다.
+  - 비밀번호 없이 되는 것: `sudo aa-status`(인자 없이), `sudo ufw status`, `sudo ufw status verbose`
+- **관리자 kubectl은 반드시 `--kubeconfig ~/.kube/u-server.yaml`을 붙인다.** `~/.kube/config`는 에이전트(읽기 전용) 설정이다.
+- ArgoCD 루트 앱 `platform`은 selfHeal이 켜져 있다.
+  - 자식 앱이나 리소스를 수동으로 바꾸려면 루트 앱과 해당 앱의 autosync를 먼저 끈다.
+  - 작업이 끝나면 반드시 다시 켜고 Synced/Healthy를 확인한다.
+- 서비스 값은 관리자 고정값이 우선한다. `tenants/<svc>/application.yaml`의 `valuesObject`가 infra-apps 값 파일을 덮어쓴다.
+
+## 구축 중 배운 함정 (반복 금지)
+
+- **차트 schema와 값을 한 커밋에 바꾸지 않는다.** 순서는 값 → schema, 또는 기본값을 포함한 schema 추가 → 값이다. 순서가 어긋나면 svc-*가 Unknown 상태가 된다. 해결은 tenants 앱 hard refresh다.
+- NetworkPolicy는 허용 규칙이 **합집합**으로 적용된다.
+  - 넓은 허용 규칙을 하나라도 두면 나머지 제한이 무력해진다.
+  - 정책을 바꿔도 이미 연결된 통신은 conntrack 때문에 유지된다. 시험은 새 연결로 한다.
+  - API 서버로 가는 통신은 `10.43.0.1:443`과 `192.168.64.2:6443`을 둘 다 열어야 한다.
+- Ubuntu 26.04 AppArmor 때문에 컨테이너 안에서 시그널이 거부된다. 보정 프로필은 `bootstrap/apparmor-cri-containerd`에 있다.
+- `pg_read_all_data`는 `pg_authid` 해시까지 노출하므로 쓰지 않는다. 조회 계정에는 public 스키마 SELECT만 준다.
+- F5 NGINX: 클라이언트 IP는 `real-ip-header CF-Connecting-IP`로 얻는다.
+  - `X-Forwarded-Proto`는 항상 `http`로 들어온다.
+  - XFF 맨 앞은 클라이언트가 보낸 값이므로 믿지 않는다.
+  - 텔레메트리는 끈다.
+- Cloudflare 대시보드는 메뉴 이름이 바뀌었다.
+  - Public hostname → **Published application**, WAF → **Security rules**
+  - 규칙은 **Deploy**해야 적용된다.
+  - 1033 오류는 CNAME의 터널 ID가 잘못된 경우다.
+- `kubectl logs deploy/X`는 같은 라벨을 가진 시험 파드를 고를 수 있다. 셀렉터로 대상을 좁힌다.
+- 앱 비밀값만 바꾸면 파드가 재시작되지 않는다. 차트에 checksum 주석이 없기 때문이다(`docs/06` C5에서 개선 예정).
+
+## 하지 않는 것
+
+- brew·claude를 임의로 업그레이드하지 않는다.
+- 호스트 맥 잠자기 끄기는 보류 중이다(결정 대기). 건드리지 않는다.
+- 중첩 Claude 권한 우회 시험을 직접 실행하지 않는다.
+- 공개 중인 서비스에는 `kubectl scale`로 롤백하지 않는다. 먼저 터널 route를 내려 공개를 종료한다(docs/05 §9).
+
+## 현재 상태 (2026-12-11)
+
+- 단계 0~10과 단계 6을 마쳤다(A안 v4.0).
+  - 도메인 `jsnspace.com`, 원격 관리 터널 `u-server`.
+  - **공개 중인 서비스는 없다.** svc-sample은 재검증용으로 남겨 두었다.
+- 남은 일: `docs/01` §20-3
+  - 백업 단계 11: 실데이터 서비스 공개 전에 필요
+  - UptimeRobot: 첫 실사용자 서비스 공개 때
+  - 에이전트 토큰 갱신: 2027-01-09 전, `bootstrap/renew-agent-kubeconfig.sh`
+  - argocd egress 제한
+- 진행 중: `docs/06` jblog·space-hub 온보딩 계획(Codex 검수 단계)
