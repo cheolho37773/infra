@@ -6,6 +6,7 @@
 | 버전 | 내용 |
 |---|---|
 | v0.1 | 초안. Codex 1차: **반려** (필수 10, 권장 6, 참고 2) |
+| v0.3.1 | 구축: P1(차트 C1~C8)·P2(`deploy-mono.yml`) 완료, Codex 구현 검수 조건부 승인 → checksum 주석 문자열 고정·스키마 식별자 인용·actionlint 통과 반영 |
 | v0.3 | Codex 2차: **조건부 승인** (1차 18건 중 해결 10·부분 8·미해결 0, 새 지적 필수 5·권장 2·참고 1). 조건 전부 반영 (§11-2) |
 | v0.2 | 1차 지적 반영 (반영표 §11). 주요 변경: space-hub 운영 전환을 "space-hub 쪽 계획·검수 완료"를 시작 조건으로 분리하고 완료 조건 명시, jblog quota requests 포함 재계산, Next 캐시 설계 확정 조건, 방식 2 호환성·migration 실패 복구·writer 전환 규칙, CI 필수 검사 의존, 재사용 워크플로 호출 계약, 양방향 NetworkPolicy·거부 시험, 롤백·취소 절차 재작성, C3+C9를 `platform.db.schema`로 통합 |
 
@@ -77,7 +78,7 @@ jobs:
       deploy-bot-private-key: ${{ secrets.DEPLOY_BOT_PRIVATE_KEY }}
 ```
 `deploy-mono.yml` (infra):
-- `on: workflow_call` — inputs: `service`(`^[a-z][a-z0-9-]{1,20}$` 검사), `backend-dockerfile`, `frontend-dockerfile`, `context`(기본 `.`), `frontend-build-args`(`^[A-Z_]+=[^\s]+$` 줄만 허용, 비밀값 금지). secrets: `deploy-bot-private-key`(required). App ID는 호출 저장소의 `vars.DEPLOY_BOT_APP_ID` (재사용 워크플로에서 `vars`는 호출 측 값). `GITHUB_TOKEN`은 자동 제공.
+- `on: workflow_call` — inputs: `service`(`^[a-z][a-z0-9-]{1,20}$` 검사), `backend-dockerfile`, `frontend-dockerfile`, `context`(기본 `.`), `frontend-build-args`(`^[A-Z][A-Z0-9_]*=[^[:space:]]+$` 줄만 허용, 이름에 SECRET·TOKEN·PASSWORD·PRIVATE·_KEY 금지, 비밀값 금지). secrets: `deploy-bot-private-key`(required). App ID는 호출 저장소의 `vars.DEPLOY_BOT_APP_ID` (재사용 워크플로에서 `vars`는 호출 측 값). `GITHUB_TOKEN`은 자동 제공.
 - 모든 입력은 `env:`로 받아 검증한 뒤 셸에서 변수로만 사용 (`${{ inputs.* }}`를 `run:` 본문에 직접 넣지 않음).
 - 이미지 경로: `ghcr.io/cheolho37773/<service>-backend`, `-frontend` (차트 `repository`와 같은 규칙).
 - concurrency: `deploy-<service>` (cancel-in-progress false). **주의**: GitHub concurrency는 그룹당 대기 실행을 1개만 남긴다 → 태그 3개 이상이 몰리면 대기 중이던 실행(높은 버전일 수도 있음)이 취소될 수 있다. 정책: **배포 태그는 하나씩**(이전 실행 완료 후) push. 취소된 실행이 있으면 `gh run rerun`(같은 커밋·같은 버전이라 안전). 시험 T-M5b.
@@ -238,7 +239,7 @@ space-hub는 실행 설정뿐 아니라 인증·Google·MFA·사진·bootstrap �
 4. 실제 IP: NGINX 경유 요청의 `req.ip` = `X-Real-IP` 값, 위조 XFF 앞부분 무시 (P6에서 Cloudflare 경유 재확인)
 5. 업로드 → Garage 객체 → `/uploads/…` 200·캐시 헤더 → 파드 교체 후 조회 / 업로드 중 S3 장애 → 오류 응답·DB 기록 없음 / 쿼터 초과 → 오류 / 삭제 → 객체 삭제 / **S3 저장 성공 → DB 기록 실패 → 보상 삭제** / 보상 삭제 실패·일반 삭제 실패 → 고아 객체가 구조화 로그(객체 키 포함)로 남음. 고아 정리: J5에서 앱의 관리 기능(DB에 없는 객체 목록·삭제) 또는 관리자 수동 절차 중 하나로 확정, 담당 = 관리자 요청 시 에이전트
 6. NetworkPolicy: frontend→backend·backend→frontend 성공 / frontend·migration·log-proxy 인터넷 443 거부 / backend의 `api.github.com:443` 성공, API 서버(10.43.0.1·192.168.64.2)·다른 tenant·`10.x`·`192.168.x` 거부 / 다른 namespace → frontend `/internal/revalidate` 거부
-7. 비밀값: frontendSecret 변경 PR → frontend만 재시작·**새 값이 파드 env에 들어감** / backend 쪽도 동일 / 잘못된 암호문 → SealedSecret 오류, 기존 Secret·파드 유지
+7. 비밀값: frontendSecret 변경 PR → frontend만 재시작·**새 값이 파드 env에 들어감** / backend 쪽도 동일 / 잘못된 암호문 → SealedSecret 오류, 기존 Secret·파드 유지 / ArgoCD(v3.6.4)의 SealedSecret health가 `observedGeneration == generation`을 확인하는지 확인 — 아니면 custom health 추가 (복호화 전 새 파드가 이전 값을 읽는 것 방지)
 8. 에이전트: `agent-jblog`로 조회·로그·DB 읽기, 다른 ns 거부
 9. 외부(WAF): `/internal/revalidate`·`/internal/posts/x` → **403** / 관리자 내부 시험(WAF 우회, NGINX 직접): frontend `GET /internal/posts/x` → 404, **`POST /internal/revalidate`** 잘못된 비밀값 → 401
 10. `/admin` 응답 `X-Robots-Tag`·`no-store`, 비로그인 리다이렉트 회귀

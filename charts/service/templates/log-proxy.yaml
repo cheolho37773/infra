@@ -42,7 +42,7 @@ spec:
         app.kubernetes.io/component: log-proxy
         {{- include "svc.labels" . | nindent 8 }}
       annotations:
-        checksum/config: {{ include "svc.logProxyConf" . | sha256sum | trunc 16 }}   # 설정이 바뀌면 재시작
+        checksum/config: {{ include "svc.logProxyConf" . | sha256sum | trunc 16 | quote }}   # 설정이 바뀌면 재시작
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false

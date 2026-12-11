@@ -33,7 +33,7 @@ spec:
         {{- include "svc.labels" $ | nindent 8 }}
       {{- with $.Values.appSecret.encryptedData }}
       annotations:
-        checksum/app-secret: {{ toJson . | sha256sum | trunc 16 }}   # 앱 비밀값이 바뀌면 재시작 (docs/06 C5)
+        checksum/app-secret: {{ toJson . | sha256sum | trunc 16 | quote }}   # 앱 비밀값이 바뀌면 재시작 (docs/06 C5)
       {{- end }}
     spec:
       automountServiceAccountToken: false

@@ -163,7 +163,7 @@ jobs:
           done
           FB="apps/${SERVICE}/backend.yaml"; FF="apps/${SERVICE}/frontend.yaml"
           cd infra-apps
-          [ -f "$FB" ] && [ -f "$FF" ] || { echo "::error::${FB}, ${FF}가 없음 (관리자 온보딩 필요)"; exit 1; }
+          if [ ! -f "$FB" ] || [ ! -f "$FF" ]; then echo "::error::${FB}, ${FF}가 없음 (관리자 온보딩 필요)"; exit 1; fi
           git config user.name  "cheolho37773-deploy-bot[bot]"
           git config user.email "366875615+cheolho37773-deploy-bot[bot]@users.noreply.github.com"
           for i in 1 2 3; do

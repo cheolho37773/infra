@@ -34,7 +34,7 @@ spec:
       {{- if $.Values.platform.frontend.ssr }}
       {{- with $.Values.frontendSecret.encryptedData }}
       annotations:
-        checksum/frontend-secret: {{ toJson . | sha256sum | trunc 16 }}   # frontend 비밀값이 바뀌면 재시작 (docs/06 C5)
+        checksum/frontend-secret: {{ toJson . | sha256sum | trunc 16 | quote }}   # frontend 비밀값이 바뀌면 재시작 (docs/06 C5)
       {{- end }}
       {{- end }}
     spec:
