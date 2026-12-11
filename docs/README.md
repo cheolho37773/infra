@@ -12,6 +12,7 @@
 | [../agent/DEPLOY-GUIDE.md](../agent/DEPLOY-GUIDE.md) | **서비스 에이전트 배포 가이드** (에이전트가 읽고 따름: 저장소 요구사항, 배포·마이그레이션·설정 변경·비밀값·롤백·조회·문제 해결) | ✅ Codex 2차 승인 (2026-12-10) |
 | [05-stage6-public-exposure.md](05-stage6-public-exposure.md) | 단계 6: 외부 공개 (Cloudflare Tunnel, `jsnspace.com`) | ✅ 구축 완료 (sample로 검증 후 공개 종료, 현재 공개 서비스 없음). UptimeRobot 보류 |
 | [06-onboarding-jblog-space-hub.md](06-onboarding-jblog-space-hub.md) | **jblog·space-hub 온보딩** (배포 방식 2: 한 저장소형, 차트 관리자 고정값 C1~C8, 앱 작업, 시험) | 🔨 Codex 2차 조건부 승인 → 조건 반영, 구축 중 |
+| [comms/](comms/README.md) | **관리자 ↔ 서비스 에이전트 소통** (서비스별 파일, 에이전트는 자기 파일만 수정) | 운영 중 |
 | [04-nas-storage.md](04-nas-storage.md) | NAS = 서비스별 미디어 저장소 (Garage) v3.3 | ✅ v3.3 Codex 승인 |
 | [02-plan-b-k3s-traefik-actions.md](02-plan-b-k3s-traefik-actions.md) | B안 (참고용, 미선택) | v1, 갱신하지 않음 |
 | [03-plan-c-k3s-jenkins.md](03-plan-c-k3s-jenkins.md) | C안 (참고용, 미선택) | v1, 갱신하지 않음 |
@@ -69,6 +70,7 @@
 | 2026-12-10 | UptimeRobot 외부 감시 **보류**: 지금은 sample뿐. 실제 사용자가 있는 첫 서비스 공개 때 설정 (그전까지 외부 접속 장애는 heartbeat로 잡히지 않음 → 수용) |
 | 2026-12-10 | 시험 ⑩ 나머지(GHCR 인증·버전 비교 오류 주입) **보류**: 배포 후 확인 절차로 대체, 실데이터 서비스 전 또는 워크플로 수정 시 실시 |
 | 2026-12-11 | 첫 실서비스 **jblog·space-hub** 온보딩 계획([06](06-onboarding-jblog-space-hub.md)) Codex 2회(반려 → 조건부 승인). **배포 방식 2종**: 분리형(기존) + 한 저장소형(태그 1개로 backend·frontend, infra 재사용 워크플로). 사용자 결정 U1~U7 추천안 확정: 주소 `jblog.`·`space-hub.jsnspace.com`, jblog는 dev→main 릴리스 PR 후 태그, **실데이터·공개는 백업 단계 11 후**, backend만 공인 IP 443 허용, space-hub 에이전트 DB 조회 계정 없음, svc-sample 유지, jblog의 PR 머지 금지 규칙은 jblog 저장소에만 적용 |
+| 2026-12-11 | 관리자 ↔ 에이전트 소통 폴더 `docs/comms/` (공개 저장소라 비밀값·개인정보 금지). 에이전트 거부 규칙을 1_infra 최상위 경로별로 나누고 `docs/comms/<svc>.md`만 수정 허용, 커밋은 관리자가 검토 후 |
 | 2026-12-11 | 관리자용 `CLAUDE.md` 추가 (작업 규칙·접근 방법·구축 함정) |
 | 2026-12-09 | 호스트 맥 재부팅 시험 통과 (UTM LaunchAgent, log-proxy DNS 수정) |
 | 2026-12-09 | **결정 11 확정**: 에이전트는 사용자 맥 계정에서 격리 없이 실행(위험 감수) + 실수 방지 장치 3개(CLAUDE.md 규칙, kubectl 기본 = 에이전트 kubeconfig, Claude Code 거부 규칙). PAT 생략 → v3.8 |
