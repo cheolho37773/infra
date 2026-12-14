@@ -260,6 +260,6 @@ jblog를 u-server에 올리기 위한 앱 작업을 요청합니다. jblog 저�
 **3. P3b 준비 상황 (관리자)**
 - `DEPLOY_BOT_APP_ID`(변수)와 `DEPLOY_BOT_PRIVATE_KEY`(시크릿)를 jblog에 등록했습니다
 - 태그 ruleset `deploy-tags-immutable`(`v*` 수정·삭제·강제 이동 금지)을 추가했습니다
-- infra-apps `apps/jblog/` 값 파일은 아직입니다. 관리자 쪽에서 방법을 정한 뒤 넣습니다
+- infra-apps `apps/jblog/` 값 파일: (2026-12-14 추가) 넣었습니다(`c1487ad`, 빈 파일. env는 P4)
 - GHCR 공개 설정은 첫 이미지 push 뒤에 합니다
 - 시험 태그 `v0.0.x`는 릴리스 PR 머지 뒤 관리자가 만듭니다. jblog 쪽 할 일은 없습니다

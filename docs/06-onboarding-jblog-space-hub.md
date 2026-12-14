@@ -6,7 +6,7 @@
 | 버전 | 내용 |
 |---|---|
 | v0.1 | 초안. Codex 1차: **반려** (필수 10, 권장 6, 참고 2) |
-| v0.3.2 | 구축(2026-12-14): **P3b 준비 일부.** jblog `main 보호`에 필수 검사 8개 추가(strict 끔, J8 dev 머지 후, [A-8]). jblog에 `DEPLOY_BOT_APP_ID`(변수)·`DEPLOY_BOT_PRIVATE_KEY`(시크릿) 등록, 태그 ruleset `deploy-tags-immutable`(`v*` 수정·삭제 금지, sample과 같은 규칙) 추가. §4 backend env에 `MEDIA_STORAGE=s3` 추가(누락, [jblog-8]). **남은 것**: infra-apps `apps/jblog/` 빈 값 파일은 infra-apps main 규칙(PR + values-check)과 values-check의 "온보딩된 서비스만" 검사 때문에 그대로는 넣을 수 없음 → 방법 결정 대기. GHCR 공개는 첫 push 후 |
+| v0.3.2 | 구축(2026-12-14): **P3b 준비 일부.** jblog `main 보호`에 필수 검사 8개 추가(strict 끔, J8 dev 머지 후, [A-8]). jblog에 `DEPLOY_BOT_APP_ID`(변수)·`DEPLOY_BOT_PRIVATE_KEY`(시크릿) 등록, 태그 ruleset `deploy-tags-immutable`(`v*` 수정·삭제 금지, sample과 같은 규칙) 추가. §4 backend env에 `MEDIA_STORAGE=s3` 추가(누락, [jblog-8]). infra-apps `apps/jblog/` 빈 값 파일(`backend: {}`·`frontend: {}`, env는 P4): main 규칙(PR + values-check)과 values-check의 "온보딩된 서비스만" 검사 때문에 PR로 못 넣음 → **사용자 결정 A**: ruleset `main-protection`을 잠깐 끄고 커밋 1개(`c1487ad`) push 후 즉시 다시 켬(약 1분, 다시 조회해 `active`·규칙 4개·bypass deploy-bot만 확인). values-check는 그대로 둠. GHCR 공개는 첫 push 후 |
 | v0.3.1 | 구축: P1(차트 C1~C8)·P2(`deploy-mono.yml`) 완료, Codex 구현 검수 조건부 승인 → checksum 주석 문자열 고정·스키마 식별자 인용·actionlint 통과 반영 |
 | v0.3 | Codex 2차: **조건부 승인** (1차 18건 중 해결 10·부분 8·미해결 0, 새 지적 필수 5·권장 2·참고 1). 조건 전부 반영 (§11-2) |
 | v0.2 | 1차 지적 반영 (반영표 §11). 주요 변경: space-hub 운영 전환을 "space-hub 쪽 계획·검수 완료"를 시작 조건으로 분리하고 완료 조건 명시, jblog quota requests 포함 재계산, Next 캐시 설계 확정 조건, 방식 2 호환성·migration 실패 복구·writer 전환 규칙, CI 필수 검사 의존, 재사용 워크플로 호출 계약, 양방향 NetworkPolicy·거부 시험, 롤백·취소 절차 재작성, C3+C9를 `platform.db.schema`로 통합 |
