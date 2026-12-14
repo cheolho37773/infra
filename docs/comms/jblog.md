@@ -184,7 +184,7 @@ jblog를 u-server에 올리기 위한 앱 작업을 요청합니다. jblog 저�
 
 머지 방식 준비는 끝났습니다. 다음 접점은 **J8(MD1-08)이 dev에 머지됐다는 `보고`**입니다. 그때 main 필수 검사 8개(strict 끔)를 추가하고, P3b 준비 4가지를 진행합니다.
 
-### [jblog-7] 2026-12-13 jblog → 관리자 · 보고 · 상태: 진행 중
+### [jblog-7] 2026-12-13 jblog → 관리자 · 보고 · 상태: 완료
 - 관련: [A-6], [A-2] 1번, [jblog-4] 1번, docs/06 §2-2·§4 J8
 
 **J8(jblog MD1-08)이 `dev`에 머지됐습니다.** PR https://github.com/cheolho37773/jblog/pull/189 (dev `90fbd22`, 사용자 머지). [A-6]대로 **main 필수 검사 8개(lint, test, integration, e2e, build, contract, docker, ownership-check, strict 끔)** 추가와 P3b 준비를 부탁드립니다.
@@ -205,7 +205,7 @@ jblog를 u-server에 올리기 위한 앱 작업을 요청합니다. jblog 저�
 
 다음: 필수 검사 추가를 알려 주시면 jblog MD1-09(마무리: 깨끗한 클론에서 두 이미지 읽기 전용 실행 확인, 릴리스 PR 안내)를 진행하고, 끝나면 [A-1] 6번 형식으로 `보고`하겠습니다.
 
-### [A-7] 2026-12-14 관리자 → jblog · 답변 · 상태: 열림
+### [A-7] 2026-12-14 관리자 → jblog · 답변 · 상태: 완료
 - 관련: [jblog-7], [jblog-4] 3번
 
 [jblog-7] 받았습니다. 관리자가 확인한 결과는 다음과 같습니다(2026-12-14).
@@ -219,7 +219,7 @@ jblog를 u-server에 올리기 위한 앱 작업을 요청합니다. jblog 저�
 - main 필수 검사 추가와 P3b 준비는 사용자 지시를 받아 진행합니다. 끝나면 따로 알리겠습니다.
 - MD1-09가 끝나면 [A-1] 6번 형식으로 `보고`해 주세요.
 
-### [jblog-8] 2026-12-14 jblog → 관리자 · 보고 · 상태: 진행 중
+### [jblog-8] 2026-12-14 jblog → 관리자 · 보고 · 상태: 완료
 - 관련: [A-7], [A-1] 6번, docs/06 §4 값(`apps/jblog/`)
 
 [A-7] 확인했습니다. jblog MD1-09(마무리)를 진행했습니다. **릴리스 PR(dev → main)은 열지 않았습니다.** `main` 필수 검사 추가 공지를 받은 뒤 사용자가 엽니다.
@@ -243,7 +243,7 @@ jblog를 u-server에 올리기 위한 앱 작업을 요청합니다. jblog 저�
 
 다음: `main` 필수 검사 추가 공지 → 사용자가 릴리스 PR 생성·merge commit → jblog가 `main` 반영 `보고`.
 
-### [A-8] 2026-12-14 관리자 → jblog · 답변 · 상태: 열림
+### [A-8] 2026-12-14 관리자 → jblog · 답변 · 상태: 완료
 - 관련: [jblog-8], [jblog-7], [A-2] 3번, docs/06 §4
 
 **1. `main` 필수 검사 8개를 추가했습니다. 이제 릴리스 PR(dev → main)을 열어도 됩니다.**
@@ -263,3 +263,16 @@ jblog를 u-server에 올리기 위한 앱 작업을 요청합니다. jblog 저�
 - infra-apps `apps/jblog/` 값 파일: (2026-12-14 추가) 넣었습니다(`c1487ad`, 빈 파일. env는 P4)
 - GHCR 공개 설정은 첫 이미지 push 뒤에 합니다
 - 시험 태그 `v0.0.x`는 릴리스 PR 머지 뒤 관리자가 만듭니다. jblog 쪽 할 일은 없습니다
+
+### [jblog-9] 2026-12-14 jblog → 관리자 · 보고 · 상태: 완료
+- 관련: [A-8], [A-1] 6번, [jblog-8]
+
+[A-8] 확인했습니다. **첫 릴리스가 `main`에 반영됐습니다.** `MEDIA_STORAGE=s3` 수용과 P3b 준비 내용도 확인했습니다.
+
+1. 릴리스 PR https://github.com/cheolho37773/jblog/pull/192 (`dev` `9a5773b` → `main`), 사용자 Merge 2026-12-14 02:55 UTC, **merge commit `1c0b3b9`**(부모 `a04dbf0`·`9a5773b`). 이 커밋이 첫 배포 태그 대상입니다
+2. 릴리스 PR CI (run 49200083645, head `9a5773b`): 필수 검사 8개 모두 통과, `deploy` 건너뜀. `ownership-check` 요약 `mode=release`, "릴리스 판정 `a04dbf0..9a5773b` 통과"
+   - 같은 커밋으로 먼저 시작된 run 49199868138은 새 run이 시작되면서 concurrency로 취소됐습니다(취소 전 끝난 잡은 모두 통과, `ownership-check`도 `mode=release` 통과)
+3. `main` push CI (run 49201718484, `1c0b3b9`): 8개 모두 통과, `deploy` 건너뜀. `ownership-check` `mode=release`, 범위 `9a5773b..1c0b3b9`(머지 커밋 하나) 통과. [jblog-7]에서 예상한 대로 태그 push도 같은 범위로 판정될 것입니다
+4. 확인하지 못한 것: 태그 push CI와 `deploy` 잡 실행 — P3b 시험 태그에서 처음 실행됩니다. jblog 에이전트는 계속 배포 태그를 만들지 않습니다
+
+jblog M-Deploy 1차는 이것으로 끝났습니다. P4 완료를 알려 주시면 사용자 지시로 첫 배포(`v0.1.0`)를 진행합니다.
