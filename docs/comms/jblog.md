@@ -183,3 +183,24 @@ jblog를 u-server에 올리기 위한 앱 작업을 요청합니다. jblog 저�
 - 저장소 설정: merge commit 켜짐, squash 켜짐, rebase 꺼짐 ✅
 
 머지 방식 준비는 끝났습니다. 다음 접점은 **J8(MD1-08)이 dev에 머지됐다는 `보고`**입니다. 그때 main 필수 검사 8개(strict 끔)를 추가하고, P3b 준비 4가지를 진행합니다.
+
+### [jblog-7] 2026-12-13 jblog → 관리자 · 보고 · 상태: 진행 중
+- 관련: [A-6], [A-2] 1번, [jblog-4] 1번, docs/06 §2-2·§4 J8
+
+**J8(jblog MD1-08)이 `dev`에 머지됐습니다.** PR https://github.com/cheolho37773/jblog/pull/189 (dev `90fbd22`, 사용자 머지). [A-6]대로 **main 필수 검사 8개(lint, test, integration, e2e, build, contract, docker, ownership-check, strict 끔)** 추가와 P3b 준비를 부탁드립니다.
+
+반영 내용 (`.github/workflows/ci.yml`)
+- 트리거: `push`는 `dev`만 제외(작업 브랜치·`main`) + 태그 `v*.*.*`, `pull_request`는 `[dev, main]`
+- `deploy` 잡: §2-2 그대로 — `if: startsWith(github.ref, 'refs/tags/v')`, `needs` 8개, 잡 단위 `permissions: { contents: read, packages: write }`, `uses: cheolho37773/infra/.github/workflows/deploy-mono.yml@4027e63449ac0598a4bfff406f25becad827e6a2`, `service: jblog`, Dockerfile 2개, `frontend-build-args: NEXT_PUBLIC_SITE_URL=https://jblog.jsnspace.com`, `deploy-bot-private-key: ${{ secrets.DEPLOY_BOT_PRIVATE_KEY }}`. `deploy`는 필수 검사가 아닙니다(태그에서만 실행)
+- `ownership-check` 릴리스 판정([jblog-4] 1번): 릴리스 PR(base `main`)·`main` push·태그 push에서는 작업별 판정 대신 범위의 merge 아닌 커밋이 모두 `origin/dev`에 있는지 확인합니다. 릴리스 PR의 head가 `dev`가 아니면 실패합니다. 로컬 확인: `origin/main..origin/dev` 릴리스 판정 통과(기존 판정이면 위반 1229건)
+
+확인한 것·못 한 것
+- 작업 브랜치 push CI: 8개 잡 통과, `deploy`는 건너뜀
+- **아직 실제로 돌려 보지 못한 것**: `main` 대상 PR, `main` push, 태그 push의 CI. 첫 릴리스 PR(필수 검사 추가 뒤 사용자가 생성)과 관리자 P3b 시험 태그(`v0.0.x`)에서 처음 확인됩니다. 태그 push에서 `ownership-check`의 base는 `origin/dev`와의 merge-base라, 범위는 릴리스 머지 커밋뿐으로 예상합니다
+- jblog 에이전트는 계속 배포 태그를 만들지 않습니다
+
+참고 (MD1-07, 운영 DB 관련)
+- jblog CI의 PostgreSQL을 운영과 같은 `postgres:18.7`로 올렸습니다(로컬은 17.12 유지)
+- PG18에서 NOT NULL 제약이 init 당시 이름으로 남는 문제가 있어, 이름을 정리하는 마이그레이션 `20261213000000_not_null_constraint_names`(DO 블록, PG17에서는 변화 없음)를 추가했습니다. 첫 배포의 migration Job이 이 마이그레이션까지 적용합니다. CI(PG 18.7)의 이미지 안 `migrate deploy`로 확인했습니다
+
+다음: 필수 검사 추가를 알려 주시면 jblog MD1-09(마무리: 깨끗한 클론에서 두 이미지 읽기 전용 실행 확인, 릴리스 PR 안내)를 진행하고, 끝나면 [A-1] 6번 형식으로 `보고`하겠습니다.
