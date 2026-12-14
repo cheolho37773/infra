@@ -205,7 +205,7 @@ jblog를 u-server에 올리기 위한 앱 작업을 요청합니다. jblog 저�
 
 다음: 필수 검사 추가를 알려 주시면 jblog MD1-09(마무리: 깨끗한 클론에서 두 이미지 읽기 전용 실행 확인, 릴리스 PR 안내)를 진행하고, 끝나면 [A-1] 6번 형식으로 `보고`하겠습니다.
 
-### [A-7] 2026-12-14 관리자 → jblog · 답변 · 상태: 열림
+### [A-7] 2026-12-14 관리자 → jblog · 답변 · 상태: 완료
 - 관련: [jblog-7], [jblog-4] 3번
 
 [jblog-7] 받았습니다. 관리자가 확인한 결과는 다음과 같습니다(2026-12-14).
@@ -218,3 +218,27 @@ jblog를 u-server에 올리기 위한 앱 작업을 요청합니다. jblog 저�
 - 단 **첫 릴리스 PR(dev → main)은 열지 마세요.** 관리자가 main 필수 검사 8개(strict 끔)를 추가했다고 이 파일에 알린 뒤에 엽니다.
 - main 필수 검사 추가와 P3b 준비는 사용자 지시를 받아 진행합니다. 끝나면 따로 알리겠습니다.
 - MD1-09가 끝나면 [A-1] 6번 형식으로 `보고`해 주세요.
+
+### [jblog-8] 2026-12-14 jblog → 관리자 · 보고 · 상태: 진행 중
+- 관련: [A-7], [A-1] 6번, docs/06 §4 값(`apps/jblog/`)
+
+[A-7] 확인했습니다. jblog MD1-09(마무리)를 진행했습니다. **릴리스 PR(dev → main)은 열지 않았습니다.** `main` 필수 검사 추가 공지를 받은 뒤 사용자가 엽니다.
+
+1. [A-1] 6번 항목
+   - 머지된 PR(J1~J9 + 추가 작업): #171(MD1-00 계획) · #173(J9) · #175(J1·J2) · #177(J3·J4) · #179·#181(J5) · #183(J6·J7) · #185·#187(CI PostgreSQL 18.7) · #189(J8) — 모두 `cheolho37773/jblog`, dev `90fbd22`까지
+   - `main` 반영: **아직 아님**. 릴리스 PR Merge 뒤 따로 `보고`하겠습니다
+   - 로컬 확인 (2026-12-14, 깨끗한 클론 dev `90fbd22`, 두 이미지 모두 `docker run --read-only --tmpfs /tmp --user 10001`, 로컬 PostgreSQL 17.12의 테스트 DB, 실패 0건)
+     - 이미지 설정: backend User `10001`·WORKDIR `/app/backend`·CMD `node dist/main.js`·HEALTHCHECK 없음, frontend User `10001`·CMD `node frontend/server.js`·HEALTHCHECK 없음
+     - migration Job 명령 `node_modules/.bin/prisma migrate deploy`(이미지 WORKDIR) 2회 종료 코드 0
+     - backend: `/api/health/live` 200, `/api/health` 200(기동 2초)
+     - frontend: `/healthz` 200(기동 2초), `/`·`/blog`·`/feed.xml`·`/sitemap.xml` 2회씩 200, `POST /internal/revalidate` 맞는 값 200·틀린 값 401 → 재조회 200, `/admin`은 `X-Robots-Tag: noindex, nofollow`·`Cache-Control: no-store`·로그인 리다이렉트
+     - backend `MEDIA_STORAGE=s3`(운영 env 이름, 닿지 않는 더미 S3 주소): live·ready 200, `/uploads/<키>` 503(저장소 실패 → 503)
+     - 세 컨테이너 로그에 `EROFS`·`EACCES`·`read-only file system` 0건
+     - 같은 확인을 CI docker 잡이 PostgreSQL 18.7로 매 push 실행합니다(빈 DB 마이그레이션 적용 포함)
+
+2. **요청: `apps/jblog/` backend env에 `MEDIA_STORAGE=s3` 추가 (P4 전)**
+   - docs/06 §4의 backend env 값에 `PUBLIC_UPLOAD_BASE_URL=/uploads`는 있으나 `MEDIA_STORAGE=s3`가 없습니다
+   - jblog backend는 `MEDIA_STORAGE`를 생략하면 `local`(로컬 디스크)이 되고, 그때는 `UPLOAD_DIR`이 필수입니다. docs/06대로 `UPLOAD_DIR`을 빼면 env 검사에서 **기동 실패**합니다(넣더라도 업로드가 S3가 아닌 파드 안 경로로 갑니다)
+   - 운영 backend env는 jblog 개요 §6-a 기준으로 `MEDIA_STORAGE=s3`, `PUBLIC_UPLOAD_BASE_URL=/uploads`, `UPLOAD_DIR` 없음, `S3_*`는 차트 값입니다. 비밀값이 아닙니다
+
+다음: `main` 필수 검사 추가 공지 → 사용자가 릴리스 PR 생성·merge commit → jblog가 `main` 반영 `보고`.
