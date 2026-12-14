@@ -70,6 +70,7 @@
 | 2026-12-10 | UptimeRobot 외부 감시 **보류**: 지금은 sample뿐. 실제 사용자가 있는 첫 서비스 공개 때 설정 (그전까지 외부 접속 장애는 heartbeat로 잡히지 않음 → 수용) |
 | 2026-12-10 | 시험 ⑩ 나머지(GHCR 인증·버전 비교 오류 주입) **보류**: 배포 후 확인 절차로 대체, 실데이터 서비스 전 또는 워크플로 수정 시 실시 |
 | 2026-12-11 | 첫 실서비스 **jblog·space-hub** 온보딩 계획([06](06-onboarding-jblog-space-hub.md)) Codex 2회(반려 → 조건부 승인). **배포 방식 2종**: 분리형(기존) + 한 저장소형(태그 1개로 backend·frontend, infra 재사용 워크플로). 사용자 결정 U1~U7 추천안 확정: 주소 `jblog.`·`space-hub.jsnspace.com`, jblog는 dev→main 릴리스 PR 후 태그, **실데이터·공개는 백업 단계 11 후**, backend만 공인 IP 443 허용, space-hub 에이전트 DB 조회 계정 없음, svc-sample 유지, jblog의 PR 머지 금지 규칙은 jblog 저장소에만 적용 |
+| 2026-12-14 | jblog P3b 준비(사용자 지시): `main` 필수 검사 8개(strict 끔), deploy-bot 변수·시크릿, 태그 ruleset 적용. [06](06-onboarding-jblog-space-hub.md) §4 backend env에 `MEDIA_STORAGE=s3` 추가(jblog 요청 수용) |
 | 2026-12-11 | 관리자 ↔ 에이전트 소통 폴더 `docs/comms/` (공개 저장소라 비밀값·개인정보 금지). 에이전트 거부 규칙을 1_infra 최상위 경로별로 나누고 `docs/comms/<svc>.md`만 수정 허용, 커밋은 관리자가 검토 후 |
 | 2026-12-11 | 관리자용 `CLAUDE.md` 추가 (작업 규칙·접근 방법·구축 함정) |
 | 2026-12-09 | 호스트 맥 재부팅 시험 통과 (UTM LaunchAgent, log-proxy DNS 수정) |
