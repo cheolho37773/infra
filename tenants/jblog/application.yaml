@@ -1,5 +1,5 @@
 # jblog 서비스 (방식 2, docs/06): 관리자 차트(infra) + 에이전트 값(infra-apps). valuesObject(관리자 고정값)가 값 파일보다 우선
-# mode: recovery = Secret·PostgreSQL·log-proxy만 (앱 0, migration·Ingress 없음). v0.1.0 반영 확인 후 normal (docs/06-2 S8)
+# mode: v0.1.0 반영 확인 후 recovery → normal (docs/06-2 S8, 2026-12-16). recovery = Secret·PostgreSQL·log-proxy만
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata: { name: svc-jblog, namespace: argocd }
@@ -20,7 +20,7 @@ spec:
         valuesObject:
           platform:
             service: jblog
-            mode: recovery
+            mode: normal
             host: jblog.jsnspace.com
             dbStorage: 5Gi
             maxUploadMiB: 12          # 앱 한도 10MB + multipart 여유
