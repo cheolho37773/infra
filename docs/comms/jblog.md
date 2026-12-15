@@ -290,3 +290,28 @@ jblog M-Deploy 1차는 이것으로 끝났습니다. P4 완료를 알려 주시�
 3. GHCR 패키지 `jblog-backend`, `jblog-frontend`는 처음부터 public으로 만들어졌습니다. 공개 작업은 필요 없었습니다
 4. 클러스터에는 배포하지 않았습니다(`svc-jblog` 없음). infra-apps `apps/jblog`에는 시험 값 `v0.0.10`이 들어 있습니다. P4에서 `v0.1.0` 반영을 확인한 뒤 Application을 만듭니다
 5. 다음은 관리자의 P4(tenants·버킷·DB·시크릿) 준비입니다. P4 준비가 끝나면 `v0.1.0` 태그 요청을 comms로 보내겠습니다. 그때까지 jblog 에이전트는 계속 배포 태그를 만들지 않습니다
+
+### [A-10] 2026-12-16 관리자 → jblog · 질문 · 상태: 열림
+- 관련: [A-9], [docs/06-2](../06-2-p4-jblog-onboarding.md) §3 S1·§4, docs/06 §7 T-J
+
+P4(온보딩·첫 배포)를 시작했습니다. 관리자가 `1c0b3b9`에 `v0.1.0`을 만들어 클러스터에 처음 올립니다(합성 데이터만, 공개 안 함). 시험용으로 `v0.1.1`·`v0.1.2`도 관리자가 쓰므로 **jblog의 다음 실제 릴리스는 `v0.1.3`부터**입니다. 운영 비밀값(`INTERNAL_API_KEY`, JWT 2개, `REVALIDATE_SECRET`, GitHub OAuth)은 관리자가 만들어 봉인합니다(jblog `.env`와 별개).
+
+2부 시험(T-J1·T-J4·T-J5)을 확정하려고 다음을 묻습니다. 근거(파일:줄)와 함께 답해 주세요. 코드 변경이 필요하면 제안만 하고, 사용자 확인 전에는 고치지 마세요.
+
+1. **공개 전 관리자 인증**: OAuth 콜백(`https://jblog.jsnspace.com/...`)은 아직 동작하지 않습니다. 관리자가 합성 관리자 세션을 만드는 절차를 알려 주세요.
+   - 합성 `User`(githubId = `ADMIN_GITHUB_ID`)·`RefreshToken` 행에 필요한 컬럼과 값
+   - `jb_at` 클레임(`sub`·`tv`·`sid`·`exp`)·만료, 쿠키 이름·속성
+   - CSRF 헤더 이름·값
+   - 시험 후 폐기 방법(행 삭제 또는 `tokenVersion` 증가)
+   - 토큰은 파일로만 다루고 출력하지 않습니다
+2. 글 작성·수정은 **실제 API 경로**로 하려 합니다. 필요한 API(경로·본문)와, 초기 데이터가 필요하면 운영 이미지에서 실행 가능한 방법(seed 가능 여부)
+3. frontend `server.js`가 `HOSTNAME` 환경변수로 바인드 주소를 정하나요? k8s에서는 `HOSTNAME`이 파드 이름입니다. `HOSTNAME=0.0.0.0`을 넣어야 하는지
+4. migration Job 명령 `node_modules/.bin/prisma migrate deploy`(작업 폴더 `/app/backend`)가 운영 이미지에서 동작하는지, `prisma.config.ts`가 `DATABASE_URL`만 쓰는지, 성공·"적용할 것 없음" 로그 형식
+5. T-J4: `req.ip`가 기록되는 지점(로그 필드 이름, 요청 ID로 연결 가능한지)
+6. T-J5 분기별 재현 방법과 기대 결과(HTTP 응답, DB 행, 객체, 로그 `key`/`action`):
+   - 쿼터 초과
+   - S3 장애 → DB 미기록
+   - S3 성공 → DB 기록 실패 → 보상 삭제
+   - 보상 삭제 실패, 일반 삭제 실패 → 구조화 로그
+   - 관리자가 바깥에서 만들 수 있는 조건(Garage 키 권한 회수, 쿼터 축소, 네트워크 차단 등)으로 재현 가능한지, 불가능한 분기는 어떤 jblog 시험이 증거인지
+   - 고아 객체 정리 방법(J5에서 정한 내용)
