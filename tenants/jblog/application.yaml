@@ -1,0 +1,44 @@
+# jblog 서비스 (방식 2, docs/06): 관리자 차트(infra) + 에이전트 값(infra-apps). valuesObject(관리자 고정값)가 값 파일보다 우선
+# mode: recovery = Secret·PostgreSQL·log-proxy만 (앱 0, migration·Ingress 없음). v0.1.0 반영 확인 후 normal (docs/06-2 S8)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: { name: svc-jblog, namespace: argocd }
+spec:
+  project: svc-jblog
+  destination: { server: https://kubernetes.default.svc, namespace: svc-jblog }
+  sources:
+    - repoURL: https://github.com/cheolho37773/infra.git
+      targetRevision: main
+      path: charts/service
+      helm:
+        releaseName: jblog
+        valueFiles:
+          - $apps/apps/jblog/frontend.yaml
+          - $apps/apps/jblog/backend.yaml
+          - $apps/apps/jblog/app-secret.yaml
+        ignoreMissingValueFiles: false
+        valuesObject:
+          platform:
+            service: jblog
+            mode: recovery
+            host: jblog.jsnspace.com
+            dbStorage: 5Gi
+            maxUploadMiB: 12          # 앱 한도 10MB + multipart 여유
+            ingress:
+              backendPaths: [/api, /uploads]
+            frontend:
+              repository: ghcr.io/cheolho37773/jblog-frontend
+              ssr: true
+              probePath: /healthz
+            backend:
+              repository: ghcr.io/cheolho37773/jblog-backend
+              runtime: node
+              probes: { live: /api/health/live, ready: /api/health }
+              migration:
+                enabled: true
+                command: ["node_modules/.bin/prisma", "migrate", "deploy"]
+    - repoURL: https://github.com/cheolho37773/infra-apps.git
+      targetRevision: main
+      ref: apps
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
