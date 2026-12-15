@@ -1,4 +1,4 @@
-# P3b 워크플로 시험 절차서 (v0.4, 2026-12-15)
+# P3b 워크플로 시험 절차서 (v0.4, 2026-12-15) — **실행 완료 (§8)**
 
 근거: docs/06 §2-2·§6·§7(T-M), `.github/workflows/deploy-mono.yml`(jblog 고정 SHA `4027e63`), jblog `ci.yml`(main `1c0b3b9`), docs/01 §20(sample 단계 9 ⑩ 보류 기록).
 v0.1 → Codex 1차 **조건부 승인**(필수 7, 권장 2, 참고 1) → v0.2 → Codex 2차 **조건부 승인**(1차 해결 6·부분 4, 새 필수 5·권장 1) → v0.3 → Codex 3차 **조건부 승인**(2차 해결 3·부분 3, 새 필수 3·권장 2) → v0.4 반영(§7-3) → Codex 4차 **승인**(권장 2: setup 실패 즉시 중단, B4' 기대 결과 → 반영).
@@ -155,3 +155,36 @@ gh secret set DEPLOY_BOT_PRIVATE_KEY -R cheolho37773/jblog < ~/.infra-secrets/de
 | 3 | 필수 | 상위 계획 실제 반영 | docs/06 §6 P3b·P4 행 수정(작업 사본, 실행 전 커밋) |
 | 4 | 권장 | 최근≠최고 이력, 다른 서비스 제목이 같은 경로 | L1-2d·2e, L1-4 |
 | 5 | 권장 | 준비 실패 즉시 중단, 실행 명령 | `set -euo pipefail` 후 해제, §4 실행 명령 |
+
+## 8. 실행 결과 (2026-12-15 15:41~17:02 UTC, 사용자 지시)
+
+절차서 커밋 `402ebd8` 뒤 실행. 태그는 모두 원격에만 생성(`git push origin <SHA>:refs/tags/<v>`, jblog 작업 폴더 미변경).
+
+| 순서 | 태그 / run | 결과 | 증거 |
+|---|---|---|---|
+| A0 | — | ✅ | svc-sample Synced/Healthy, svc-jblog NotFound, 키 파일 600·읽기 가능 |
+| A1 | v0.0.1 / 49566020614 | ✅ | 검사 8개 통과(`mode=release`, base `9a5773b`), deploy success, 이미지 2개 revision `1c0b3b9`, `3cb9ace deploy(jblog): v0.0.1`(digest 일치), svc-jblog NotFound |
+| A2 | 49566020614 attempt 2 (전체) | ✅ | 검사 8개 재통과, 두 이미지 "빌드 생략", "역대 최고 버전(v0.0.1) 이하", HEAD `3cb9ace` 그대로 |
+| A3 | — | 기록 | 두 패키지 **이미 public**, Inherit access 체크, jblog 역할 admin, 연결 저장소 jblog |
+| B1 | v0.0.2 / 49572121902 (커밋 `4a1bdd5`, 태그만) | ✅ | ownership-check failure("origin/dev에 없는 커밋"), deploy **skipped**, 이미지·커밋 없음. 첫 push는 원인 표시 없이 실패 → 같은 명령 재시도로 생성 |
+| B2 | v0.0.3 / 49575254059 | ✅ | 이미지 2개 push 후 `create-github-app-token` failure, infra-apps 불변 |
+| B2' | 49575254059 attempt 2 (`--failed`) | ✅ | 원래 키 복구(exit 0, 15:38:53Z) → 두 이미지 "빌드 생략", `a8f5e66 deploy(jblog): v0.0.3`. 키 복구 증거 |
+| B3 | v0.0.4 / 49579033894 | ✅ | frontend 상속 해제·Read → 조회 통과, backend push(`32b895…`), frontend `denied: permission_denied: write_package` failure, Trivy·토큰·반영 미실행, infra-apps 불변 |
+| B3' | 49579033894 attempt 2 (`--failed`) | ✅ | 상속 재체크(admin) → backend "빌드 생략", frontend만 빌드, `e10f8d5 deploy(jblog): v0.0.4` |
+| B4 | (v0.0.5 미사용) | **보류 — 대체 검증 승인 필요** | 패키지가 이미 public(상속)이라 private 전제 불가(공개는 되돌릴 수 없음). 참고 증거: 하니스 L2-4(unauthorized·denied·기타 오류 → "레지스트리 조회 실패" exit 1) |
+| L | 로컬 | ✅ | 57/57, 결함 주입 사본 21 실패 |
+| C1 | v0.0.6 / 49585019755, v0.0.7 / 49585020170 | ✅ (경합 **미재현**) | v0.0.7 deploy 16:19:04~16:21:34 반영 `ed97263`, v0.0.6 검사가 16:24:57에 끝나 deploy 16:24:59~ "이하(v0.0.7)" 스킵. 겹침 없음 → 최종 값만 판정 |
+| C2 | v0.0.8 / 49589628516, v0.0.9 / 49589628742, v0.0.10 / 49589629049 | ✅ (경합 **재현**) | v0.0.10 deploy 실행 중(16:39:28~16:42:22) v0.0.8 대기 → v0.0.9 도착으로 v0.0.8 취소("Canceling since a higher priority waiting request for deploy-jblog exists", 16:39:52). v0.0.10 반영 `e1f3b1c`, v0.0.9 "이하" 스킵. v0.0.8 `--failed` 재실행(attempt 2) → "이하(v0.0.10)" 스킵. 최종 v0.0.10 |
+| C3 | 49575254059 attempt 3 (전체) | ✅ | 검사 8개 재통과, 두 이미지 "빌드 생략", "역대 최고 버전(v0.0.10) 이하", 새 커밋 없음 |
+| D | — | ✅ | 두 패키지 public(원래부터), frontend 상속·admin 원복(사용자 확인), backend 미변경, 시크릿 원래 키(B2'로 확인), svc-sample Synced/Healthy, svc-jblog NotFound |
+
+**시험 판정**: T-M1(태그 CI)·2·4①·5·5b·7(①②③)·8(deploy-bot 키, GHCR 쓰기 인증, 버전 비교는 하니스)·T-M3 플랫폼 부분 **통과**. T-M7④·8(GHCR 읽기 인증) = B4 **보류**. T-M6 = 부분 증거(B3 + L4b) → **사용자 대체 검증 승인 대기**. T-M4②·T-M12 → P4 게이트(docs/06 §6).
+
+**남은 상태**
+- jblog 태그 v0.0.1~v0.0.10(영구). v0.0.2 → 커밋 `4a1bdd5`(어느 브랜치에도 없음), v0.0.5 → 없음(미사용 번호, 태그 미생성).
+- GHCR 이미지: v0.0.1·3·4·6·7·8·9·10 각 2개(v0.0.2·v0.0.5 없음).
+- infra-apps `apps/jblog/*.yaml` = v0.0.10 (backend `sha256:e6e611a2…`, frontend `sha256:6e603dda…`). P4는 `v0.1.0` 반영 확인 뒤 tenants 추가.
+
+**실행 중 발견**
+- zsh에서 `$S:refs/...`의 `:r`이 수식어로 해석돼 push 실패(원격 변화 없음) → `"${S}:refs/..."`로 씀. macOS bash 3.2는 연관 배열 없음.
+- GHCR 패키지는 공개 저장소에서 Actions(GITHUB_TOKEN)로 처음 push하면 저장소 권한을 상속하고 **public으로 생성**됨(docs/06 "GHCR 공개는 첫 push 후" 작업 불필요).

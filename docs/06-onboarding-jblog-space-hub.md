@@ -6,6 +6,7 @@
 | 버전 | 내용 |
 |---|---|
 | v0.1 | 초안. Codex 1차: **반려** (필수 10, 권장 6, 참고 2) |
+| v0.3.3 | 구축(2026-12-15): **P3b 워크플로 시험 실행**([06-1](06-1-p3b-test-procedure.md) §8, 절차서 Codex 4차 승인). 태그 v0.0.1~v0.0.10, T-M1·2·4①·5·5b·7·8 통과(C2에서 대기 실행 취소 재현·rerun 복구). B4(GHCR 읽기 거부)는 패키지가 이미 public이라 보류, T-M6은 부분 증거 → 사용자 대체 검증 승인 대기. GHCR 패키지는 첫 push 때 public으로 생성됨(공개 작업 불필요). infra-apps `apps/jblog` = v0.0.10 → P4는 `v0.1.0` 반영 뒤 tenants 추가 |
 | v0.3.2 | 구축(2026-12-14): **P3b 준비 일부.** jblog `main 보호`에 필수 검사 8개 추가(strict 끔, J8 dev 머지 후, [A-8]). jblog에 `DEPLOY_BOT_APP_ID`(변수)·`DEPLOY_BOT_PRIVATE_KEY`(시크릿) 등록, 태그 ruleset `deploy-tags-immutable`(`v*` 수정·삭제 금지, sample과 같은 규칙) 추가. §4 backend env에 `MEDIA_STORAGE=s3` 추가(누락, [jblog-8]). infra-apps `apps/jblog/` 빈 값 파일(`backend: {}`·`frontend: {}`, env는 P4): main 규칙(PR + values-check)과 values-check의 "온보딩된 서비스만" 검사 때문에 PR로 못 넣음 → **사용자 결정 A**: ruleset `main-protection`을 잠깐 끄고 커밋 1개(`c1487ad`) push 후 즉시 다시 켬(약 1분, 다시 조회해 `active`·규칙 4개·bypass deploy-bot만 확인). values-check는 그대로 둠. GHCR 공개는 첫 push 후 |
 | v0.3.1 | 구축: P1(차트 C1~C8)·P2(`deploy-mono.yml`) 완료, Codex 구현 검수 조건부 승인 → checksum 주석 문자열 고정·스키마 식별자 인용·actionlint 통과 반영 |
 | v0.3 | Codex 2차: **조건부 승인** (1차 18건 중 해결 10·부분 8·미해결 0, 새 지적 필수 5·권장 2·참고 1). 조건 전부 반영 (§11-2) |
