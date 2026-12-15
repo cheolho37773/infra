@@ -90,7 +90,7 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
 - 중첩 Claude 권한 우회 시험을 직접 실행하지 않는다.
 - 공개 중인 서비스에는 `kubectl scale`로 롤백하지 않는다. 먼저 터널 route를 내려 공개를 종료한다(docs/05 §9).
 
-## 현재 상태 (2026-12-11)
+## 현재 상태 (2026-12-16)
 
 - 단계 0~10과 단계 6을 마쳤다(A안 v4.0).
   - 도메인 `jsnspace.com`, 원격 관리 터널 `u-server`.
@@ -100,4 +100,4 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
   - UptimeRobot: 첫 실사용자 서비스 공개 때
   - 에이전트 토큰 갱신: 2027-01-09 전, `bootstrap/renew-agent-kubeconfig.sh`
   - argocd egress 제한
-- 진행 중: `docs/06` jblog·space-hub 온보딩 계획(Codex 검수 단계)
+- 진행 중: `docs/06` jblog 온보딩. P3b 완료, **P4 1부 완료(2026-12-16)**: svc-jblog `v0.1.0` 실행 중(비공개, 합성 데이터만). 다음은 2부([06-2](docs/06-2-p4-jblog-onboarding.md), jblog 답변 반영 후 재검수) → P4b → P5 백업

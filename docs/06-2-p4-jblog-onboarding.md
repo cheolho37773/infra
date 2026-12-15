@@ -1,4 +1,4 @@
-# P4 jblog 온보딩 실행 계획 (v0.6, 2026-12-16) — 1부 Codex 승인, 사용자 지시 대기
+# P4 jblog 온보딩 실행 계획 (v0.6, 2026-12-16) — **1부 실행 완료(§10)**, 2부는 jblog 답변([jblog-10]) 반영 후 재검수
 
 근거: docs/06 §2-3·§3-2·§4·§6 P4·§7(T-M·T-J)·§8·§10, [06-1](06-1-p3b-test-procedure.md) §3(P4 게이트)·§8(P3b 결과), docs/01 §9-4·§16, docs/04 §3-3, 차트 `charts/service`(main), `deploy-mono.yml`(jblog 고정 `4027e63`), jblog main `1c0b3b9`.
 v0.1 → Codex 1차 **반려**(필수 12, 권장 2, 참고 1) → v0.2 반영(§9) → Codex 2차 **반려**(1차 해결 10·부분 5, 새 필수 5·권장 1. 2단계 승인 구조는 인정, 1부는 N1·N2 보완 필요) → v0.3 반영(§9-2) → Codex 3차 **반려**(N2·4·5·6 해결, N1·3 부분, 새 필수 N7·N8·N9) → v0.4 반영(§9-3) → Codex 4차 **반려**(N8·N9 해결, N7 부분 → 새 필수 N10, 권장 N11) → v0.5 반영(§9-4) → Codex 5차 **반려**(N11 해결, N10 부분 → 새 필수 N12) → v0.6 반영(§9-5) → Codex 6차 **1부 승인**(2부는 T-J1·4·5 세부 확정 후 재검수, 권장 N13 → 반영).
@@ -330,3 +330,22 @@ valuesObject:
 |---|---|---|---|
 | N12 | 필수 | autosync 중지 방식 미고정(UI는 `enabled: false` 잔존) | §5 "autosync 중지": 중지 전 syncPolicy 저장, 루트 → 부모 → 자식 순 JSON Patch `remove /spec/syncPolicy/automated`, 필드 부재 확인, UI 토글 금지·잔여 정규화. "autosync 복원": 루트만 저장 값으로 patch → 부모·자식 Git 정의 복원, 세 앱 정책이 저장 값과 같은지·10분 제한. E6에 live 정책 기록(루트 prune true ≠ Git false, 기존 불일치 보고) |
 | N13 | 권장 | 이미 꺼진 상태 저장 시 복원 목표 | 중지 ①에 "복원 목표" 구분(저장 값에 `enabled: false`·automated 없음이면 E6·Git 정의), 확인은 복원 목표와 비교 |
+
+## 10. 1부 실행 기록 (2026-12-16, 사용자 지시)
+
+| 단계 | 결과 | 근거 |
+|---|---|---|
+| E1~E6 | ✅ | node Ready 3.5Gi/11Gi, 앱 전부 Synced/Healthy, Garage `sample-media`만, jblog main `1c0b3b9`·`d5375ae` dev에만 있음, infra-apps v0.0.10, syncPolicy E6과 같음 |
+| S1 | 질문 [A-10] 전송(`eb0a54a`), jblog 상태 "진행 중" | 3번(HOSTNAME)은 관리자가 직접 확인: Next 16.4.6 standalone `server.js`가 `process.env.HOSTNAME \|\| '0.0.0.0'`로 바인드 → frontend env `HOSTNAME=0.0.0.0` |
+| S2 | ✅ | `bootstrap/onboard-secrets.sh` 새로 작성. `jblog.env` 8키(DB 4, S3 4), Garage `jblog-media` 쿼터 5.0GiB·키 `jblog-media-rw`(RW)·`-ro`(R). `jblog-app.env` 6키(무작위 4, GitHub OAuth 2 — 사용자가 클립보드로 전달, ID 20자·Secret 40자). 봉인 4개(strict, svc-jblog), 평문 검사 "없음" |
+| S3 | ✅ | `/srv/db/jblog` `drwxrws--- 999`(사용자 실행) |
+| S4 | ✅ `ca10274` | 커밋 전 helm 렌더링(recovery: 앱 replicas 0·Job·Ingress 없음 / normal: Job·Ingress `/api`·`/uploads`·`/`), ns·PV 서버 dry-run, 나머지 client. push 뒤 `tenants` Synced/Healthy, NetworkPolicy 12·quota·LimitRange·RBAC·Secret 2·PV Available. `svc-jblog`는 처음 "project 없음"(AppProject 생성 순서, refresh 후 해소) → ComparisonError(app-secret.yaml 없음, 예상) |
+| S5 | ✅ infra-apps PR #8 → `28387c1` | values-check pass, merge 후 svc-jblog Synced/Healthy(recovery): postgres·log-proxy Running, PVC Bound, Deployment 0/0, Job·Ingress 없음, SealedSecret 4개 gen=og=1 Synced, 역할 `jblog_app`·`jblog_owner`·`jblog_read`, DB owner `jblog_owner`. `ADMIN_GITHUB_ID`는 공개 숫자 ID |
+| S6 | ✅ run 49669093335 | 검사 8개 통과 → deploy → `a8bd4ad deploy(jblog): v0.1.0`(backend `sha256:d9177aef…`, frontend `sha256:de1bd0fe…`, GHCR digest 일치), env·size 유지(deploy-bot은 image만), recovery라 파드 없음 |
+| S6′ T-M4② | ✅ run 49671611507 attempt 2 | attempt 1: jblog `e2e` 시각 회귀(`/dev/markdown` 스크린샷) 실패로 deploy skipped → **판정 무효**(태그 검사 미도달). `--failed` 재실행에서 e2e 통과 → 검사 8개 success → deploy **"태그 검사(형식, main에 포함된 커밋인지)" failure**("main에 머지된 커밋에만 배포 태그를 달 수 있음"), 이후 단계 미실행, GHCR `v0.0.11` 없음, infra-apps HEAD `a8bd4ad` 그대로 |
+| S7 | ✅ | svc-sample Synced/Healthy, 노드 3.6Gi, quota 272Mi/2Gi(recovery) |
+| S8 T-M3 | ✅ `4091061` | live mode normal → sync Succeeded: Job `jblog-migrate` Complete(41초, "All migrations have been successfully applied."), `_prisma_migrations` 6개 모두 finished·rolled_back 없음, backend·frontend Ready·restart 0·이미지 digest = infra-apps, Ingress `/api`·`/uploads` → backend, `/` → frontend. NGINX 직접(Host 헤더) `/healthz`·`/api/health`·`/api/health/live`·`/` 200. 오류 로그 0, frontend 기동 로그 `Network: http://0.0.0.0:8080`. 사용량: backend 90Mi, frontend 54Mi, postgres 57Mi, quota requests 1040Mi/2Gi·limits 1824Mi/3Gi(§8 계산과 일치), 노드 3.9Gi/11Gi |
+
+**1부 완료(2026-12-16).** 발견: ① Next standalone `HOSTNAME` 바인드 → frontend env `HOSTNAME=0.0.0.0`(docs/01 §20-2 #26) ② 루트 앱 live `prune: true` ≠ Git `false`(#27, 보고만) ③ jblog e2e 시각 회귀가 같은 코드에서 한 번 실패(재실행 통과) → jblog에 공지.
+
+다음: [jblog-10] 답변으로 T-J1·T-J4·T-J5 세부를 확정한 v0.7 → Codex 재검수 → 사용자 지시 → 2부.

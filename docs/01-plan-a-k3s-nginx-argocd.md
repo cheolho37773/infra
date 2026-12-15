@@ -75,6 +75,12 @@
 | **결정 13** | 호스트 맥(500GB)은 **서버 전용**으로만 사용 (다른 용도 없음) → 호스트 저장소가 다른 파일로 차는 위험이 없음 |
 | **결정 20** | (2026-12-16) jblog P3b B4(GHCR **읽기** 권한 거부 시 워크플로 실패): 패키지가 첫 push 때 public으로 생성돼 private 전제를 만들 수 없음(공개는 되돌릴 수 없음) → 실환경 시험 **보류**, 로컬 하니스 L2-4(조회 인증 거부·기타 오류 → "레지스트리 조회 실패" exit 1)를 **대체 검증으로 승인**. 공개 이미지라 운영 중 읽기 권한 오류 가능성 낮음 ([06-1](06-1-p3b-test-procedure.md) §8) |
 | **결정 21** | (2026-12-16) jblog P3b T-M6(frontend 빌드 실패 시 값 미반영): main 커밋은 CI docker 잡을 통과해야 deploy가 돌아 진짜 빌드 실패를 만들 수 없음 → **부분 증거로 승인**: B3 실환경(backend 성공 후 frontend 단계 실패 → infra-apps 불변) + 하니스 L4b(frontend digest 없음 → 반영 거부) ([06-1](06-1-p3b-test-procedure.md) §3·§8) |
+| **결정 22** | (2026-12-16) jblog 운영 GitHub OAuth App을 P4에서 등록(콜백 `https://jblog.jsnspace.com/api/auth/github/callback`), 값은 클립보드 → 스크립트 ([06-2](06-2-p4-jblog-onboarding.md) D1) |
+| **결정 23** | (2026-12-16) jblog 앱 비밀값 원본 = 관리자 맥 `~/.infra-secrets/jblog-app.env`(관리자 생성·봉인·회전, 에이전트는 요청). §9-4 "서비스 저장소 `.env`"의 예외 (D2) |
+| **결정 24** | (2026-12-16) 시험 값이 남은 서비스 온보딩은 `mode: recovery`로 먼저 만들고 첫 실버전 반영 확인 뒤 `normal` (D3) |
+| **결정 25** | (2026-12-16) P4를 P4a(코드 변경 없음)·P4b(jblog 시험 릴리스 필요: T-M9②·T-M11②)로 분리, **P4b 완료 = P4 완료 = P5 착수 조건** (D4) |
+| **결정 26** | (2026-12-16) 온보딩 통합 시험의 태그(`v0.1.0`, 시험 `v0.1.1`·`v0.1.2`, `v0.0.11`)는 관리자가 생성 (D5) |
+| **결정 27** | (2026-12-16) T-M12는 `v0.1.2` 배포 → revert → 새 태그 `v0.1.1` 반영 거부로 이력 기반 차단을 증명. jblog 다음 실제 릴리스는 `v0.1.3`부터 (D6) |
 | **결정 12** | **호스트 맥 잠자기 끄기는 보류**. 맥이 잠들면 VM도 멈춰 서비스, ArgoCD 동기화, heartbeat가 함께 멈춤 (2026-12-04 실제로 발생). 가용성 위험을 수용하고 감시 알림을 완화 (§13) |
 
 ## 2. 구성 요소
@@ -1110,6 +1116,8 @@ flowchart LR
 | 23 | 정상 배포 경로 시험 (사용자 에이전트, sample-frontend): `v0.6.0` 태그 배포 → env `GREETING` 변경 PR #6 → 롤백 PR #7(v0.5.0) 모두 `CLAUDE.md` 절차대로 성공, 작업 전 `auth whoami` 확인. 과잉 거부는 `gh api`(조회 용도) 1건 — 에이전트가 `git fetch`로 대체 | `gh api`는 `-X` 쓰기가 가능해 거부 유지. 결정 11 아래 에이전트 연결 완료 |
 | 25 | (단계 6) NetworkPolicy 변경은 기존 연결을 끊지 않음(conntrack), F5 telemetry 기본 켜짐, `X-Forwarded-Proto` 항상 `http`·XFF 앞쪽 위조 가능, cloudflared는 443 불필요 | 토큰 사고 시 파드 재시작, telemetry 끔, 앱 헤더 규칙(`agent/CLAUDE.service.md`), egress 7844만. 편차 #19는 ingress namespace 해소(argocd는 남음) ([05 §6-1](05-stage6-public-exposure.md)) |
 | 24 | (v3.9) 관리자 권한 축소 중 발견: `jason`이 `lxd` 그룹(+`lxd-installer.socket`) → sudo 없이 root 가능, Garage UID 1000 = `jason` → 미디어 데이터를 `jason`이 소유 | `lxd` 제외·설치 도구 제거, Garage UID/GID 10010(기존 객체 읽기·새 쓰기 확인). NOPASSWD 제거 후 `sudo -n true`·`sudo -i`·`ufw disable`·인자 붙은 `aa-status` 거부, 허용 3개만 통과, 사용자 비밀번호 sudo 확인(자동 복원 타이머 해제) |
+| 26 | (P4 jblog) Next standalone `server.js`가 `HOSTNAME`으로 바인드 → 컨테이너 `HOSTNAME`이 파드 이름이면 파드 IP에만 바인드(port-forward·localhost 실패) | jblog frontend env `HOSTNAME=0.0.0.0`(infra-apps). SSR frontend 공통 주의로 가이드 반영 예정 ([06-2](06-2-p4-jblog-onboarding.md) §10) |
+| 27 | (P4 사전 확인) 루트 앱 `platform` live syncPolicy `prune: true` ≠ Git `platform/argocd/root-app.yaml` `prune: false` | 기존 불일치, 이번에 바꾸지 않음. 어느 쪽에 맞출지 사용자 결정 대기 |
 
 ### 20-3. 남은 일
 - ⑩ 오류 주입 나머지 (GHCR 인증 오류, 버전 비교 오류): **보류** (2026-12-10 사용자 결정). 조용한 실패는 에이전트 배포 절차의 반영 커밋·새 파드 확인(`CLAUDE.md` 7~8단계)으로 잡음. 시험은 태그 번호를 소모하므로 **실데이터 서비스 도입 전 또는 배포 워크플로 수정 시** 실시. (참고 2026-12-15: 방식 2 `deploy-mono.yml`에서는 GHCR 쓰기 거부·deploy-bot 키 오류 실환경 확인, 버전 비교 오류는 로컬 하니스로 확인 — [06-1](06-1-p3b-test-procedure.md) §8. sample(방식 1) 보류는 그대로)

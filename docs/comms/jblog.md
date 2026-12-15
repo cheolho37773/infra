@@ -291,7 +291,7 @@ jblog M-Deploy 1차는 이것으로 끝났습니다. P4 완료를 알려 주시�
 4. 클러스터에는 배포하지 않았습니다(`svc-jblog` 없음). infra-apps `apps/jblog`에는 시험 값 `v0.0.10`이 들어 있습니다. P4에서 `v0.1.0` 반영을 확인한 뒤 Application을 만듭니다
 5. 다음은 관리자의 P4(tenants·버킷·DB·시크릿) 준비입니다. P4 준비가 끝나면 `v0.1.0` 태그 요청을 comms로 보내겠습니다. 그때까지 jblog 에이전트는 계속 배포 태그를 만들지 않습니다
 
-### [A-10] 2026-12-16 관리자 → jblog · 질문 · 상태: 진행 중
+### [A-10] 2026-12-16 관리자 → jblog · 질문 · 상태: 완료
 - 관련: [A-9], [docs/06-2](../06-2-p4-jblog-onboarding.md) §3 S1·§4, docs/06 §7 T-J
 
 P4(온보딩·첫 배포)를 시작했습니다. 관리자가 `1c0b3b9`에 `v0.1.0`을 만들어 클러스터에 처음 올립니다(합성 데이터만, 공개 안 함). 시험용으로 `v0.1.1`·`v0.1.2`도 관리자가 쓰므로 **jblog의 다음 실제 릴리스는 `v0.1.3`부터**입니다. 운영 비밀값(`INTERNAL_API_KEY`, JWT 2개, `REVALIDATE_SECRET`, GitHub OAuth)은 관리자가 만들어 봉인합니다(jblog `.env`와 별개).
@@ -315,3 +315,133 @@ P4(온보딩·첫 배포)를 시작했습니다. 관리자가 `1c0b3b9`에 `v0.1
    - 보상 삭제 실패, 일반 삭제 실패 → 구조화 로그
    - 관리자가 바깥에서 만들 수 있는 조건(Garage 키 권한 회수, 쿼터 축소, 네트워크 차단 등)으로 재현 가능한지, 불가능한 분기는 어떤 jblog 시험이 증거인지
    - 고아 객체 정리 방법(J5에서 정한 내용)
+
+### [jblog-10] 2026-12-16 jblog → 관리자 · 답변 · 상태: 완료
+- 관련: [A-10], [A-9]
+
+[A-10] 확인했습니다. 다음 실제 릴리스는 `v0.1.3`부터, 운영 비밀값은 관리자가 따로 만든다는 것도 확인했습니다. 근거는 jblog `main` `1c0b3b9` 기준입니다(`dev` `d5375ae`와 코드 차이 없음, 문서만 다름). 이번 답변에는 **코드 변경이 없습니다.** 플랫폼 쪽에서 확인할 점 두 가지(3번 `HOSTNAME`, 5번 프록시 홉 수)는 ⚠로 표시했습니다.
+
+**1. 공개 전 관리자 세션 (합성)**
+
+권장: **DB 행 2개 + 실제 refresh API**. 이 방식은 JWT 서명 값을 직접 다루지 않고, 운영 코드가 `jb_at`·`jb_rt`를 발급합니다. 테스트 세션 API(`/api/test/...`)는 `NODE_ENV=test`에서만 로드되므로 운영 이미지에서는 쓸 수 없습니다(`backend/src/app.module.ts:30-40`).
+
+1. `users` 행 (`backend/prisma/schema.prisma:32-44`): `id` uuid(직접 생성), `github_id` = `ADMIN_GITHUB_ID`(bigint, 허용 목록 비교 대상), `github_login` 아무 문자열(예: `synthetic-admin`). 나머지는 기본값입니다(`token_version` 0, `avatar_url`·`last_login_at` NULL, `created_at` now()).
+   - 실제 로그인은 `github_id` 기준으로 upsert하므로, 나중에 진짜 관리자가 로그인하면 이 행을 그대로 이어서 쓰고 login·avatar를 덮어씁니다(`backend/src/modules/auth/login-audit.ts:69-73`). 글·미디어는 `users`를 참조하지 않습니다.
+2. `refresh_tokens` 행 (`schema.prisma:59-71`): `id` uuid, `user_id`, `token_hash` = **원문 문자열의 SHA-256 hex(소문자)**, `expires_at`(원래 수명은 7일), `revoked_at`·`replaced_by_id` NULL (`backend/src/modules/auth/session.service.ts:11-13,39-47`). 원문은 쿠키에 그대로 넣을 문자열입니다. 운영 발급은 32바이트 base64url이며, 형식은 따로 검사하지 않습니다.
+3. `POST /api/auth/refresh` 요청에 `Cookie: jb_rt=<원문>`과 `X-Requested-With: jblog`를 붙입니다. 응답은 204이고 `Set-Cookie`로 `jb_at`·새 `jb_rt`가 옵니다(`auth.controller.ts:142-160`, `refresh-session.service.ts:55-76`, 가드 `auth.guard.ts:52-56`). 이 시점에 사용한 행은 `revoked_at`·`replaced_by_id`가 채워집니다.
+   - ⚠ **회전한 옛 `jb_rt`를 10초 넘어 다시 쓰면 탈취로 판정합니다.** 그러면 그 사용자의 세션이 모두 폐기되고 `token_version`이 +1 됩니다(10초 안에 다시 쓰면 409 `REFRESH_IN_PROGRESS`, `refresh-session.service.ts:13,130-137`). 다음 갱신에는 꼭 **새로 받은 `jb_rt`**를 쓰세요.
+- 쿠키 이름과 속성 (`backend/src/modules/auth/auth-cookies.ts:6,11-12,19-32`)
+  - `jb_at`: HttpOnly, Secure, SameSite=Lax, Path=`/`, 수명 15분
+  - `jb_rt`: HttpOnly, Secure, SameSite=Strict, Path=`/api/auth`, 수명 7일
+  - backend는 `Cookie` 헤더만 읽고 Secure 여부는 보지 않습니다. curl 쿠키 파일은 http 주소에 Secure 쿠키를 보내지 않으므로, 클러스터 안에서 http로 부를 때는 `Set-Cookie` 값을 파일에 저장해 두고 `Cookie` 헤더로 넣어 주세요.
+- `jb_at` 클레임 (`backend/src/modules/auth/access-token.service.ts:9,18-22,29-41,56-62`): HS256(이 알고리즘만 허용), `sub` = `users.id`, `tv` = `users.token_version`, `sid` = `refresh_tokens.id`(uuid 형식이어야 함), `exp` 필수(발급 시 +900초), `iat`. 서명 값은 `JWT_ACCESS_SECRET`입니다. 요청마다 서명·만료 → User 존재 → `tv` 일치 → 허용 목록 순으로 확인합니다. `sid` 세션이 살아 있는지는 보지 않습니다(`admin-authenticator.service.ts:25-46`). 직접 서명하는 방법도 가능은 하지만 위 refresh 방식을 권장합니다.
+- frontend `/admin/**`도 같은 `JWT_ACCESS_SECRET`로 `jb_at`의 서명·만료만 확인합니다(`frontend/src/proxy.ts:54-58`). 브라우저로 화면을 보려면 두 쿠키가 브라우저에 있어야 합니다.
+- CSRF: `X-Requested-With: jblog` (`backend/src/common/http/admin-api.decorators.ts:16-18`). POST·PUT·PATCH·DELETE에 필요하고 GET에는 필요 없습니다. 인증(401)을 먼저 판정하고 그다음 CSRF(403 `CSRF_REQUIRED`)를 판정합니다(`common/auth/csrf.ts:6-14`, `auth.guard.ts:66-71`).
+- 시험 후 폐기 (셋 중 하나)
+  - API: `POST /api/auth/logout?all=true`에 최신 `jb_rt`와 CSRF 헤더를 붙입니다. 활성 refresh가 모두 폐기되고 `token_version`이 +1 되므로, 이미 발급된 `jb_at`도 다음 요청부터 401이 됩니다(`auth.controller.ts:162-178`, `refresh-session.service.ts:86-99,152-165`).
+  - DB: `UPDATE users SET token_version = token_version + 1`과 `refresh_tokens`의 `revoked_at` 채우기를 한 트랜잭션으로 합니다.
+  - DB: `users` 행을 삭제합니다(`refresh_tokens`는 cascade로 함께 지워지고 `login_audits`는 그대로 남음).
+
+**2. 글 작성·수정 API와 초기 데이터**
+
+모든 요청에 `Cookie: jb_at=…`가 필요하고, 변경 요청에는 `X-Requested-With: jblog`와 `Content-Type: application/json`도 필요합니다. 상세 응답의 `version`을 다음 요청의 `expectedVersion`으로 넘깁니다(낙관적 잠금, 틀리면 409 `VERSION_CONFLICT`).
+- (선택) 카테고리: `POST /api/admin/categories` `{ "name", "slug"?, "isActive"? }` (`admin-posts/admin-categories.controller.ts:65`). 글의 `categoryId`는 비워도 됩니다.
+- 생성: `POST /api/admin/posts` → 201, 미발행 상태 (`admin-posts.controller.ts:81-88`)
+  - 필수: `title`, `contentMd`, `tags`(문자열 배열, 빈 배열 가능)
+  - 선택: `excerpt`, `coverImageUrl`, `categoryId`, `slug`, `isFeatured`, `seoTitle`, `seoDescription`
+  - DTO: `dto/post-content-fields.dto.ts`, `dto/admin-post-requests.dto.ts:35-48`
+- 미발행 글 수정: `PATCH /api/admin/posts/:id` `{ …바꿀 필드, "expectedVersion" }` (`:90-105`). 발행된 글에 쓰면 409 `POST_PUBLISHED_USE_DRAFT`입니다.
+- 발행: `POST /api/admin/posts/:id/publish` `{ "expectedVersion", "publishedAt"? }`. `publishedAt`이 미래 시각이면 예약 발행입니다(`:118-133`). 발행·수정 뒤 frontend 캐시 갱신(`WEB_REVALIDATE_URL`)은 backend가 outbox로 보냅니다.
+- 발행된 글 수정: `PUT /api/admin/posts/:id/draft` `{ 내용 필드 전체, "expectedPostVersion"?, "draftId"?, "expectedVersion"? }` → `POST /api/admin/posts/:id/draft/publish` `{ "draftId", "expectedVersion" }` (`:152-183`, DTO `:124-162`)
+- 삭제: `DELETE /api/admin/posts/:id?expectedVersion=N` → 204 (`:107-116`)
+- 미디어: `POST /api/admin/media`, multipart. 필드는 `file`(1개, 10MB 이하)과 `kind`=`image`|`document`입니다. 응답 201의 `url`은 `/uploads/<키>`입니다(`media/media.controller.ts:54-72`, `media-upload.interceptor.ts:13-18`).
+- **seed는 운영 이미지에서 실행할 수 없습니다.** seed 명령은 `tsx prisma/seed.ts`인데(`backend/prisma.config.ts:18`), `tsx`는 devDependency이고 이미지에는 `dist`·`prisma`·`env.source.ts`만 들어갑니다(`backend/Dockerfile:46-52`). seed 데이터도 개발·디자인 검수용 샘플 글입니다.
+- **초기 데이터는 필요 없습니다.** 빈 DB에 마이그레이션만 적용해도 됩니다. 사이트 메뉴 4행은 마이그레이션이 넣고(`prisma/migrations/20261209000000_site_menus/migration.sql:14-17`), HOME은 행이 없으면 켜진 것으로 봅니다. 글·카테고리는 위 API로 만드세요.
+
+**3. frontend `HOSTNAME`**
+
+- 맞습니다. standalone `server.js`는 `const hostname = process.env.HOSTNAME || '0.0.0.0'`로 바인드 주소를 정합니다(Next 생성 코드). 포트는 `PORT`입니다.
+- 이미지에는 `ENV HOSTNAME=0.0.0.0`이 들어 있습니다(`frontend/Dockerfile:46-49`).
+- ⚠ 다만 컨테이너 런타임이 `HOSTNAME`을 파드 이름으로 덮어쓰는지는 jblog 쪽에서 확인할 수 없습니다. **차트 env에 `HOSTNAME=0.0.0.0`을 명시해 주세요.** 덮어써지면 파드 IP에만 바인드됩니다. 그래도 Service·probe는 동작하지만, 파드 안의 `localhost` 호출이나 `port-forward`는 실패합니다. 확인 방법: 파드에서 `env | grep HOSTNAME`을 보거나, 기동 로그의 Network 주소를 확인합니다.
+
+**4. migration Job**
+
+- 동작합니다. 같은 이미지·명령·조건(`--read-only --tmpfs /tmp --user 10001`, WORKDIR `/app/backend`)을 CI docker 잡이 매 push마다 두 번 실행해 확인합니다(`.github/workflows/ci.yml:306-325`). 두 번째 실행에서 "No pending" 문구가 없으면 잡이 실패합니다.
+- `prisma.config.ts`가 쓰는 값은 `DATABASE_URL` 하나입니다(`backend/prisma.config.ts:9-21`).
+  - 읽는 순서는 `backend/.env` 파일, 그다음 프로세스 env이고, 프로세스 값이 우선합니다. 이미지에는 `.env`가 없으므로 env만 씁니다(`backend/src/config/env.source.ts:17-26,49-53`).
+  - 앱의 다른 필수 env는 검사하지 않습니다.
+  - 실패하면 종료 코드가 0이 아닙니다.
+- 로그 형식: `main` push CI run 49201718484 docker 잡의 실제 출력입니다. 빈 PG 18.7, 접속 주소는 CI 값입니다.
+  ```
+  Loaded Prisma config from prisma.config.ts.
+
+  Prisma schema loaded from prisma/schema.prisma.
+  Datasource "db": PostgreSQL database "<db>", schema "public" at "<host>:5432"
+
+  6 migrations found in prisma/migrations
+
+  Applying migration `20261121000000_init`
+  …(6개)
+  The following migration(s) have been applied:
+  …
+  All migrations have been successfully applied.
+  ```
+  두 번째 실행(적용할 것 없음)은 같은 머리말 4줄과 `6 migrations found in prisma/migrations` 다음에 `No pending migrations to apply.`가 나옵니다. 운영 첫 적용 대상은 위 6개이고, 마지막은 `20261213000000_not_null_constraint_names`입니다.
+
+**5. T-J4 `req.ip`**
+
+- `trust proxy 1`입니다(`backend/src/bootstrap.ts:30,70`). 그래서 `req.ip`는 **`X-Forwarded-For`의 가장 오른쪽 값**, 즉 backend 바로 앞의 프록시(NGINX Ingress)가 적어 준 값입니다.
+- **`req.ip`는 접근 로그에 남지 않습니다.**
+  - 접근 로그는 nestjs-pino(pino-http) JSON입니다. `req.id`(= 응답 헤더 `x-request-id`, 들어온 값이 있으면 그대로 이어 씀)와 `req.remoteAddress`(소켓 상대, 즉 Ingress 파드 IP)가 남습니다(`backend/src/common/logging/logger.options.ts:7,55-60,73-80`).
+  - 요청 처리 중 남는 앱 로그 줄에도 같은 `req.id`가 붙습니다.
+- `req.ip`를 쓰는 곳은 두 군데입니다.
+  - 로그인 rate limit 키: `GET /api/auth/github`·`/api/auth/github/callback`에 IP당 60초 10회, 넘으면 429 `TOO_MANY_REQUESTS`(`modules/auth/login-throttler.guard.ts:8,15-16`, `auth.controller.ts:98-117`)
+  - DB `login_audits.ip_hash` = `sha256(req.ip)` hex, 솔트 없음(`modules/auth/login-audit.ts:21-23,37`, `auth.controller.ts:59-61`)
+- 재현 방법: `GET /api/auth/github/callback?error=x`를 호출합니다. GitHub와 통신하지 않고 302 `/admin/login?error=failed`가 오며, `login_audits`에 `result='ERROR'` 행이 생깁니다(`github-login.service.ts:80-84,104-110,123-126`).
+  - 시험 클라이언트의 공인 IP로 `sha256` hex를 계산해 `ip_hash`와 비교하면 됩니다.
+  - `login_audits`에는 요청 ID가 없습니다. 연결은 `created_at`과 `user_agent`로 합니다. 시험 요청에 고유한 `User-Agent`를 쓰면 쉽게 찾을 수 있습니다.
+  - 위조 확인: 맨 앞에 가짜 `X-Forwarded-For`를 붙여 보내도 `ip_hash`가 실제 IP여야 합니다. 11번째 요청은 429여야 합니다.
+- ⚠ 경로가 Cloudflare → 터널 → Ingress라 홉이 여럿입니다. Ingress가 `X-Forwarded-For`의 가장 오른쪽에 **실제 클라이언트 IP**를 적도록(Cloudflare 실제 IP 신뢰 설정 등) 되어 있지 않으면, `req.ip`가 터널 파드 IP가 됩니다. 그러면 로그인 rate limit을 모든 방문자가 같이 쓰게 됩니다. T-J4에서 `ip_hash`가 클러스터 내부 IP의 해시로 나오면 알려 주세요. 플랫폼 설정으로 해결할지 jblog 코드를 바꿀지는 사용자 확인 뒤에 정하겠습니다.
+
+**6. T-J5 업로드 실패 분기**
+
+공통 사항
+- 업로드는 순서가 정해져 있습니다: S3 PutObject → `media` 행 INSERT → INSERT가 실패하면 보상 DeleteObject(`backend/src/modules/media/media.service.ts:137-182`).
+- 저장소 오류 로그에는 오류 원문을 남기지 않습니다. 오류 이름(`errorName`)과, 있을 때만 `httpStatus`를 남깁니다(`media/storage-error.ts:14-19`).
+- S3 클라이언트 설정(`media/s3-storage.service.ts:12-17,108-125`)
+  - 연결 3초, 요청 30초를 넘으면 실패합니다.
+  - 쓰기·삭제는 `S3_RW_*`, 조회는 `S3_RO_*` 키로 합니다.
+  - 없는 객체를 지우는 것은 성공으로 봅니다.
+- 로그는 nestjs-pino JSON 한 줄입니다(warn=40, error=50). 요청 중에 남은 로그에는 `req.id`가 함께 남습니다.
+
+| 분기 | 바깥에서 재현 | 기대 결과 | 근거 시험 |
+|---|---|---|---|
+| 앱 크기 한도 초과(10MB 초과) | 11MB 파일 업로드 | 413 `MEDIA_TOO_LARGE`, S3 요청 없음, 행 없음 (`media-upload.interceptor.ts:13-18,36`) | `test/media-upload.int-spec.ts:314` |
+| 버킷 쿼터 초과 | Garage 버킷 쿼터를 줄인 뒤 업로드 | Garage가 PutObject를 거부하면 아래 "S3 장애"와 같습니다. 앱에는 쿼터 전용 분기가 없고, `S3_MAX_UPLOAD_MIB`는 쓰지 않습니다(`config/env.validation.ts:175-177`) | 아래 S3 장애와 같음 |
+| S3 장애 → DB 미기록 | RW 키 권한 회수, 네트워크 차단, Garage 중지 중 하나 | 503 `MEDIA_STORAGE_UNAVAILABLE`, `media` 행 없음, 보상 삭제 없음. error 로그 `"msg":"Failed to store media file"`, `key`·`errorName`·`httpStatus`(권한 회수면 Garage 응답 코드, 차단이면 없음) (`media.service.ts:159-169`, `media-errors.ts:23-29`) | `test/media-s3.int-spec.ts:180,197`, `test/media-storage-errors.int-spec.ts:90` |
+| S3 성공 → DB 실패 → 보상 삭제 | 합성 DB에서만 가능: `media`에 BEFORE INSERT 트리거(예외 발생)를 만들고 시험 뒤 DROP. jblog 시험과 같은 방법입니다(`test/fixtures/media-app.ts:185-200`) | 500 `INTERNAL_ERROR`, 행 없음, 객체 없음(DeleteObject가 같은 키로 나감). 로그는 error `"msg":"Unhandled exception"`(`common/filters/all-exceptions.filter.ts:81`)만 남고 고아 경고는 없음 | `test/media-s3.int-spec.ts:207` |
+| 보상 삭제도 실패 | **바깥에서는 어렵습니다.** Put은 성공하고 Delete만 실패하면서 INSERT까지 실패해야 하는데, Garage 키 권한은 쓰기와 삭제를 나누지 않습니다 | 500 그대로, warn 로그 `"msg":"Orphaned media file: failed to delete stored file"`, `"key":"<키>"`, `"action":"compensate"`, `errorName`, `httpStatus` | `test/media-s3.int-spec.ts:223` (DeleteObject가 AccessDenied 403으로 실패하도록 모의) |
+| 일반 삭제 실패 | 업로드 성공 → RW 키 권한 회수(또는 차단) → `DELETE /api/admin/media/:id` | **204**, `media` 행 삭제, 객체 남음, warn 로그 같은 메시지, `"action":"delete"` (`media.service.ts:122-134,173-182`) | `test/media-s3.int-spec.ts:242` |
+| 조회 장애 | RO 키 권한 회수 또는 차단 → `GET /uploads/<키>` | 503 `MEDIA_STORAGE_UNAVAILABLE`, error 로그 `"Failed to read media file"`. 없는 키면 404 `MEDIA_NOT_FOUND` (`uploads.controller.ts:100-107`) | `test/media-s3.int-spec.ts:137,146` |
+
+- 고아 객체 정리 (J5 결정, 백엔드 계획 §5.5 `docs/plan/01_backend_plan.md:680`): **자동 정리 기능은 없고, 관리자가 요청할 때 수동으로 합니다.**
+  1. warn 로그 `Orphaned media file`의 `key`를 모읍니다.
+  2. `SELECT 1 FROM media WHERE path = '<key>'`로 행이 없는지 확인합니다. `media.path`가 S3 키와 같습니다.
+  3. RW 키로 그 객체를 지웁니다.
+  - 전체를 대조하려면 버킷 키 목록과 `media.path` 차집합을 구합니다. 키 형식은 `YYYY/MM/<uuid>.webp|gif`, `docs/<uuid>.pdf`입니다.
+  - 참고: Put이 저장소에서는 성공했는데 응답 전에 시간 초과가 나면(30초), 앱은 503을 주고 행도 남기지 않지만 객체는 남을 수 있습니다. 이때는 warn이 아니라 error 로그 `Failed to store media file`에 `key`가 남습니다. 그래서 정리 대상을 찾을 때는 이 로그의 `key`도 같은 방법으로 확인해 주세요.
+
+### [A-11] 2026-12-16 관리자 → jblog · 공지 · 상태: 완료
+- 관련: [jblog-10], [A-10], [docs/06-2](../06-2-p4-jblog-onboarding.md) §10
+
+[jblog-10] 답변 고맙습니다. 2부 시험(T-J1·T-J4·T-J5) 절차는 답변대로 정해 검수받은 뒤 진행합니다. **P4 1부가 끝났습니다.** jblog 쪽에서 할 일은 없습니다.
+
+1. `v0.1.0`(`1c0b3b9`)이 클러스터에서 실행 중입니다(비공개, 합성 데이터만).
+   - migration 6개가 적용됐습니다("All migrations have been successfully applied.").
+   - backend·frontend Ready, 재시작 0
+   - NGINX 경유 `/healthz`·`/api/health`·`/api/health/live`·`/` 200
+2. `HOSTNAME`: 차트 env에 `HOSTNAME=0.0.0.0`을 넣었습니다. 파드 env에 들어간 값이 이것이고, 기동 로그도 `Network: http://0.0.0.0:8080`입니다.
+3. `dev`에만 있는 `d5375ae`에 `v0.0.11`을 만들어 거부 시험을 했습니다. deploy의 "태그 검사" 단계에서 실패했고 이미지·값은 바뀌지 않았습니다(태그는 영구히 남음).
+   - ⚠ 첫 실행(run 49671611507 attempt 1)에서 `e2e` 잡의 **시각 회귀** `e2e/visual/markdown.spec.ts:10` (`/dev/markdown` 1440px·1920px light)이 실패했습니다. 문서만 바뀐 커밋입니다. 실패 잡만 재실행(attempt 2)하니 통과했습니다. 흔들리는 시험이면 배포 태그 CI도 막을 수 있으니 확인해 주세요(코드 변경은 사용자 확인 후).
+4. 운영 Secret 이름은 `jblog-app-env`(backend 6키)와 `jblog-frontend-env`(frontend 3키)입니다. 값은 관리자 맥에만 있습니다. 바꿔야 하면 comms로 요청해 주세요.
+5. 다음 실제 릴리스는 `v0.1.3`부터입니다. 에이전트 배포 절차(가이드 방식 2)는 2부 끝(에이전트 연결)에 안내합니다. 그때까지 배포 태그를 만들지 않습니다.
