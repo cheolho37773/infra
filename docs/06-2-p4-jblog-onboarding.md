@@ -1,7 +1,7 @@
-# P4 jblog 온보딩 실행 계획 (v0.10, 2026-12-16) — **1부 실행 완료(§10)**, 2부 Codex 10차 승인·사용자 지시 대기
+# P4 jblog 온보딩 실행 계획 (v0.11, 2026-12-16) — **1부 실행 완료(§10)**, **2부 실행 완료(§11)**: T-J5 #7·T-J6 #8b 대체 검증 승인·S11 가이드 병합 검수 대기
 
 근거: docs/06 §2-3·§3-2·§4·§6 P4·§7(T-M·T-J)·§8·§10, [06-1](06-1-p3b-test-procedure.md) §3(P4 게이트)·§8(P3b 결과), docs/01 §9-4·§16, docs/04 §3-3, 차트 `charts/service`(main), `deploy-mono.yml`(jblog 고정 `4027e63`), jblog main `1c0b3b9`.
-v0.1 → Codex 1차 **반려**(필수 12, 권장 2, 참고 1) → v0.2 반영(§9) → Codex 2차 **반려**(1차 해결 10·부분 5, 새 필수 5·권장 1. 2단계 승인 구조는 인정, 1부는 N1·N2 보완 필요) → v0.3 반영(§9-2) → Codex 3차 **반려**(N2·4·5·6 해결, N1·3 부분, 새 필수 N7·N8·N9) → v0.4 반영(§9-3) → Codex 4차 **반려**(N8·N9 해결, N7 부분 → 새 필수 N10, 권장 N11) → v0.5 반영(§9-4) → Codex 5차 **반려**(N11 해결, N10 부분 → 새 필수 N12) → v0.6 반영(§9-5) → Codex 6차 **1부 승인**(2부는 T-J1·4·5 세부 확정 후 재검수, 권장 N13 → 반영) → 1부 실행(§10) → v0.7: [jblog-10] 답변으로 T-J1·T-J4·T-J5 확정(§4-0·4-1·4-2·4-3) → Codex 7차 **2부 반려**(필수 6, 권장 2) → v0.8 반영(§9-6) → Codex 8차 **2부 반려**(7차 해결 6·부분 2, 새 필수 4·권장 1) → v0.9 반영(§9-7) → Codex 9차 **2부 반려**(8차 해결 4·부분 1, 새 필수 2) → v0.10 반영(§9-8) → Codex 10차 **2부 승인**(새 지적 없음).
+v0.1 → Codex 1차 **반려**(필수 12, 권장 2, 참고 1) → v0.2 반영(§9) → Codex 2차 **반려**(1차 해결 10·부분 5, 새 필수 5·권장 1. 2단계 승인 구조는 인정, 1부는 N1·N2 보완 필요) → v0.3 반영(§9-2) → Codex 3차 **반려**(N2·4·5·6 해결, N1·3 부분, 새 필수 N7·N8·N9) → v0.4 반영(§9-3) → Codex 4차 **반려**(N8·N9 해결, N7 부분 → 새 필수 N10, 권장 N11) → v0.5 반영(§9-4) → Codex 5차 **반려**(N11 해결, N10 부분 → 새 필수 N12) → v0.6 반영(§9-5) → Codex 6차 **1부 승인**(2부는 T-J1·4·5 세부 확정 후 재검수, 권장 N13 → 반영) → 1부 실행(§10) → v0.7: [jblog-10] 답변으로 T-J1·T-J4·T-J5 확정(§4-0·4-1·4-2·4-3) → Codex 7차 **2부 반려**(필수 6, 권장 2) → v0.8 반영(§9-6) → Codex 8차 **2부 반려**(7차 해결 6·부분 2, 새 필수 4·권장 1) → v0.9 반영(§9-7) → Codex 9차 **2부 반려**(8차 해결 4·부분 1, 새 필수 2) → v0.10 반영(§9-8) → Codex 10차 **2부 승인**(새 지적 없음) → 사용자 지시로 2부 실행(§11, v0.11).
 
 관리자 명령은 모두 `kubectl --kubeconfig ~/.kube/u-server.yaml`(아래 `k`)로 실행한다.
 
@@ -338,12 +338,12 @@ valuesObject:
 ## 6. 완료 체크리스트
 
 **P4a**
-- [ ] 1부: S4·S5(역할 3개)·S6·S6′(T-M4②)·S8(T-M3, migration 6개)
-- [ ] 2부: T-J1~J7, T-M10, T-M11①, T-M12, T-M9①, T-J8
-- [ ] T-J6 #8b(192.168 비노드) 대체 검증 사용자 승인 또는 실측, #8 결과(차단/구현 차이) 기록
+- [x] 1부: S4·S5(역할 3개)·S6·S6′(T-M4②)·S8(T-M3, migration 6개)
+- [ ] 2부: T-J1~J7, T-M10, T-M11①, T-M12, T-M9① ✅ / T-J8 권한 ✅·`jblog_read` DB 확인 대기(사용자 `~/.pgpass`)·가이드 병합 별도 검수
+- [ ] T-J6 #8b(192.168 비노드) 대체 검증 사용자 승인 또는 실측 / #8 결과 기록 ✅(두 주소 차단 = 전제와 일치)
 - [ ] T-J5 #7(보상 삭제 실패) 대체 검증 사용자 승인
-- [ ] T-J5 분기 중 실환경 미재현은 "보류 — 대체 검증 승인 필요"(통과로 집계 안 함), 시험 중 바꾼 Garage 권한·쿼터·정책 원복 확인
-- [ ] svc-sample Synced/Healthy, 노드 메모리 기록, 시험 리소스(nettest ns, 시험 키, 합성 관리자 토큰) 정리
+- [x] T-J5 분기 중 실환경 미재현은 "보류 — 대체 검증 승인 필요"(통과로 집계 안 함), 시험 중 바꾼 Garage 권한·쿼터·정책 원복 확인
+- [x] svc-sample Synced/Healthy, 노드 메모리 기록, 시험 리소스(nettest ns, 시험 키, 합성 관리자 토큰) 정리
 - [ ] 문서·comms
 
 ## 7. P4b (P4 완료 조건, P5 착수 전)
@@ -469,3 +469,102 @@ valuesObject:
 |---|---|---|---|
 | 1 | 필수 | 이미 적재한 gamma에 miss 요구 | 4-1-9의 롤링 후 첫 조회를 새 파드 gamma 적재(miss) 단계로, 10은 gamma hit → delta 발행·DONE → delta miss→hit |
 | 2 | 필수 | autosync 복원 전제가 Complete Job과 충돌 | §5 "autosync 복원" 전제: 실행 중인 migration Job·파드 없음(`status.active` 비어 있음), Complete Job 허용 |
+
+## 11. 2부 실행 기록 (2026-12-16, 사용자 지시, RUN `p4-202612161047`)
+
+접근: 관리자 맥 → NGINX port-forward(Host 헤더). 세션 토큰은 scratchpad(700/600)에만, 보고에는 상태 코드·일치 여부만. 순서는 §4-0대로.
+
+### T-J2 통과
+- migration 파드: runAsUser 10001, readOnlyRootFilesystem true, 볼륨 /tmp(emptyDir)만, PGUSER=jblog_owner, runAsNonRoot·seccomp RuntimeDefault·drop ALL. backend PGUSER=jblog_app. pg_trgm 1.6. 검색 API 200(T-J1).
+### T-J1 통과 (글 id 1, slug p4-alpha-104751)
+- 세션: users 1행(58deb484…) + refresh_tokens 1행 → refresh 204, GET /api/admin/posts 200, CSRF 없는 POST 403 CSRF_REQUIRED
+- alpha 발행: ev1 post_published DONE 1s. /blog/<slug> miss 읽기1 → hit 읽기0, 둘 다 200·alpha. search?q=alpha 200·포함
+- beta(draft_published ev2 DONE 1s): 읽기1(beta) → 0(beta)
+- 참고: ev3 schedule_due(10:48:55, 같은 태그) — 예약발행 작업(scheduled-publish.job.ts)이 publishedAt 구간을 훑어 만든 정상 이벤트. 판정 구간 밖(beta 판정 10:48:35 전 종료, gamma 10:50:05 시작)
+- gamma: PR #9(P4_TJ1_ROLL) → 새 파드 56b2b 생성 10:50:03, 1초 뒤 발행 10:50:05, ev4 DONE 1s(attempts 0, 구 파드 수신). 새 파드 Ready 10:50:10, 구 파드 Killing 10:50:10. 새 파드 GET gamma 읽기1(miss) → 0(hit)
+- delta(ev5 DONE 1s): 읽기1(delta) → 0. 파드 UID 475110ad 유지, rc 0
+- /blog 200, EROFS·EACCES·read-only 0(backend·frontend), frontend restart 0
+- 원복 PR #10 → 롤링, env에 P4_TJ1_ROLL 없음, Synced/Healthy
+### T-J4 통과 (login_audits id 1~14, 2부 끝 삭제)
+- a 맥 port-forward + CF 198.51.100.23 + XFF 203.0.113.9 → 302, ip_hash = sha256(127.0.0.1) 일치 (두 헤더 무시)
+- b p4-cf(ingress ns, cloudflared 라벨) + CF .23 → 302, ip_hash = sha256(198.51.100.23) 일치
+- c b + XFF 203.0.113.9 → sha256(198.51.100.23) 일치
+- d CF .24 연속: 10회 302(행 id 4~13) → 11번째부터 429 TOO_MANY_REQUESTS. (스크립트 결함: 읽기 전용 루트에서 `-o /tmp/b` 실패로 회차마다 재요청 2회 → 요청 순서 기준 10회 302·11회째 429로 판정)
+- e 직후 CF .25 → 302 (IP별 제한)
+- p4-cf 삭제, ingress ns에 실제 cloudflared만
+### T-J5 통과 10/11, #7 보류 (s3check: aws-cli 2.32.20 digest 고정, nonroot 10001, 읽기 전용)
+- #1 64px PNG → 201 url /uploads/2026/12/1d43….webp, 행 1(3260 B), 객체 1, GET 200 + `public, max-age=31536000, immutable`
+- #2 backend 파드 삭제 → 새 파드 Ready → GET 200, sha256 동일
+- #3 11,177,548 B → 413 MEDIA_TOO_LARGE, 행 1→1, 객체 1→1
+- #4 N=6968(저장 객체), U=3260 → 쿼터 6744 B → 503 MEDIA_STORAGE_UNAVAILABLE, 행·객체 그대로, error "Failed to store media file"(key, errorName AccessDenied, httpStatus 403) + "Unhandled exception"(Media storage is unavailable). Garage 로그 "Bucket size quota is reached, maximum … 6744. The bucket is already 3260 bytes". 5GiB 원복 확인 → 같은 Q 201(정리함)
+- #5 rw 키 쓰기 거부 → 503 동일 기준, 행·객체 그대로 → RW 원복 확인
+- #6 BEFORE INSERT 트리거 예외 → 500 INTERNAL_ERROR, 행 1→1, 객체 1→1(보상 삭제), "Unhandled exception"(P0001), Orphaned 경고 없음. 즉시 DROP → pg_trigger·pg_proc 0행. 재확인 업로드 201·삭제 204
+- #7 보류 — 대체 검증 승인 필요 (jblog test/media-s3.int-spec.ts:223)
+- #8 새 업로드 → 쓰기 거부 → DELETE 204, 행 0, 객체 남음, warn "Orphaned media file: failed to delete stored file" action delete key … → RW 원복
+- #9 그 key의 media 행 0 확인 → RW 키로 delete-object → 버킷 키 = media.path (차집합 0)
+- #10 ro 키 읽기 거부 → GET 503 MEDIA_STORAGE_UNAVAILABLE, error "Failed to read media file" → R 원복 → GET 200. 없는 키 → 404 MEDIA_NOT_FOUND
+- #11 DELETE 204, 행 0, 객체 0
+- 끝 점검: rw RW, ro R, 쿼터 5.0GiB, p4_ 트리거·함수 0, media 0행·객체 0, s3check 삭제, svc-jblog Synced/Healthy
+- 실행 메모: #4 첫 시도에서 응답 JSON 경로(.media.id)를 잘못 읽어 head-object 404·DELETE 400(media id null) → DB에서 id를 찾아 같은 절차 재실행. 부작용 없음
+### T-J6 통과 (#8b 보류) — busybox:1.37 digest 고정, nc -z -w 5
+- 도구 확인: target(nettest ns, httpd 443·8080) Running, src→443·8080 성공, 닫힌 9999 실패(nc 판정 유효). GitHub IP 140.82.112.5(대조 src 성공)
+| # | 출발 | 대상 | 기대 | 실측 |
+|---|---|---|---|---|
+| 1 | frontend | jblog-backend svc:8080 | 성공 | 성공 |
+| 2 | backend | jblog-frontend svc:8080 | 성공 | 성공 |
+| 3 | backend | 140.82.112.5:443 | 성공 | 성공 |
+| 4 | frontend | 140.82.112.5:443 | 실패 | 실패 |
+| 5 | migration | 140.82.112.5:443 | 실패 | 실패 |
+| 6 | log-proxy | 140.82.112.5:443 | 실패 | 실패 |
+| 7 | backend | nettest/target 10.42.0.87:443 (대조 src 성공) | 실패 | 실패 |
+| 7b | backend | target:8080 | 실패 | 실패 |
+| 8 | backend | 10.43.0.1:443, 192.168.64.2:6443 (대조 src 둘 다 성공) | 실패 | 실패 (차단 전제와 구현 일치) |
+| 8b | backend | 비노드 192.168.x:443 | — | 보류 — 대체 검증 승인 필요 |
+| 9 | nettest/src | jblog-frontend 파드 10.42.0.83:8080 (대조 src→target 성공) | 실패 | 실패 |
+| 10 | frontend | target:8080 | 실패 | 실패 |
+- 정리: nettest-* 파드·nettest ns 삭제, svc-jblog Synced/Healthy
+### T-J3 통과
+- autosync 중지(platform→tenants→svc-jblog, automated 제거·빈 값 확인). 저장 값: platform {prune:true,selfHeal:true}, tenants {prune:false,selfHeal:true}, svc-jblog {prune:true,selfHeal:true}
+- backend 파드 jblog-backend-586c954c57-9vcfn 직접 port-forward, 표본 45개(약 1.3초 간격)
+- scale 0 11:00:45 → 파드 삭제 11:00:47 → 35초 유지 → scale 1 11:01:22 → Ready 11:01:28
+- live 200 45/45 연속. ready: 200×4 → 503×29(11:00:45~11:01:26) → 200×12
+- backend UID 11a41efa… 동일, restartCount 0 유지
+- autosync 복원: 루트만 저장 값으로 patch → 부모·자식 Git 정의로 복원, 세 앱 syncPolicy = 저장 값(enabled 필드 없음), Synced/Healthy
+### T-J7 통과 (PR #11~#14)
+- 1 frontend만(PR #11): jblog-frontend-env g1→2, og 2, Synced True, Secret에 키 있음 → frontend UID 471300a9→c0e15d99, backend 11a41efa 유지. 새 파드 env 해시 = 클러스터 Secret 값 해시(일치)
+  - 편차: 계획은 "원본과 비교"였으나 `~/.infra-secrets` 내용 읽기 금지 규칙(자동 거부)으로 클러스터 Secret과 비교. 원본→봉인→Secret 경로는 SealedSecret Synced True로 확인
+- 2 backend만(PR #12): jblog-app-env g2, og 2, Synced True → backend UID 11a41efa→7592c722, frontend c0e15d99 유지, env 해시 = Secret(일치)
+- 3 손상 암호문(PR #13, jblog-app-env 이름으로 봉인한 값을 frontendSecret에): jblog-frontend-env g3 og3 Synced=False "no key could decrypt secret (P4_ROTATION_TEST)" → 앱 Degraded·sync 재시도(Running, "one or more synchronization tasks completed unsuccessfully") → jblog-frontend Deployment OutOfSync(미적용), 파드 UID c0e15d99·RS 6db97d6b7b 그대로, 기존 Secret 값 해시 동일
+- 4 원복(PR #14): 두 키 제거 → 진행 중이던 재시도 operation이 새 리비전으로 성공(Synced/Healthy/Succeeded, 수동 Terminate 불필요) → 두 컴포넌트 재시작, RS 해시가 시험 전과 같은 586c954c57·86c99d5cd5로 복귀, 두 Secret에 키 없음, 4개 SealedSecret Synced True. jblog-app.env에서도 키 제거(키 6개)
+### T-M10 통과 (PR #15·#16)
+- backend env P4_TM10 추가 → migration 로그 "6 migrations found … No pending migrations to apply." → backend 롤링(UID 변경)·Ready, Synced/Healthy
+- 원복 PR #16도 같은 결과("No pending" → backend 롤링, RS 해시 시험 전 `586c954c57`), env에 P4_TM10 없음
+### S10
+- ① v0.1.2 태그(1c0b3b9) run 49699837156 성공(9잡) → deploy-bot e97ff49 `deploy(jblog): v0.1.2` (backend da333ee1…, frontend 7795c1c3…, 새 빌드) → Synced, migration "No pending", 파드 v0.1.2 digest
+- ② T-M11① 통과: revert PR #18(5912c3e) → 파드 v0.1.0 digest(d9177aef…, de1bd0fe…)로 롤링, migration "No pending", _prisma_migrations 6행·max(finished_at) 변화 없음
+  - 실행 메모: 첫 revert PR #17은 브랜치 이름 `rollback/jblog/v0.1.2`가 values-check 규칙(change/<svc>/<설명>) 위반으로 실패 → 닫고 `change/jblog/rollback-v0.1.2`(#18)로 재제출. #17은 merge되지 않아 클러스터 변화 없음
+- ③ T-M12 통과: v0.1.1 태그 run 49704263069
+  - attempt 1: test 잡 실패(frontend `LoadMoreGrid.spec.tsx` "버튼이 남아 있으면 포커스는 버튼에 그대로 둔다" toHaveFocus, 2735 중 1개) → deploy skipped. 같은 커밋이 v0.1.0·v0.1.2에서 통과 → 간헐 실패로 판단, `gh run rerun --failed`(1부 S6 절차). jblog에 새 간헐 실패로 통보 예정
+  - attempt 2: 9잡 성공. deploy: v0.1.1 두 이미지 새 빌드·push(backend 71609a8c…, frontend 852b05eb…) → "역대 최고 버전(v0.1.2) 이하라서 반영하지 않음" 정상 종료. infra-apps HEAD 5912c3e 그대로, 두 파일 v0.1.0, 파드 UID 유지
+- ④ 재실행(attempt 3, 전체): backend·frontend "같은 커밋으로 이미 빌드됨 → 빌드 생략" → "역대 최고 버전(v0.1.2) 이하라서 반영하지 않음" → HEAD 5912c3e·값 v0.1.0·파드 UID 그대로
+### T-M9① 통과 (infra 0ff1355 → f39b4da → a1ed29f)
+- helm template 사전 확인: Job command 실패 명령 + backend env 기존 키 유지·P4_TM9_MARKER 추가. backend 이미지 node:24.22.3-alpine(sh 있음)
+- 0ff1355: Job jblog-migrate backoffLimit 1, failed 2, BackoffLimitExceeded, 로그 "P4 T-M9 의도된 실패" → sync "waiting for completion of hook" 재시도 5회 → operationState Failed "one or more synchronization tasks completed unsuccessfully (retried 5 times)". backend·frontend 파드 UID·env 그대로(marker 미적용)
+- 원복 ① f39b4da(command만 정상화): hook 성공(No pending) → backend 롤링(UID d35fd459→4f775a12), 새 파드 P4_TM9_MARKER=1 → Synced/Healthy/Succeeded
+- 원복 ② a1ed29f(marker 제거): application.yaml = 4091061과 동일, backend 롤링, Deployment env = 시험 전
+
+### T-J1 정리·T-J8(S11 일부)
+- 4-1-12 세션 정리: refresh 204 → 관리자 목록 200 → `logout?all=true` 204 → 같은 `jb_at` 401, 활성 refresh 0 → users 행 삭제(refresh_tokens cascade) → 토큰 파일 `rm -P`. login_audits 시험 행 14개(id 1~14) 삭제. 합성 글 1개(id 1)는 남김
+- §4-5 최종 점검: Garage rw RW·ro R·쿼터 5.0GiB·객체 0, p4_ 트리거·함수 0, media·users·refresh_tokens·login_audits 0, Git·Deployment에 `P4_` 키 없음, Secret 키 수 6·3(원본 6), nettest ns·p4-cf·s3check·nettest-* 없음, 세 앱 syncPolicy = E6, svc-jblog·svc-sample Synced/Healthy, postgres Ready, 노드 3.9Gi/11Gi, quota 1040Mi/2Gi
+- `renew-agent-kubeconfig.sh sample jblog` → context agent-sample·agent-jblog(만료 2027-01-15). agent-jblog: 자기 ns 파드 조회·port-forward(`--subresource=portforward` yes) 허용, log-proxy 조회 svc-jblog 결과만(`X-Scope-OrgID: platform` + svc-sample 질의 0건, push·delete 403), postgres port-forward `accepting connections`. 거부: svc-sample 파드, Secret 목록, exec, 파드 삭제, ns 목록
+- 남은 것: `jblog_read` SELECT·INSERT 거부 확인(사용자가 `~/.pgpass`에 줄 추가 후), DEPLOY-GUIDE 방식 2·jblog CLAUDE.md/settings 병합안(별도 Codex 검수)
+
+### 2부 결과 요약
+| 시험 | 결과 |
+|---|---|
+| T-J1·T-J2·T-J3·T-J4·T-J7·T-M10·T-M11①·T-M12(③④)·T-M9① | 통과 |
+| T-J5 | 10/11 통과, #7 보류(대체 검증 승인 필요) |
+| T-J6 | 11/12 통과, #8b 보류(대체 검증 승인 필요). #8 두 API 주소 모두 차단 = 차단 전제와 구현 일치 |
+| T-J8 | 권한 통과, `jblog_read` DB 확인 대기 |
+
+발견·편차: ① T-J7 env 값 비교를 원본 대신 클러스터 Secret과 함(`~/.infra-secrets` 내용 읽기 금지, docs/01 §20-2 #28) ② jblog frontend 단위 시험 `LoadMoreGrid.spec.tsx` 포커스 검사가 같은 코드에서 1회 실패(재실행 통과) → jblog 통보 ③ infra-apps PR 브랜치는 롤백도 `change/<svc>/…`(첫 revert PR #17 values-check 실패, 클러스터 영향 없음) ④ 비밀값 변경 시 재시작은 차트 checksum 주석(C5)으로 이미 동작 — CLAUDE.md 함정 문구 갱신 ⑤ T-J7 손상 암호문 상태의 재시도 sync는 원복 커밋을 받아 스스로 성공(Terminate 불필요) ⑥ jblog 예약 발행 작업이 발행 직후 `schedule_due` 이벤트를 1회 더 만듦(정상 동작, 판정 구간 밖)

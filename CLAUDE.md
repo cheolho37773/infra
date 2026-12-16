@@ -81,7 +81,9 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
   - 규칙은 **Deploy**해야 적용된다.
   - 1033 오류는 CNAME의 터널 ID가 잘못된 경우다.
 - `kubectl logs deploy/X`는 같은 라벨을 가진 시험 파드를 고를 수 있다. 셀렉터로 대상을 좁힌다.
-- 앱 비밀값만 바꾸면 파드가 재시작되지 않는다. 차트에 checksum 주석이 없기 때문이다(`docs/06` C5에서 개선 예정).
+- 앱 비밀값을 바꾸면 해당 컴포넌트만 재시작된다(차트 checksum 주석, `docs/06` C5). 복호화에 실패하면 SealedSecret이 Degraded가 되고 Deployment는 적용되지 않는다(P4 T-J7).
+- infra-apps PR 브랜치는 롤백도 `change/<svc>/<설명>`이어야 values-check를 통과한다.
+- `~/.infra-secrets` 값은 해시 비교에도 쓰지 않는다(자동 거부). 클러스터 Secret과 비교한다.
 
 ## 하지 않는 것
 
@@ -100,4 +102,4 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
   - UptimeRobot: 첫 실사용자 서비스 공개 때
   - 에이전트 토큰 갱신: 2027-01-09 전, `bootstrap/renew-agent-kubeconfig.sh`
   - argocd egress 제한
-- 진행 중: `docs/06` jblog 온보딩. P3b 완료, **P4 1부 완료(2026-12-16)**: svc-jblog `v0.1.0` 실행 중(비공개, 합성 데이터만). 다음은 2부([06-2](docs/06-2-p4-jblog-onboarding.md), jblog 답변 반영 후 재검수) → P4b → P5 백업
+- 진행 중: `docs/06` jblog 온보딩. P3b 완료, **P4 1부·2부 실행 완료(2026-12-16)**: svc-jblog `v0.1.0` 실행 중(비공개, 합성 글 1개). 남은 P4a: T-J5 #7·T-J6 #8b 대체 검증 승인, `jblog_read` DB 확인, DEPLOY-GUIDE 방식 2·jblog 설정 병합(별도 Codex 검수) ([06-2](docs/06-2-p4-jblog-onboarding.md) §11) → P4b → P5 백업

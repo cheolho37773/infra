@@ -1118,6 +1118,7 @@ flowchart LR
 | 24 | (v3.9) 관리자 권한 축소 중 발견: `jason`이 `lxd` 그룹(+`lxd-installer.socket`) → sudo 없이 root 가능, Garage UID 1000 = `jason` → 미디어 데이터를 `jason`이 소유 | `lxd` 제외·설치 도구 제거, Garage UID/GID 10010(기존 객체 읽기·새 쓰기 확인). NOPASSWD 제거 후 `sudo -n true`·`sudo -i`·`ufw disable`·인자 붙은 `aa-status` 거부, 허용 3개만 통과, 사용자 비밀번호 sudo 확인(자동 복원 타이머 해제) |
 | 26 | (P4 jblog) Next standalone `server.js`가 `HOSTNAME`으로 바인드 → 컨테이너 `HOSTNAME`이 파드 이름이면 파드 IP에만 바인드(port-forward·localhost 실패) | jblog frontend env `HOSTNAME=0.0.0.0`(infra-apps). SSR frontend 공통 주의로 가이드 반영 예정 ([06-2](06-2-p4-jblog-onboarding.md) §10) |
 | 27 | (P4 사전 확인) 루트 앱 `platform` live syncPolicy `prune: true` ≠ Git `platform/argocd/root-app.yaml` `prune: false` | 기존 불일치, 이번에 바꾸지 않음. 어느 쪽에 맞출지 사용자 결정 대기 |
+| 28 | (P4 2부 T-J7) 계획은 새 파드 env 값을 원본(`~/.infra-secrets`)과 해시 비교 → 원본 내용 읽기 금지 규칙과 충돌(자동 거부) | 클러스터 Secret 값과 해시 비교로 대체. 원본 → 봉인 → Secret 경로는 SealedSecret `Synced=True`로 확인. 원본에 값을 넣고 빼는 일은 스크립트·`sed`(키 이름 기준, 비출력)로만 ([06-2](06-2-p4-jblog-onboarding.md) §11) |
 
 ### 20-3. 남은 일
 - ⑩ 오류 주입 나머지 (GHCR 인증 오류, 버전 비교 오류): **보류** (2026-12-10 사용자 결정). 조용한 실패는 에이전트 배포 절차의 반영 커밋·새 파드 확인(`CLAUDE.md` 7~8단계)으로 잡음. 시험은 태그 번호를 소모하므로 **실데이터 서비스 도입 전 또는 배포 워크플로 수정 시** 실시. (참고 2026-12-15: 방식 2 `deploy-mono.yml`에서는 GHCR 쓰기 거부·deploy-bot 키 오류 실환경 확인, 버전 비교 오류는 로컬 하니스로 확인 — [06-1](06-1-p3b-test-procedure.md) §8. sample(방식 1) 보류는 그대로)
