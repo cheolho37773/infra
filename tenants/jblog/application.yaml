@@ -36,7 +36,10 @@ spec:
               probes: { live: /api/health/live, ready: /api/health }
               migration:
                 enabled: true
-                command: ["node_modules/.bin/prisma", "migrate", "deploy"]
+                command: ["sh", "-c", "echo 'P4 T-M9 의도된 실패' >&2; exit 1"]   # P4 T-M9① 시험 (docs/06-2 §4-4), 원복 예정
+          backend:
+            env:
+              P4_TM9_MARKER: "1"   # P4 T-M9① 시험 marker, 원복 예정
     - repoURL: https://github.com/cheolho37773/infra-apps.git
       targetRevision: main
       ref: apps
