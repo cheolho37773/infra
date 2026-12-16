@@ -82,6 +82,7 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
   - 1033 오류는 CNAME의 터널 ID가 잘못된 경우다.
 - `kubectl logs deploy/X`는 같은 라벨을 가진 시험 파드를 고를 수 있다. 셀렉터로 대상을 좁힌다.
 - 앱 비밀값을 바꾸면 해당 컴포넌트만 재시작된다(차트 checksum 주석, `docs/06` C5). 복호화에 실패하면 SealedSecret이 Degraded가 되고 Deployment는 적용되지 않는다(P4 T-J7).
+- 루트 앱 `platform`은 자기 자신을 관리하지 않는다. **영구 설정 변경은 `platform/argocd/root-app.yaml` 수정 + `kubectl apply`**, 일시 중지·복원은 06-2 §5의 JSON patch로 한다(UI 토글 금지: 값이 남거나 바뀜, 결정 30).
 - infra-apps PR 브랜치는 롤백도 `change/<svc>/<설명>`이어야 values-check를 통과한다.
 - `~/.infra-secrets` 값은 해시 비교에도 쓰지 않는다(자동 거부). 클러스터 Secret과 비교한다.
 

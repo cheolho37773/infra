@@ -36,7 +36,7 @@ v0.1 → Codex 1차 **반려**(필수 12, 권장 2, 참고 1) → v0.2 반영(§
 | E2 | 디스크·Garage | `/srv/db` 9.8G(사용 65M), `/srv/media` 20G, 버킷 `sample-media`만 |
 | E3 | jblog | main `1c0b3b9`, 태그 `v0.1.0`·`v0.1.1`·`v0.1.2`·`v0.0.11` 없음, ci.yml deploy가 `deploy-mono.yml@4027e63` |
 | E4 | infra-apps | `apps/jblog/*.yaml` = v0.0.10, `app-secret.yaml` 없음 |
-| E6 | ArgoCD 앱 syncPolicy | 2026-12-16 live: `platform` `{prune: true, selfHeal: true}`(**Git `root-app.yaml`은 prune false — 기존 불일치, 이번 범위에서 바꾸지 않고 보고**), `tenants` `{prune: false, selfHeal: true}`, `svc-sample` `{prune: true, selfHeal: true}`. autosync 중지·복원은 §5 "autosync 중지/복원"만 사용 |
+| E6 | ArgoCD 앱 syncPolicy | 2026-12-16 live: `platform` `{prune: true, selfHeal: true}`(**Git `root-app.yaml`은 prune false — 기존 불일치, 이번 범위에서 바꾸지 않고 보고** → 2026-12-16 결정 30으로 live를 `{prune: false, selfHeal: true}`로 정렬), `tenants` `{prune: false, selfHeal: true}`, `svc-sample` `{prune: true, selfHeal: true}`. autosync 중지·복원은 §5 "autosync 중지/복원"만 사용 |
 | E5 | SealedSecret health (Codex 1차 #2) | **확인 완료(2026-12-16)**: ArgoCD v3.6.4 내장 `resource_customizations/bitnami.com/SealedSecret/health.lua`가 `status.observedGeneration ~= metadata.generation`이면 Progressing, `Synced=False`면 Degraded. 컨트롤러가 `observedGeneration`을 채움(svc-sample 2개 gen 1 = og 1). SealedSecret은 wave -3이라 같은 sync의 Deployment(wave 1·2)는 Healthy 뒤에 적용된다 → custom health 추가 불필요. 실제 동작은 T-J7에서 증거로 확인 |
 
 ## 3. 1부 절차
@@ -324,7 +324,7 @@ valuesObject:
 9. 서비스 복구는 별도 `mode: normal` 커밋으로 S8 기준을 다시 통과할 때 완료.
 
 **autosync 중지** (경로 A·B, T-J3 공통. ArgoCD UI의 토글은 쓰지 않는다 — v3.6.4 UI는 `automated.enabled: false`를 남겨 부모 sync로 지워지지 않을 수 있음)
-1. 중지 전 저장: `for a in platform tenants svc-jblog; do k -n argocd get app $a -o json | jq -c .spec.syncPolicy > $SCRATCH/syncpolicy-$a.json; done`. **복원 목표**는 저장 값이되, 저장 값에 `enabled: false`가 있거나 `automated`가 없으면(이미 꺼져 있던 앱) E6 값(루트)·Git 정의(부모·자식)를 복원 목표로 쓰고 기록한다.
+1. 중지 전 저장(**결정 30 이후 루트 `platform`의 복원 목표는 항상 Git 값 `{prune: false, selfHeal: true}`** — 저장 값이 prune true면 Git 값으로 복원. 순서는 루트 → tenants → svc-jblog 그대로): `for a in platform tenants svc-jblog; do k -n argocd get app $a -o json | jq -c .spec.syncPolicy > $SCRATCH/syncpolicy-$a.json; done`. **복원 목표**는 저장 값이되, 저장 값에 `enabled: false`가 있거나 `automated`가 없으면(이미 꺼져 있던 앱) E6 값(루트)·Git 정의(부모·자식)를 복원 목표로 쓰고 기록한다.
 2. 루트 → 부모 → 자식 순서로 `automated` 객체 제거: `k -n argocd patch app <앱> --type json -p '[{"op":"remove","path":"/spec/syncPolicy/automated"}]'`(`platform` → `tenants` → `svc-jblog`). 각 단계 뒤 `k -n argocd get app <앱> -o jsonpath='{.spec.syncPolicy.automated}'`가 빈 값인지 확인. (루트가 먼저 꺼져야 부모가 되살리지 않음)
 3. 이미 UI 등으로 다른 방식으로 꺼진 앱이 있으면, 루트가 꺼진 상태에서 그 앱의 `automated`도 같은 방식으로 제거해 상태를 통일.
 

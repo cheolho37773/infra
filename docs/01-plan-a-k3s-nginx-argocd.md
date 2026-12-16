@@ -82,6 +82,7 @@
 | **결정 26** | (2026-12-16) 온보딩 통합 시험의 태그(`v0.1.0`, 시험 `v0.1.1`·`v0.1.2`, `v0.0.11`)는 관리자가 생성 (D5) |
 | **결정 27** | (2026-12-16) T-M12는 `v0.1.2` 배포 → revert → 새 태그 `v0.1.1` 반영 거부로 이력 기반 차단을 증명. jblog 다음 실제 릴리스는 `v0.1.3`부터 (D6) |
 | **결정 28** | (2026-12-16) P4 T-J5 #7(S3 성공 → DB 실패 → 보상 삭제도 실패)은 Garage가 쓰기·삭제 권한을 나누지 못해 실환경 재현 불가 → jblog `test/media-s3.int-spec.ts:223`(DeleteObject 403 모의 → `Orphaned media file`, `action: compensate`) + 실측 #6(보상 삭제)·#8(고아 경고)을 대체 검증으로 승인 |
+| **결정 30** | (2026-12-16) 루트 앱 `platform` live syncPolicy를 Git(`prune: false`)에 맞춤(편차 #27 해소). 루트가 하위 Application을 자동 삭제하지 않게 함(하위 앱 자체 prune은 그대로). 영구 변경은 `root-app.yaml` 수정 + `kubectl apply`, 일시 중지·복원은 06-2 §5 JSON patch |
 | **결정 29** | (2026-12-16) P4 T-J6 #8b(노드가 아닌 192.168.x:443 차단)는 수신 대상이 없어 미실측 → #7 실측(10.42.x:443 차단, `backend-internet`의 사설 대역 `except` 동작) + 정책의 `192.168.0.0/16` except 정적 확인을 대체 검증으로 승인 |
 | **결정 12** | **호스트 맥 잠자기 끄기는 보류**. 맥이 잠들면 VM도 멈춰 서비스, ArgoCD 동기화, heartbeat가 함께 멈춤 (2026-12-04 실제로 발생). 가용성 위험을 수용하고 감시 알림을 완화 (§13) |
 
@@ -1119,7 +1120,7 @@ flowchart LR
 | 25 | (단계 6) NetworkPolicy 변경은 기존 연결을 끊지 않음(conntrack), F5 telemetry 기본 켜짐, `X-Forwarded-Proto` 항상 `http`·XFF 앞쪽 위조 가능, cloudflared는 443 불필요 | 토큰 사고 시 파드 재시작, telemetry 끔, 앱 헤더 규칙(`agent/CLAUDE.service.md`), egress 7844만. 편차 #19는 ingress namespace 해소(argocd는 남음) ([05 §6-1](05-stage6-public-exposure.md)) |
 | 24 | (v3.9) 관리자 권한 축소 중 발견: `jason`이 `lxd` 그룹(+`lxd-installer.socket`) → sudo 없이 root 가능, Garage UID 1000 = `jason` → 미디어 데이터를 `jason`이 소유 | `lxd` 제외·설치 도구 제거, Garage UID/GID 10010(기존 객체 읽기·새 쓰기 확인). NOPASSWD 제거 후 `sudo -n true`·`sudo -i`·`ufw disable`·인자 붙은 `aa-status` 거부, 허용 3개만 통과, 사용자 비밀번호 sudo 확인(자동 복원 타이머 해제) |
 | 26 | (P4 jblog) Next standalone `server.js`가 `HOSTNAME`으로 바인드 → 컨테이너 `HOSTNAME`이 파드 이름이면 파드 IP에만 바인드(port-forward·localhost 실패) | jblog frontend env `HOSTNAME=0.0.0.0`(infra-apps). SSR frontend 공통 주의로 가이드 반영 예정 ([06-2](06-2-p4-jblog-onboarding.md) §10) |
-| 27 | (P4 사전 확인) 루트 앱 `platform` live syncPolicy `prune: true` ≠ Git `platform/argocd/root-app.yaml` `prune: false` | 기존 불일치, 이번에 바꾸지 않음. 어느 쪽에 맞출지 사용자 결정 대기 |
+| 27 | (P4 사전 확인) 루트 앱 `platform` live syncPolicy `prune: true` ≠ Git `platform/argocd/root-app.yaml` `prune: false` | **해소(2026-12-16, 결정 30)**: Codex 2차 승인 후 `kubectl apply -f platform/argocd/root-app.yaml`(diff는 prune 한 줄), 5분 관찰 동안 하위 앱 10개·삭제 없음·전부 Synced/Healthy |
 | 28 | (P4 2부 T-J7) 계획은 새 파드 env 값을 원본(`~/.infra-secrets`)과 해시 비교 → 원본 내용 읽기 금지 규칙과 충돌(자동 거부) | 클러스터 Secret 값과 해시 비교로 대체. 원본 → 봉인 → Secret 경로는 SealedSecret `Synced=True`로 확인. 원본에 값을 넣고 빼는 일은 스크립트·`sed`(키 이름 기준, 비출력)로만 ([06-2](06-2-p4-jblog-onboarding.md) §11) |
 
 ### 20-3. 남은 일
