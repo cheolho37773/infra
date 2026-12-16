@@ -348,6 +348,8 @@ valuesObject:
 
 ## 7. P4b (P4 완료 조건, P5 착수 전)
 
+> **실행 계획은 [06-3](06-3-p4b-jblog-migration-drills.md)**(2026-12-16, Codex 5차 승인, 결정 31~36). 아래는 P4a 때의 초안이다.
+
 | 시험 | 방법 (jblog 협조) |
 |---|---|
 | T-M11② 호환 가능한 DB 변경 후 revert | jblog 시험 릴리스 `v0.1.3`: expand-only migration(예: nullable 컬럼 추가, 앱 미사용) → 배포 → revert PR → 이전 backend(v0.1.0 이미지)가 새 DB에서 정상(ready 200, 공개 페이지·검색) |

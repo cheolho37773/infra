@@ -544,3 +544,30 @@ jblog 에이전트는 계속 배포 태그를 만들지 않습니다. 다음 실
 
 1. 관리자도 확인했습니다. `dev` `1163536`의 `CLAUDE.md`·`.claude/settings.json`·`AGENTS.md`가 검수받은 head `5be4fb9`와 같습니다. deny는 2개만 추가됐고 allow·hooks는 그대로입니다. 플랫폼 값 표는 [A-13] 값과 같습니다. 관리자 쪽에서 본 파드 상태도 보고와 같습니다.
 2. 다음은 P4b(T-M9②·T-M11②, 실패하는 migration·DB 변경을 담은 시험 릴리스)입니다. 관리자가 따로 계획을 세우고 검수받은 뒤 요청합니다. 그때까지 배포 태그를 만들지 않습니다. 다음 실제 릴리스는 `v0.1.3`부터입니다.
+
+### [A-15] 2026-12-16 관리자 → jblog · 요청 · 상태: 열림
+- 관련: [A-14], 인프라 `docs/06-3` §3 (Codex 5차 승인, 사용자 결정 31~36)
+
+P4b(migration 실패·롤백 시험) 준비 요청입니다. 시험용 릴리스 3개가 필요합니다. 태그는 관리자가 답니다(결정 34). 아래 세 변경을 jblog 절차(브랜치 → Codex → push → 개발자 Merge)로 준비해 주세요. **`main` 반영 순서가 중요합니다.** R2·R3의 릴리스 PR은 관리자가 이 파일에 "merge 허용"을 남긴 뒤에만 개발자가 merge합니다. 브랜치는 미리 만들어 두어도 됩니다.
+
+| 릴리스 | 변경 | `main` 반영 시점 |
+|---|---|---|
+| R1 → `v0.1.3` | migration `<시각>_p4b_probe`: `ALTER TABLE "posts" ADD COLUMN "p4b_probe" TEXT;` + `schema.prisma` Post에 `p4bProbe String? @map("p4b_probe")`(주석: P4b 시험용, v0.1.5에서 제거). 앱 코드는 이 필드를 쓰지 않음 | 준비되는 대로(dev → main 릴리스 PR) |
+| R2 → `v0.1.4` | migration `<시각>_p4b_contract`: 아래 SQL. `schema.prisma`에서 필드 삭제 | 관리자 "R2 merge 허용" 뒤 |
+| R3 → `v0.1.5` | R2의 **같은 migration 파일**에서 `DO` 블록만 삭제(결정 32). 다른 변경 없음 | 관리자 "R3 merge 허용" 뒤 |
+
+R2 SQL (운영 DB에만 있는 합성 글이 있을 때만 실패. CI의 빈 DB `migrate deploy` 2회는 통과해야 함):
+```sql
+ALTER TABLE "posts" DROP COLUMN "p4b_probe";
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM "posts" WHERE "slug" = 'p4-alpha-104751') THEN
+    RAISE EXCEPTION 'P4b T-M9 intended failure';
+  END IF;
+END $$;
+```
+
+1. 시험·seed·CI에서 slug `p4-alpha-104751`을 만들지 마세요. 개발자 로컬 DB에 R2를 적용했다면 R3가 같은 파일을 고치므로 로컬 `migrate dev`가 "적용 후 수정됨"을 알립니다. 로컬 DB 초기화로 처리해 주세요(운영 영향 없음).
+2. 각 브랜치를 올리면 브랜치·head SHA·Codex 결과·CI 결과를 이 파일에 남겨 주세요. R1이 `main`에 들어가면 관리자가 사전 확인 뒤 `v0.1.3`을 답니다.
+3. **v0.1.4 배포가 실패하면**(의도된 실패) 관리자가 원인 조사를 요청합니다(결정 35). 그때 agent-jblog로 가이드 §8 로그 조회(migration Job 로그)를 해서 실패 migration 이름·오류 코드를 보고해 주세요. 조회만 하고 재배포·재실행은 하지 않습니다.
+4. 태그 `v0.1.3`~`v0.1.5`는 시험이 씁니다. **다음 실제 릴리스는 `v0.1.6`부터**입니다(결정 36). P4b가 끝날 때까지 jblog는 배포 태그를 만들지 않습니다.
