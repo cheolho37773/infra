@@ -1,7 +1,7 @@
-# P4 jblog 온보딩 실행 계획 (v0.6, 2026-12-16) — **1부 실행 완료(§10)**, 2부는 jblog 답변([jblog-10]) 반영 후 재검수
+# P4 jblog 온보딩 실행 계획 (v0.10, 2026-12-16) — **1부 실행 완료(§10)**, 2부 Codex 10차 승인·사용자 지시 대기
 
 근거: docs/06 §2-3·§3-2·§4·§6 P4·§7(T-M·T-J)·§8·§10, [06-1](06-1-p3b-test-procedure.md) §3(P4 게이트)·§8(P3b 결과), docs/01 §9-4·§16, docs/04 §3-3, 차트 `charts/service`(main), `deploy-mono.yml`(jblog 고정 `4027e63`), jblog main `1c0b3b9`.
-v0.1 → Codex 1차 **반려**(필수 12, 권장 2, 참고 1) → v0.2 반영(§9) → Codex 2차 **반려**(1차 해결 10·부분 5, 새 필수 5·권장 1. 2단계 승인 구조는 인정, 1부는 N1·N2 보완 필요) → v0.3 반영(§9-2) → Codex 3차 **반려**(N2·4·5·6 해결, N1·3 부분, 새 필수 N7·N8·N9) → v0.4 반영(§9-3) → Codex 4차 **반려**(N8·N9 해결, N7 부분 → 새 필수 N10, 권장 N11) → v0.5 반영(§9-4) → Codex 5차 **반려**(N11 해결, N10 부분 → 새 필수 N12) → v0.6 반영(§9-5) → Codex 6차 **1부 승인**(2부는 T-J1·4·5 세부 확정 후 재검수, 권장 N13 → 반영).
+v0.1 → Codex 1차 **반려**(필수 12, 권장 2, 참고 1) → v0.2 반영(§9) → Codex 2차 **반려**(1차 해결 10·부분 5, 새 필수 5·권장 1. 2단계 승인 구조는 인정, 1부는 N1·N2 보완 필요) → v0.3 반영(§9-2) → Codex 3차 **반려**(N2·4·5·6 해결, N1·3 부분, 새 필수 N7·N8·N9) → v0.4 반영(§9-3) → Codex 4차 **반려**(N8·N9 해결, N7 부분 → 새 필수 N10, 권장 N11) → v0.5 반영(§9-4) → Codex 5차 **반려**(N11 해결, N10 부분 → 새 필수 N12) → v0.6 반영(§9-5) → Codex 6차 **1부 승인**(2부는 T-J1·4·5 세부 확정 후 재검수, 권장 N13 → 반영) → 1부 실행(§10) → v0.7: [jblog-10] 답변으로 T-J1·T-J4·T-J5 확정(§4-0·4-1·4-2·4-3) → Codex 7차 **2부 반려**(필수 6, 권장 2) → v0.8 반영(§9-6) → Codex 8차 **2부 반려**(7차 해결 6·부분 2, 새 필수 4·권장 1) → v0.9 반영(§9-7) → Codex 9차 **2부 반려**(8차 해결 4·부분 1, 새 필수 2) → v0.10 반영(§9-8) → Codex 10차 **2부 승인**(새 지적 없음).
 
 관리자 명령은 모두 `kubectl --kubeconfig ~/.kube/u-server.yaml`(아래 `k`)로 실행한다.
 
@@ -42,7 +42,7 @@ v0.1 → Codex 1차 **반려**(필수 12, 권장 2, 참고 1) → v0.2 반영(§
 ## 3. 1부 절차
 
 ### S1. jblog에 확인 요청 (comms [A-10], 1부와 병행)
-2부 세부(T-J1·T-J4·T-J5)를 확정하는 데 필요하다. 1부 실행은 기다리지 않는다.
+2부 세부(T-J1·T-J4·T-J5)를 확정하는 데 필요하다. 1부 실행은 기다리지 않는다. **답변 [jblog-10] 수신(2026-12-16) → §4-1~4-3 반영.**
 1. **비공개 환경의 관리자 인증**: OAuth 콜백이 동작하지 않는다. backend는 JWT 서명뿐 아니라 DB `User` 존재·`tokenVersion`·`githubId`(= `ADMIN_GITHUB_ID`)·`sid`(RefreshToken.id, UUID)를 확인한다. 관리자가 할 수 있는 절차를 요청: 합성 관리자 `User`·`RefreshToken` 행 생성(필수 컬럼), `jb_at` 클레임(`sub`·`tv`·`sid`·`exp`)과 만료, 쿠키 이름·속성, CSRF 헤더 이름·값, 시험 후 폐기(행 삭제 또는 `tokenVersion` 증가). 토큰은 파일로만 다루고 출력하지 않는다.
 2. 합성 데이터: 글 작성·수정은 **실제 앱 API 경로**로 한다. 초기 데이터가 필요하면 운영 이미지에서 실행 가능한 방법(seed 가능 여부).
 3. frontend standalone `server.js`가 `HOSTNAME`으로 바인드하는지(k8s에서는 파드 이름) → 필요하면 frontend env `HOSTNAME=0.0.0.0`(1부 S5에 미리 넣을지 판단 근거).
@@ -135,7 +135,96 @@ valuesObject:
 
 **1부 완료** = S4·S5·S6·S6′·S8 통과 + svc-sample 영향 없음.
 
-## 4. 2부 절차 (판정 기준 확정분. T-J1·T-J4·T-J5는 jblog 답변을 반영한 다음 버전에서 확정)
+## 4. 2부 절차
+
+### 4-0. 공통 준비와 실행 순서
+- 근거: [jblog-10](comms/jblog.md)(jblog `1c0b3b9` 파일:줄 인용), 차트, `platform/nginx-ingress/values.yaml`(real-ip `CF-Connecting-IP`, `set-real-ip-from 10.42.0.0/16`), `platform/netpol/platform-ingress.yaml`(`nginx-in`: ingress ns의 `app.kubernetes.io/name=cloudflared` 파드만 80).
+- 접근: 관리자 맥 → `k -n ingress port-forward svc/nginx-ingress-controller 18080:80`, `curl -H 'Host: jblog.jsnspace.com' http://127.0.0.1:18080…`(아래 `J`). port-forward는 NetworkPolicy 대상이 아니고 NGINX가 보는 출발지는 `127.0.0.1`(신뢰 범위 밖)이다.
+- 비밀 취급: 합성 세션 토큰·쿠키는 `$SCRATCH/p4/`(700, 파일 600)에만 두고 출력하지 않는다. 시험 스크립트는 `umask 077`, `set +x`(xtrace 금지), curl `-v`·`--trace` 금지, AWS CLI `--debug` 금지. curl은 `-D <헤더파일>`(응답 헤더 저장)·`-H @<파일>`(요청 헤더)로 쓴다(값을 명령 인자에 넣지 않음). 보고에는 상태 코드·일치 여부만 남긴다. 끝나면 `rm -P`.
+- 실행 ID: `RUN=p4-<YYYYMMDDHHMM>`. 만든 리소스의 ID(합성 사용자 UUID, 미디어 ID·키, `login_audits` 행 ID, 임시 파드 이름, 시험 env 키)를 `$SCRATCH/p4/$RUN.ids`에 즉시 적고, **정리는 이 ID로만** 한다.
+- **정리 규칙**: 실패 주입은 주입 전에 원상태를 기록한다. §4-5 표의 "정리 시점"대로 — **분기 직후**(권한·쿼터·트리거 등은 결과가 기대와 같든 다르든 바로 원복), **시험 끝**(임시 파드·시험 env), **2부 끝**(합성 세션·감사 행). 시험을 **오류·중단으로 끝낼 때는 표 전체**를 실행한다. 정리 확인 전에는 다음 시험·S11로 가지 않는다(Application이 Healthy여도). 복구가 막히면 미복구 항목을 기록하고 S11을 금지한다.
+- 실행 순서: T-J2(S8 결과 판정) → T-J1 → T-J4 → T-J5 → T-J6 → T-J3 → T-J7 → T-M10 → S10(T-M12·T-M11①) → T-M9① → T-J1 정리 → S11. 각 시험 뒤 svc-jblog Synced/Healthy 확인, 다음 시험 전 이상 있으면 §5.
+
+### 4-1. T-J1 읽기 전용 루트·캐시·revalidate·롤링
+**합성 관리자 세션** ([jblog-10] 1번, 권장 방식: DB 행 2개 + 실제 refresh API, JWT를 직접 서명하지 않음)
+0. 사전 확인: `SELECT count(*) FROM users WHERE github_id = 351264053` = 0. **0이 아니면 중단**(기존 관리자 행을 덮어쓰거나 재사용하지 않음).
+1. 관리자 맥: 원문 `RT=$(openssl rand 32 | base64 | tr '+/' '-_' | tr -d '=')`을 `$SCRATCH/p4/rt`(600)에 저장, `sha256` hex(소문자)를 계산(해시는 원문 없이 쓸 수 없음).
+2. `k -n svc-jblog exec -i jblog-postgres-0 -- psql -U postgres -d jblog -v ON_ERROR_STOP=1`에 **표준입력**으로 한 트랜잭션: `INSERT INTO users (id, github_id, github_login) VALUES (gen_random_uuid(), 351264053, 'synthetic-admin-'||<RUN>) RETURNING id`(UUID를 ids 파일에 기록), `INSERT INTO refresh_tokens (id, user_id, token_hash, expires_at) VALUES (gen_random_uuid(), <위 id>, '<hash>', now() + interval '1 day')`. (`id`는 Prisma 쪽 기본값이라 DB 기본값 없음 → `gen_random_uuid()`)
+3. `POST /api/auth/refresh` + `Cookie: jb_rt=<원문>` + `X-Requested-With: jblog` → **204**, `Set-Cookie`의 `jb_at`·새 `jb_rt`를 파일로 저장. 이후 갱신은 **항상 새 `jb_rt`**(옛 것을 10초 넘어 재사용하면 탈취 판정 → 전 세션 폐기, [jblog-10] ⚠).
+4. 확인: `GET /api/admin/posts`(관리자 목록) 200, CSRF 헤더 없는 `POST /api/admin/posts` → 403 `CSRF_REQUIRED`.
+5′. **세션 갱신(공통, 모든 인증 요청 묶음 앞)**: `jb_at` 발급 후 10분이 지났으면(수명 15분, `auth-cookies.ts:11`) 최신 `jb_rt`로 `POST /api/auth/refresh` → 204 → 두 쿠키 파일 교체(발급 시각 기록). 401이 나오면 시험 판정 전에 갱신 후 1회 재시도하고, 그래도 401이면 중단·기록.
+
+**글 흐름** (실제 API, 본문은 JSON 파일로)
+5. `POST /api/admin/posts`(`title` "P4 합성 글 alpha-<시각>", `contentMd`, `tags: []`) → 201 → `POST /api/admin/posts/:id/publish {expectedVersion}` → 200.
+6. **최초 발행 이벤트 완료 대기**: 5의 발행으로 생긴 `revalidate_events`(아래 식별 규칙, `reason='post_published'`(`admin-posts.service.ts:64,237`)) DONE 확인 후 시작. frontend 파드 UID·restartCount를 기록(이후 단계 판정은 이 값이 그대로일 때만 유효).
+   - **이벤트 식별 규칙**: 발행 요청 **전**에 `SELECT coalesce(max(id),0) FROM revalidate_events`(상한 `E0`)를 저장 → 발행 후 `id > E0 AND tags @> ARRAY['post:<slug>']` 행. 수정 발행은 `reason='draft_published'`(`post-drafts.service.ts:29,105`). 30초 안에 그 ID의 `status='DONE'`을 관측하고 **관측 시각**을 기록(`processed_at`은 작업자 실행 시각이라 전송 완료 시각으로 쓰지 않음).
+   - **backend 읽기 수 집계**: 시험 시작 시각 `T0`를 정하고 `k -n svc-jblog logs -l app.kubernetes.io/name=jblog,app.kubernetes.io/component=backend --since-time=<T0> -f`를 파일로 **연속 수집**. 각 단계는 단계 시작·끝 시각으로 구간을 나눠, 그 구간에 완료된 `GET /internal/posts/<slug>` 요청(`req.url` 정확히 일치, 응답 완료 줄)만 센다.
+7. **캐시 적재 증명(alpha)**: `GET /blog/<slug>` 2회(각각 구간 분리) → 1회차 구간 읽기 ≥1(miss), **2회차 구간 0**(hit) → 둘 다 200·alpha 제목. `GET /api/search?q=alpha` → 200·결과에 글 포함(**T-J2 검색 = `pg_trgm` 경로 성공**).
+8. **발행 글 수정 → revalidate(beta)**: `E0` 저장 → `PUT /api/admin/posts/:id/draft` 본문 `{title: "…beta…", contentMd, tags: [], expectedPostVersion: <직전 post.version>}` → 응답 `draft.draftId`·`draft.version` → `POST /api/admin/posts/:id/draft/publish {draftId, expectedVersion: draft.version}` → 200(post.version 기록). 판정: 이벤트 DONE(30초 안) **AND** 그 뒤 `GET /blog/<slug>` 2회 → 1회차 beta·읽기 ≥1(무효화돼 다시 읽음), 2회차 beta·읽기 0.
+9. **롤링 중 발행(gamma, 유실 없음 판정)**: infra-apps PR로 frontend env `P4_TJ1_ROLL: <RUN>` 추가 → merge → 새 frontend 파드가 생기면(UID·생성 시각 기록) 곧바로 8과 같은 방법으로 gamma 발행. 판정: gamma 이벤트 DONE(attempts 기록, 실패 후 재시도로 DONE도 허용·기록) **AND** 롤링 완료 후 새 파드(UID·restartCount 고정)에서 `GET /blog/<slug>` 1회 = gamma(이 요청이 새 파드의 **gamma 캐시 적재 단계**: 구간 읽기 ≥1 = miss). 이벤트 관측 시각과 구·신 파드 Ready·종료 시각을 함께 기록. (replicas 1이라 공존은 수 초, 구 파드 캐시는 종료와 함께 사라짐 → 롤링 구간에서는 "유실·오류 없음"만 판정, 캐시 무효화는 10에서 새 파드로 증명)
+10. **새 파드 캐시·revalidate(delta)**: 9의 새 파드 UID·restartCount 그대로 → `GET /blog/<slug>` 1회 = gamma·구간 읽기 0(hit) → 8의 방법으로 delta 발행 → DONE → miss(delta)→hit(delta) **AND** 파드 UID·restartCount 그대로.
+   - 판정 무효 조건(통과 아님, 원인 기록 후 재시험): 단계 중 frontend 재시작·UID 변경, 예상 밖 이벤트(같은 태그의 다른 ID), 캐시 만료(3600초, `server.ts:22`) 경과, 2회차 hit를 보지 못함.
+11. 통과 = 5~10 전부 + `GET /blog` 200 + backend·frontend 로그에 쓰기 오류(`EROFS`, `EACCES`, `read-only file system`) 0 + frontend restart 0.  원복: `P4_TJ1_ROLL` 제거 PR(롤링 1회 더, 정상).
+12. **세션 정리**(2부 마지막, S11 전. 중단 시에는 §4-5): 세션 갱신(5′) → 같은 `jb_at`로 `GET /api/admin/posts` 200 → `POST /api/auth/logout?all=true` + 최신 `jb_rt` + CSRF → 204 → **같은 `jb_at`**로 401 **AND** `SELECT count(*) FROM refresh_tokens WHERE user_id=<UUID> AND revoked_at IS NULL` = 0 → `DELETE FROM users WHERE id=<UUID>`(refresh_tokens cascade, login_audits는 남음) → 토큰 파일 `rm -P`. 합성 글은 남긴다(P6 실데이터 전에 DB 재생성 여부를 P5·P6 계획에서 정함).
+
+### 4-2. T-J4 실제 IP
+[jblog-10] 5번: `req.ip` = XFF 가장 오른쪽(= NGINX가 붙인 `$remote_addr`), 접근 로그에는 없음. 관측 지점은 **`login_audits.ip_hash` = sha256(req.ip) hex**와 로그인 rate limit(IP당 60초 10회).
+- 시험 요청: `GET /api/auth/github/callback?error=x` → 302 `/admin/login?error=failed`, `login_audits`에 `result='ERROR'` 행. 요청마다 고유 `User-Agent: <RUN>-tj4-<경우>-<n>`, 행은 `user_agent`로 찾아 **행 ID를 ids 파일에 기록**.
+
+| 경우 | 출발 | 보내는 헤더 | 기대 `ip_hash` |
+|---|---|---|---|
+| a | 관리자 맥 port-forward(출발 `127.0.0.1`, 신뢰 밖) | `CF-Connecting-IP: 198.51.100.23`, `X-Forwarded-For: 203.0.113.9` | sha256(`127.0.0.1`) — 신뢰 밖 출발지의 두 헤더 모두 무시 |
+| b | ingress ns 임시 파드 `p4-cf`(라벨 `app.kubernetes.io/name=cloudflared`만 복제, 10.42.x = 신뢰 범위, `curlimages/curl` 고정 태그, nonroot·읽기 전용, 시크릿·SA 토큰 없음) → `nginx-ingress-controller:80` | `CF-Connecting-IP: 198.51.100.23` | sha256(`198.51.100.23`) — Cloudflare 경로 재현 |
+| c | b와 같음 | `CF-Connecting-IP: 198.51.100.23`, `X-Forwarded-For: 203.0.113.9` (앞부분 위조) | sha256(`198.51.100.23`) |
+| d | b와 같음 | `CF-Connecting-IP: 198.51.100.24`로 60초 안에 11회 | 1~10회 302, **11회째 429** `TOO_MANY_REQUESTS` |
+| e | d 직후 | `CF-Connecting-IP: 198.51.100.25` 1회 | 302(다른 IP는 제한 안 받음 = 클라이언트별) |
+
+- 통과 = a~e 전부. b가 sha256(파드 IP)로 나오면 실패 → [jblog-10] ⚠대로 사용자 보고(플랫폼·앱 중 결정).
+- `p4-cf`는 cloudflared 정책(egress 7844·NGINX 80)을 함께 받는다. 시험 직후 삭제·`k -n ingress get pod -l app.kubernetes.io/name=cloudflared`로 실제 cloudflared만 남았는지 확인. P6에서 Cloudflare 경유로 재확인(docs/06 T-J4).
+- 시험 행은 ids 파일의 행 ID로만 `DELETE FROM login_audits WHERE id IN (…)`.
+
+### 4-3. T-J5 업로드·미디어
+도구: svc-jblog 임시 파드 `s3check`(라벨 `app.kubernetes.io/component=backend`, `app.kubernetes.io/name=s3check` → `backend-to-storage` 정책으로 Garage 3900 접근, Service에는 안 잡힘), `amazon/aws-cli` 고정 태그, env는 `jblog-s3` Secret에서(`secretKeyRef`, 출력 안 함), endpoint `http://garage.storage.svc.cluster.local:3900`, path-style. 객체 확인은 `s3api head-object`/`list-objects-v2`(키만). Garage 권한·쿼터 변경은 `garage` CLI(관리자 exec).
+
+| # | 분기 | 방법 | 통과 기준 (HTTP · DB `media` 행 · 객체 · 로그) |
+|---|---|---|---|
+| 1 | 정상 업로드·조회 | 작은 PNG(관리자 생성) `POST /api/admin/media`(`file`, `kind=image`) | 201 `url=/uploads/<키>` · 행 1 · 객체 있음 · `GET /uploads/<키>` 200, `Cache-Control: public, max-age=31536000, immutable` |
+| 2 | 파드 교체 후 조회 | backend 파드 삭제 → 새 파드 Ready | `GET /uploads/<키>` 200(같은 바이트 sha256) |
+| 3 | 크기 초과 | 11MB 파일(NGINX 한도 12MiB 안) | 413 `MEDIA_TOO_LARGE` · 행 0 · 객체 수 그대로 |
+| 4 | 쿼터 초과 | 크기 고정: 시험 PNG `Q`를 정상 쿼터에서 먼저 업로드 → `s3check`로 **저장 객체 크기 `N`**(head-object ContentLength) 기록 → 그 미디어 삭제(행·객체 0 확인) → 다른 업로드가 없는 상태에서 `bucket info`의 현재 사용량 `U`(바이트, 삭제 반영 확인) → `bucket set-quotas jblog-media --max-size <U + floor(N/2)>`(정수 바이트, `bucket info`로 반영 확인, RW 권한 정상 확인) → `Q` 다시 업로드 | 503 `MEDIA_STORAGE_UNAVAILABLE` · 행 0 · 객체 수 그대로 · error `"msg":"Failed to store media file"`+`key`·`errorName`·`httpStatus` · Garage 로그의 쿼터 거부 줄(근거) → **쿼터 5GiB 원복 확인 → 같은 `Q` 업로드 201**(쿼터 외 장애가 아님 확인, 그 미디어는 정리) |
+| 5 | S3 장애 → DB 미기록 | `bucket deny --write jblog-media --key jblog-media-rw` → 업로드 | 4와 같은 기준 → `bucket allow --read --write` 원복·`bucket info`로 RW 확인 |
+| 6 | S3 성공 → DB 실패 → 보상 삭제 | 관리자(postgres)로 함수 `p4_tj5_fail_fn()`(예외 발생)과 `media`의 BEFORE INSERT 트리거 `p4_tj5_fail` 생성 → 업로드 → **즉시** `DROP TRIGGER p4_tj5_fail ON public.media; DROP FUNCTION p4_tj5_fail_fn();` | 500 `INTERNAL_ERROR` · 행 0 · 객체 수 그대로(보상 삭제) · error `"msg":"Unhandled exception"`, `Orphaned` 경고 없음 → `pg_trigger`(tgrelid=`public.media`, tgname=`p4_tj5_fail`) 0행·`pg_proc`(proname=`p4_tj5_fail_fn`) 0행 → 정상 업로드·삭제 1회 재확인 |
+| 7 | 보상 삭제도 실패 | 바깥에서 재현 불가(Garage는 쓰기·삭제 권한을 나누지 않음, [jblog-10] 6번) | **"보류 — 대체 검증 승인 필요"**. 근거: jblog `test/media-s3.int-spec.ts:223`(DeleteObject 403 모의 → warn `Orphaned media file`, `action: compensate`) |
+| 8 | 일반 삭제 실패 → 고아 | 1의 미디어를 쓰지 않는 새 업로드 → `bucket deny --write` → `DELETE /api/admin/media/:id` | 204 · 행 삭제 · 객체 남음 · warn `"msg":"Orphaned media file: failed to delete stored file"`, `"action":"delete"`, `key` → 권한 원복 |
+| 9 | 고아 정리(J5 수동 절차 리허설) | 8의 `key`: `SELECT 1 FROM media WHERE path='<key>'` 0행 확인 → `s3check`에서 RW 키로 `s3api delete-object` | 객체 없음. 버킷 전체 키 목록과 `media.path` 차집합 = 0(1의 객체만 남음) |
+| 10 | 조회 장애 | `bucket deny --read jblog-media --key jblog-media-ro` → `GET /uploads/<1의 키>` | 503 `MEDIA_STORAGE_UNAVAILABLE` · error `"Failed to read media file"` → 원복. 없는 키 `GET /uploads/2026/12/<uuid>.webp` → 404 `MEDIA_NOT_FOUND` |
+| 11 | 삭제 | 1의 미디어 `DELETE` | 204 · 행 0 · 객체 없음 |
+
+- 4·5·6·8·10은 결과와 관계없이 원복을 바로 확인하고 다음으로 간다(§4-5). **T-J5 끝 검사**: `garage key info jblog-media-rw`(RW)·`-ro`(R), `bucket info jblog-media` 쿼터 5.0GiB, 트리거·함수 없음, 버킷 키 목록과 `media.path` 차집합 0, `s3check` 삭제.
+- `s3check` env: `AWS_ACCESS_KEY_ID`·`AWS_SECRET_ACCESS_KEY` ← Secret `jblog-s3`의 `S3_RW_ACCESS_KEY_ID`·`S3_RW_SECRET_ACCESS_KEY`(`secretKeyRef`), `AWS_DEFAULT_REGION=garage`. 명령은 `aws --endpoint-url http://garage.storage.svc.cluster.local:3900 s3api …`(path-style 설정 파일은 `/tmp`).
+- 로그는 `k -n svc-jblog logs -l app.kubernetes.io/component=backend --since=…`(시험 파드 제외, 셀렉터에 `app.kubernetes.io/name=jblog`)로 `msg`·`key`·`action`·`errorName`만 뽑는다.
+- 7은 통과로 집계하지 않는다(§6 체크리스트, 사용자 승인 대상).
+
+### 4-5. 정리 절차
+정리 시점: **분기** = 그 분기 직후(결과와 무관), **시험** = 그 시험 끝, **2부** = 2부 마지막(S11 전), **중단** = 오류·중단으로 시험을 끝낼 때 표 전체.
+
+| 대상 | 원상태(기준) | 정리 시점 | 정리·확인 |
+|---|---|---|---|
+| Garage 권한 | `jblog-media-rw` RW, `-ro` R (`tenants/jblog/storage.md`) | 분기(T-J5 5·8·10) | `bucket allow --read --write … --key jblog-media-rw`, `--read … --key jblog-media-ro` → `bucket info`의 키 표 |
+| Garage 쿼터 | 5GiB | 분기(T-J5 4) | `bucket set-quotas jblog-media --max-size 5GiB` → `(5.0 GiB)` |
+| DB 트리거·함수 | 없음 | 분기(T-J5 6) | DROP → `pg_trigger`·`pg_proc` 0행 |
+| 고아 객체 | 버킷 키 = `media.path` | **T-J5 #9까지 유지**(#9가 정리 리허설), 중단 시 즉시 | `s3check`로 ids 파일의 키만 삭제 → 차집합 0 |
+| 실행 ID의 미디어 | 없음(T-J5 #11이 마지막 정상 미디어 삭제) | 시험(T-J5 끝), 중단 | ids 파일의 미디어 ID: `DELETE /api/admin/media/:id`(세션이 없으면 `media` 행 삭제 + `s3check`로 객체 삭제) → 행·객체 0 |
+| migration command | `["node_modules/.bin/prisma","migrate","deploy"]`(`tenants/jblog/application.yaml`) | 시험(T-M9 원복 ①), 중단 | Git·live `svc-jblog` valuesObject 일치 확인, 다음 hook 성공 |
+| 시험 env | 없음 | 시험(T-J1 `P4_TJ1_ROLL`, T-M10 backend 키, T-M9 `P4_TM9_MARKER`), 중단 | infra-apps 값 파일·Application valuesObject에 없음, 롤링 완료 |
+| 시험 비밀값 키 | 없음 | 시험(T-J7 원복), 중단 | `P4_ROTATION_TEST`가 `app-secret.yaml`·`jblog-app.env`·Secret에 없음 |
+| PostgreSQL·autosync | sts replicas 1 Ready, 세 앱 autosync(E6) | 시험(T-J3), 중단 | `--replicas=1` Ready → §5 "autosync 복원" → syncPolicy가 복원 목표와 같음 |
+| 임시 파드·ns | 없음 | 시험(T-J4 `p4-cf`, T-J5 `s3check`, T-J6 출발 파드·`nettest` ns), 중단 | 삭제 → ingress ns에 실제 cloudflared만, svc-jblog에 `app.kubernetes.io/name=jblog` 아닌 파드 없음, `nettest` ns 없음 |
+| 합성 세션 | 없음 | **2부**(4-1-12), 중단 | 앱으로 가능하면 4-1-12. 불가하면 DB: `UPDATE users SET token_version=token_version+1 WHERE id=<UUID>; UPDATE refresh_tokens SET revoked_at=now() WHERE user_id=<UUID> AND revoked_at IS NULL;` → `DELETE FROM users WHERE id=<UUID>` → 토큰 파일 `rm -P` |
+| 감사 행 | 없음 | 2부, 중단 | ids 파일의 `login_audits` 행만 삭제 |
+| 앱 상태 | svc-jblog Synced/Healthy, 파드 정상 | 매 시험 끝 | 아니면 §5 |
+
+### 4-4. 나머지 2부 시험 (판정 기준 확정, v0.6)
 
 공통: 시험 파드는 `busybox:1.37`(nonroot 10001, 읽기 전용 루트, 메모리 32Mi) 1회용, 끝나면 삭제. 연결 판정은 `nc -z -w 5 <IP> <port>`(성공 = TCP 연결, HTTP 401·403·404도 연결 성공). 결과는 표(출발·대상·기대·실측)로 남긴다. **대조군이 실패하면 그 행은 판정 무효**(원인 확인 후 재시험, 통과로 집계 안 함).
 
@@ -240,7 +329,7 @@ valuesObject:
 3. 이미 UI 등으로 다른 방식으로 꺼진 앱이 있으면, 루트가 꺼진 상태에서 그 앱의 `automated`도 같은 방식으로 제거해 상태를 통일.
 
 **autosync 복원**
-- 전제: Git `tenants/jblog/application.yaml`과 live `svc-jblog`의 mode가 같음(위 jsonpath로 확인), migration Job 없음, 의도한 파드 상태.
+- 전제: Git `tenants/jblog/application.yaml`과 live `svc-jblog`의 mode가 같음(위 jsonpath로 확인), **실행 중인 migration Job·파드 없음**(`k -n svc-jblog get job jblog-migrate -o jsonpath='{.status.active}'`가 비어 있고 migration 파드가 Running·Pending 아님. 정상 완료로 남은 Complete Job은 허용 — 차트는 `BeforeHookCreation`으로 다음 hook 때 교체), 의도한 파드 상태.
 - 루트만 복원 목표로 복원(아래 명령은 저장 값이 목표일 때): `k -n argocd patch app platform --type merge -p "{\"spec\":{\"syncPolicy\":$(cat $SCRATCH/syncpolicy-platform.json)}}"` → 루트 sync가 `tenants` Application을 Git 정의(`automated: {prune: false, selfHeal: true}`)로 다시 적용 → `tenants` sync가 `svc-jblog`를 Git 정의(`automated: {prune: true, selfHeal: true}`, 같은 mode)로 다시 적용. (자식부터 켜지 않는다: Git과 다른 live spec으로 자동 sync가 돌 수 있음)
 - 확인(각 10분 제한): 세 앱의 `.spec.syncPolicy`가 복원 목표와 같고(`enabled` 필드 없음) Synced/Healthy. 10분 안에 복원되지 않으면 자동 진행을 멈추고 원인 확인(수동 patch로 저장 값 복원은 사용자 확인 후).
 
@@ -252,6 +341,7 @@ valuesObject:
 - [ ] 1부: S4·S5(역할 3개)·S6·S6′(T-M4②)·S8(T-M3, migration 6개)
 - [ ] 2부: T-J1~J7, T-M10, T-M11①, T-M12, T-M9①, T-J8
 - [ ] T-J6 #8b(192.168 비노드) 대체 검증 사용자 승인 또는 실측, #8 결과(차단/구현 차이) 기록
+- [ ] T-J5 #7(보상 삭제 실패) 대체 검증 사용자 승인
 - [ ] T-J5 분기 중 실환경 미재현은 "보류 — 대체 검증 승인 필요"(통과로 집계 안 함), 시험 중 바꾼 Garage 권한·쿼터·정책 원복 확인
 - [ ] svc-sample Synced/Healthy, 노드 메모리 기록, 시험 리소스(nettest ns, 시험 키, 합성 관리자 토큰) 정리
 - [ ] 문서·comms
@@ -349,3 +439,33 @@ valuesObject:
 **1부 완료(2026-12-16).** 발견: ① Next standalone `HOSTNAME` 바인드 → frontend env `HOSTNAME=0.0.0.0`(docs/01 §20-2 #26) ② 루트 앱 live `prune: true` ≠ Git `false`(#27, 보고만) ③ jblog e2e 시각 회귀가 같은 코드에서 한 번 실패(재실행 통과) → jblog에 공지.
 
 다음: [jblog-10] 답변으로 T-J1·T-J4·T-J5 세부를 확정한 v0.7 → Codex 재검수 → 사용자 지시 → 2부.
+
+## 9-6. Codex 7차 반영표 (2부)
+
+| # | 등급 | 지적 | 반영 |
+|---|---|---|---|
+| 1 | 필수 | 발행 글 수정 요청 불완전 | 4-1-8: PUT 본문 `{title, contentMd, tags, expectedPostVersion}`, `draft.draftId`·`draft.version`으로 발행, 다음 수정은 최신 post.version |
+| 2 | 필수 | 롤링 시험 거짓 통과 | 4-1-7 backend 읽기 요청 수로 캐시 적재 증명, 8 `revalidate_events` DONE + 다시 읽음, 9 롤링 중은 "유실 없음"만, 10 새 파드(UID 고정)에서 캐시 적재 → 발행 → 무효화 증명. 증명 못 하면 판정 무효 |
+| 3 | 필수 | 토큰 만료·로그아웃 검증 | 5′ 세션 갱신(10분), 12 같은 `jb_at`로 200 → logout → 401, 활성 refresh 0 |
+| 4 | 필수 | 쿼터 시험 입력 | 4-3 #4: 같은 파일의 실제 저장 크기 N 측정 → 쿼터 U+N/2 → 재업로드 |
+| 5 | 필수 | 트리거 확인·함수 정리 | #6: DROP TRIGGER·FUNCTION, `pg_trigger`·`pg_proc` 확인, 정상 업로드 재확인 |
+| 6 | 필수 | 실패·중단 경로 원복 | 4-0 정리 우선 규칙, §4-5 정리 절차 표(전 대상), 정리 확인 전 진행 금지 |
+| 7 | 권장 | 비밀 비출력 도구 고정 | 4-0: umask 077, xtrace·curl -v/--trace·AWS --debug 금지, `s3check` env 매핑 |
+| 8 | 권장 | 정리 대상 ID 한정 | 4-0 실행 ID·ids 파일, 사용자 UUID·감사 행 ID로만 삭제, 기존 관리자 행 있으면 중단 |
+
+## 9-7. Codex 8차 반영표 (2부)
+
+| # | 등급 | 지적 | 반영 |
+|---|---|---|---|
+| 1 | 필수 | 이벤트 reason 오류·식별 기준 | 4-1-6 식별 규칙: 발행 전 `max(id)`=E0 → `id>E0`·태그 `post:<slug>`, 수정은 `draft_published`, DONE 관측 시각 별도 기록(`processed_at` 미사용) |
+| 2 | 필수 | 로그 집계 구간 이동 | 4-1-6 `--since-time=T0 -f` 연속 수집, 단계별 시각 구간, `GET /internal/posts/<slug>` 완료 줄만. 최초 발행 DONE 후 시작, UID·restartCount 고정, 7·8·10 각각 miss→hit, 무효 조건 명시 |
+| 3 | 필수 | 정리 시점 충돌 | 4-0 정리 규칙(분기·시험·2부·중단), 4-5 표에 "정리 시점" 열. 고아 객체는 #9까지, 합성 세션은 2부 끝 |
+| 4 | 필수 | 중단 시 복구 누락 | 4-5에 migration command, PostgreSQL·autosync, 시험 env(T-M10 포함), 시험 출발 파드, 실행 ID 미디어 추가. 복구 막히면 S11 금지 |
+| 5 | 권장 | 쿼터 계산 정밀도 | #4: 정수 바이트 `U + floor(N/2)`, 다른 업로드 없음·반영 확인, Garage 쿼터 거부 근거, 5GiB 복원 후 같은 Q 업로드 201 |
+
+## 9-8. Codex 9차 반영표 (2부)
+
+| # | 등급 | 지적 | 반영 |
+|---|---|---|---|
+| 1 | 필수 | 이미 적재한 gamma에 miss 요구 | 4-1-9의 롤링 후 첫 조회를 새 파드 gamma 적재(miss) 단계로, 10은 gamma hit → delta 발행·DONE → delta miss→hit |
+| 2 | 필수 | autosync 복원 전제가 Complete Job과 충돌 | §5 "autosync 복원" 전제: 실행 중인 migration Job·파드 없음(`status.active` 비어 있음), Complete Job 허용 |
