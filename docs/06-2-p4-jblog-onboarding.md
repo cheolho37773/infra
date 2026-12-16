@@ -1,4 +1,4 @@
-# P4 jblog 온보딩 실행 계획 (v0.11, 2026-12-16) — **1부 실행 완료(§10)**, **2부 실행 완료(§11)**: T-J5 #7·T-J6 #8b 대체 검증 승인(결정 28·29), `jblog_read` 확인·S11 가이드 병합 검수 대기
+# P4 jblog 온보딩 실행 계획 (v0.11, 2026-12-16) — **1부 실행 완료(§10)**, **2부 실행 완료(§11)**: T-J5 #7·T-J6 #8b 대체 검증 승인(결정 28·29), S11 가이드 병합 검수 대기
 
 근거: docs/06 §2-3·§3-2·§4·§6 P4·§7(T-M·T-J)·§8·§10, [06-1](06-1-p3b-test-procedure.md) §3(P4 게이트)·§8(P3b 결과), docs/01 §9-4·§16, docs/04 §3-3, 차트 `charts/service`(main), `deploy-mono.yml`(jblog 고정 `4027e63`), jblog main `1c0b3b9`.
 v0.1 → Codex 1차 **반려**(필수 12, 권장 2, 참고 1) → v0.2 반영(§9) → Codex 2차 **반려**(1차 해결 10·부분 5, 새 필수 5·권장 1. 2단계 승인 구조는 인정, 1부는 N1·N2 보완 필요) → v0.3 반영(§9-2) → Codex 3차 **반려**(N2·4·5·6 해결, N1·3 부분, 새 필수 N7·N8·N9) → v0.4 반영(§9-3) → Codex 4차 **반려**(N8·N9 해결, N7 부분 → 새 필수 N10, 권장 N11) → v0.5 반영(§9-4) → Codex 5차 **반려**(N11 해결, N10 부분 → 새 필수 N12) → v0.6 반영(§9-5) → Codex 6차 **1부 승인**(2부는 T-J1·4·5 세부 확정 후 재검수, 권장 N13 → 반영) → 1부 실행(§10) → v0.7: [jblog-10] 답변으로 T-J1·T-J4·T-J5 확정(§4-0·4-1·4-2·4-3) → Codex 7차 **2부 반려**(필수 6, 권장 2) → v0.8 반영(§9-6) → Codex 8차 **2부 반려**(7차 해결 6·부분 2, 새 필수 4·권장 1) → v0.9 반영(§9-7) → Codex 9차 **2부 반려**(8차 해결 4·부분 1, 새 필수 2) → v0.10 반영(§9-8) → Codex 10차 **2부 승인**(새 지적 없음) → 사용자 지시로 2부 실행(§11, v0.11).
@@ -339,7 +339,7 @@ valuesObject:
 
 **P4a**
 - [x] 1부: S4·S5(역할 3개)·S6·S6′(T-M4②)·S8(T-M3, migration 6개)
-- [ ] 2부: T-J1~J7, T-M10, T-M11①, T-M12, T-M9① ✅ / T-J8 권한 ✅·`jblog_read` DB 확인 대기(사용자 `~/.pgpass`)·가이드 병합 별도 검수
+- [ ] 2부: T-J1~J7, T-M10, T-M11①, T-M12, T-M9① ✅ / T-J8 권한·`jblog_read` ✅ / 가이드 병합 별도 검수
 - [x] T-J6 #8b(192.168 비노드) 대체 검증 사용자 승인(결정 29, 2026-12-16) / #8 결과 기록 ✅(두 주소 차단 = 전제와 일치)
 - [x] T-J5 #7(보상 삭제 실패) 대체 검증 사용자 승인(결정 28, 2026-12-16)
 - [x] T-J5 분기 중 실환경 미재현은 "보류 — 대체 검증 승인 필요"(통과로 집계 안 함), 시험 중 바꾼 Garage 권한·쿼터·정책 원복 확인
@@ -557,7 +557,8 @@ valuesObject:
 - 4-1-12 세션 정리: refresh 204 → 관리자 목록 200 → `logout?all=true` 204 → 같은 `jb_at` 401, 활성 refresh 0 → users 행 삭제(refresh_tokens cascade) → 토큰 파일 `rm -P`. login_audits 시험 행 14개(id 1~14) 삭제. 합성 글 1개(id 1)는 남김
 - §4-5 최종 점검: Garage rw RW·ro R·쿼터 5.0GiB·객체 0, p4_ 트리거·함수 0, media·users·refresh_tokens·login_audits 0, Git·Deployment에 `P4_` 키 없음, Secret 키 수 6·3(원본 6), nettest ns·p4-cf·s3check·nettest-* 없음, 세 앱 syncPolicy = E6, svc-jblog·svc-sample Synced/Healthy, postgres Ready, 노드 3.9Gi/11Gi, quota 1040Mi/2Gi
 - `renew-agent-kubeconfig.sh sample jblog` → context agent-sample·agent-jblog(만료 2027-01-15). agent-jblog: 자기 ns 파드 조회·port-forward(`--subresource=portforward` yes) 허용, log-proxy 조회 svc-jblog 결과만(`X-Scope-OrgID: platform` + svc-sample 질의 0건, push·delete 403), postgres port-forward `accepting connections`. 거부: svc-sample 파드, Secret 목록, exec, 파드 삭제, ns 목록
-- 남은 것: `jblog_read` SELECT·INSERT 거부 확인(사용자가 `~/.pgpass`에 줄 추가 후), DEPLOY-GUIDE 방식 2·jblog CLAUDE.md/settings 병합안(별도 Codex 검수)
+- `jblog_read`(사용자가 `~/.pgpass`에 줄 추가, 값 비출력): agent-jblog port-forward로 `current_user` jblog_read, posts SELECT 성공 / INSERT·CREATE 거부(read-only transaction), `pg_authid` 거부, `pg_sleep(35)` statement timeout 중단. pg_hba: jblog_read는 127.0.0.1·::1(port-forward)만, 파드 대역은 reject
+- 남은 것: DEPLOY-GUIDE 방식 2·jblog CLAUDE.md/settings 병합안(별도 Codex 검수)
 
 ### 2부 결과 요약
 | 시험 | 결과 |
@@ -565,6 +566,6 @@ valuesObject:
 | T-J1·T-J2·T-J3·T-J4·T-J7·T-M10·T-M11①·T-M12(③④)·T-M9① | 통과 |
 | T-J5 | 10/11 통과 + #7 대체 검증 승인(결정 28) |
 | T-J6 | 11/12 통과 + #8b 대체 검증 승인(결정 29). #8 두 API 주소 모두 차단 = 차단 전제와 구현 일치 |
-| T-J8 | 권한 통과, `jblog_read` DB 확인 대기 |
+| T-J8 | 권한·`jblog_read` 통과. 가이드 병합만 남음 |
 
 발견·편차: ① T-J7 env 값 비교를 원본 대신 클러스터 Secret과 함(`~/.infra-secrets` 내용 읽기 금지, docs/01 §20-2 #28) ② jblog frontend 단위 시험 `LoadMoreGrid.spec.tsx` 포커스 검사가 같은 코드에서 1회 실패(재실행 통과) → jblog 통보 ③ infra-apps PR 브랜치는 롤백도 `change/<svc>/…`(첫 revert PR #17 values-check 실패, 클러스터 영향 없음) ④ 비밀값 변경 시 재시작은 차트 checksum 주석(C5)으로 이미 동작 — CLAUDE.md 함정 문구 갱신 ⑤ T-J7 손상 암호문 상태의 재시도 sync는 원복 커밋을 받아 스스로 성공(Terminate 불필요) ⑥ jblog 예약 발행 작업이 발행 직후 `schedule_due` 이벤트를 1회 더 만듦(정상 동작, 판정 구간 밖)
