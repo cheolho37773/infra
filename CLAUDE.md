@@ -102,4 +102,4 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
   - UptimeRobot: 첫 실사용자 서비스 공개 때
   - 에이전트 토큰 갱신: 2027-01-09 전, `bootstrap/renew-agent-kubeconfig.sh`
   - argocd egress 제한
-- 진행 중: `docs/06` jblog 온보딩. P3b 완료, **P4 1부·2부 실행 완료(2026-12-16)**: svc-jblog `v0.1.0` 실행 중(비공개, 합성 글 1개). 남은 P4a: T-J5 #7·T-J6 #8b 대체 검증 승인, `jblog_read` DB 확인, DEPLOY-GUIDE 방식 2·jblog 설정 병합(별도 Codex 검수) ([06-2](docs/06-2-p4-jblog-onboarding.md) §11) → P4b → P5 백업
+- 진행 중: `docs/06` jblog 온보딩. P3b 완료, **P4 1부·2부 실행 완료(2026-12-16)**: svc-jblog `v0.1.0` 실행 중(비공개, 합성 글 1개). 남은 P4a: `jblog_read` DB 확인, DEPLOY-GUIDE 방식 2·jblog 설정 병합(별도 Codex 검수) ([06-2](docs/06-2-p4-jblog-onboarding.md) §11) → P4b → P5 백업
