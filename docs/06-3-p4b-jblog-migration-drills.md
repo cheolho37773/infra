@@ -1,4 +1,4 @@
-# P4b jblog migration 시험 계획 (v0.5, 2026-12-16) — **Codex 5차 승인**, 사용자 결정 F1~F6 추천안 확정(결정 31~36), 사용자 지시로 진행
+# P4b jblog migration 시험 계획 (v0.6, 2026-12-16) — **Codex 5차 승인**(v0.6 `@ignore` 변경은 §10-5, Codex 6차 승인), 사용자 결정 F1~F6 추천안 확정(결정 31~36), 사용자 지시로 진행
 
 v0.1 → Codex 1차 **반려**(필수 4: B3 최초 실패 증거 보존, B5 시간 초과 시 실행 중 작업 종료, B1 실패 분기 분리, 중단 단계별 복구 목표 / 권장 4: 관리자 Job 비추적 검증, 판정 기준 강화, 기록 파일 취급, 개수 정정) → v0.2 반영(§10) → Codex 2차 **반려**(1차 해결 3·부분 5. 새 필수 5: L 셀렉터, D의 pg_dump `\restrict` 무작위 키, B5 시간 초과 경로가 복사할 Job을 지움, 원본 백업 편집 금지, B4·B6 대기·복구 분기 / 권장 3) → v0.3 반영(§10-2) → Codex 3차 **반려**(2차 해결 3·부분 5. 새 필수 5: 카탈로그 D가 타입 수식자·정의를 못 봄, Loki 행 필터, 대체 렌더링 리비전 쌍, B3 시간 초과 분기, 복원 후 재개 순서 / 권장 3) → v0.4 반영(§10-3) → Codex 4차 **반려**(3차 해결 7·부분 1. 새 필수 1: status Job의 정상 exit 1을 실패로 중단) → v0.5 반영(§10-4) → Codex 5차 **승인**(새 지적 없음) → 사용자: F1~F6 추천안 확정·진행 지시(2026-12-16).
 
@@ -52,7 +52,7 @@ R0는 postgres 슈퍼유저로 했다. 클러스터는 owner 계정(`jblog_owner
 
 | 릴리스 | 변경 | `main` 반영 시점 |
 |---|---|---|
-| R1 → `v0.1.3` | migration `<시각>_p4b_probe`: `ALTER TABLE "posts" ADD COLUMN "p4b_probe" TEXT;` + `schema.prisma` Post에 `p4bProbe String? @map("p4b_probe")`(주석: P4b 시험용, v0.1.5에서 제거). 앱 코드는 이 필드를 쓰지 않는다 | 지금(B1 전) |
+| R1 → `v0.1.3` | migration `<시각>_p4b_probe`: `ALTER TABLE "posts" ADD COLUMN "p4b_probe" TEXT;` + `schema.prisma` Post에 `p4bProbe String? @map("p4b_probe") @ignore`(주석: P4b 시험용, v0.1.5에서 제거). `@ignore`라 생성 Client가 이 컬럼을 SELECT하지 않는다([jblog-14]). 앱 코드는 이 필드를 쓰지 않는다 | 지금(B1 전) |
 | R2 → `v0.1.4` | migration `<시각>_p4b_contract`: `ALTER TABLE "posts" DROP COLUMN "p4b_probe";` 다음에 §3-1 `DO` 블록. `schema.prisma`에서 필드 삭제 | B2 통과 후 |
 | R3 → `v0.1.5` | R2의 **같은 migration 파일**에서 `DO` 블록만 삭제(F2). 다른 변경 없음 | B3 실패 확인 후 |
 
@@ -178,7 +178,7 @@ DB 조회는 `k -n svc-jblog exec jblog-postgres-0 -c postgres -- psql -U postgr
 | B4 결과가 P3009가 아님(예: 적용 성공) | — | 기록 후 중단. `HIST`·D 조사 뒤 재계획 |
 | B5 관리자 Job 이상(status: 정상 진단이 아닌 결과, resolve: exit 0·Complete·rolled_back이 아님) 또는 시간 초과 | failed 이력, 앱 v0.1.0 | 로그 보존 → 관리자 Job 삭제 → 중단·기록. 앱은 계속 동작(공개 없음) |
 | B6 hook 실패·시간 초과 | 앱 v0.1.0 | X → `HIST`·D. ① 다시 failed + D(S1) → 원인 조사(jblog 보고), 같은 B5 절차는 재계획 후 ② contract 완료 + D(S0) → 아래 롤링 실패 행 |
-| B6 migration 성공 후 롤링 실패 | 스키마 S0, 파드 일부 v0.1.5 | operation 종료 확인 → 앱 문제면 **값을 v0.1.0으로 되돌리는 rollback PR**(`change/jblog/…`, v0.1.0은 S0와 정확히 맞음. v0.1.3은 `p4b_probe`를 기대하므로 쓰지 않음) → 목표: 파드 v0.1.0, D(S0), 이력 9행 |
+| B6 migration 성공 후 롤링 실패 | 스키마 S0, 파드 일부 v0.1.5 | operation 종료 확인 → 앱 문제면 **값을 v0.1.0으로 되돌리는 rollback PR**(`change/jblog/…`, v0.1.0은 S0와 정확히 맞음. v0.1.3은 S1 기준 릴리스이므로 복구 목표로 쓰지 않음) → 목표: 파드 v0.1.0, D(S0), 이력 9행 |
 | 앱을 멈춰야 함 / DB 손상 | — | 06-2 §5 경로 A·B로 앱·migration 0 → **복원**(아래) |
 
 **P5 백업 복원** (원본 archive 그대로 사용, 06-2 §5 복구 순서와 같음)
@@ -251,3 +251,10 @@ DB 조회는 `k -n svc-jblog exec jblog-postgres-0 -c postgres -- psql -U postgr
 |---|---|---|---|
 | 1 | 필수 | status Job의 정상 exit 1이 B5-6 "Failed면 중단"에 걸려 resolve에 못 감 | 관리자 Job `backoffLimit: 0`, status 정상 진단(exit 1 + 실패 이름 + resolve 안내)과 resolve 통과(exit 0·Complete·rolled_back)를 분리, §6 B5 행 같은 기준 |
 | 참고 | — | 표기 `P5 ⑥`, `F1~F5` | `P5 ⑤`, `F1~F6` |
+
+### 10-5. v0.6 변경 ([jblog-14], 2026-12-16)
+- jblog 지적: Prisma Client는 `select` 없는 조회에서 모델의 스칼라 필드를 모두 SELECT한다 → R1 필드가 일반 필드면 **v0.1.3 backend가 실행 중일 때** contract(컬럼 삭제)가 그 조회를 깨뜨린다(가이드 §4 호환 규칙 위반).
+- 본 경로에서는 B2가 v0.1.0으로 되돌린 뒤 B3~B6이 진행되므로 실행 중 backend는 v0.1.0(컬럼을 모름) → 영향 없음. 그러나 §6 분기(B2 hook 실패·기능 실패 → v0.1.3 복귀) 뒤에는 v0.1.3이 실행 중일 수 있다.
+- 반영: R1 필드에 `@ignore`(생성 Client에서 제외, migration 대상은 그대로). migration SQL·순서·판정 기준은 바꾸지 않는다. T-M11②는 v0.1.0 기준이라 영향 없음. B1의 v0.1.3 기능 확인 F도 그대로.
+- [jblog-14] 질문 2(R2 실패 시 전체 롤백): R0 3과 같다(컬럼 유지, steps 0). B3 (c)에서 클러스터로 다시 확인.
+- Codex 6차(이 변경만) **승인**: Prisma 7.10.1 `@ignore`는 migration·CI(빈 DB deploy 2회)·generate와 충돌 없음, 판정 기준 변경 불필요. 권장 1(§6 B6 행 문구) 반영.
