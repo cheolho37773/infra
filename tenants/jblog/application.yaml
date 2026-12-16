@@ -37,9 +37,6 @@ spec:
               migration:
                 enabled: true
                 command: ["node_modules/.bin/prisma", "migrate", "deploy"]
-          backend:
-            env:
-              P4_TM9_MARKER: "1"   # P4 T-M9① 시험 marker, 원복 예정
     - repoURL: https://github.com/cheolho37773/infra-apps.git
       targetRevision: main
       ref: apps
