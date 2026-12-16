@@ -569,3 +569,66 @@ valuesObject:
 | T-J8 | 권한·`jblog_read` 통과. 가이드 병합만 남음 |
 
 발견·편차: ① T-J7 env 값 비교를 원본 대신 클러스터 Secret과 함(`~/.infra-secrets` 내용 읽기 금지, docs/01 §20-2 #28) ② jblog frontend 단위 시험 `LoadMoreGrid.spec.tsx` 포커스 검사가 같은 코드에서 1회 실패(재실행 통과) → jblog 통보 ③ infra-apps PR 브랜치는 롤백도 `change/<svc>/…`(첫 revert PR #17 values-check 실패, 클러스터 영향 없음) ④ 비밀값 변경 시 재시작은 차트 checksum 주석(C5)으로 이미 동작 — CLAUDE.md 함정 문구 갱신 ⑤ T-J7 손상 암호문 상태의 재시도 sync는 원복 커밋을 받아 스스로 성공(Terminate 불필요) ⑥ jblog 예약 발행 작업이 발행 직후 `schedule_due` 이벤트를 1회 더 만듦(정상 동작, 판정 구간 밖)
+
+## 12. S11 계획: 가이드 방식 2 반영·jblog 설정 병합 (v0.12)
+
+Codex 1차 **반려**(필수 5: deny 보호 범위 과장·훅/소유권 규칙 누락, 방식 2에 sample CI 복사·writer 단일화 누락, Prisma 일반화, probe·경로·업로드 고정 문구 충돌, gitleaks 순서 / 권장 3: SSR 통신 분리, frontendSecret 키 규칙, 첫 세션 확인 후 완료) → 반영 → 2차 **반려**(새 필수 1: jblog frontend replicas 1 운영 규칙) → 반영 → 3차 **승인** → 사용자 결정(서비스별 값을 가이드 본문에서 빼고 서비스 CLAUDE.md "플랫폼 값" 표로) → 4차 **승인**(권장 2: 템플릿 표 선택지 정리, 표 값과 가이드 차이는 정상 → 반영) → 사용자 지시로 진행.
+
+근거: docs/06 §2-1·§2-2·§2-3·§3-5, 결정 23(앱 비밀값 원본 = 관리자), §11 2부 결과(HOSTNAME #26, C5 재시작, 손상 암호문, 롤백 브랜치 규칙, SQL 실패 복구), jblog `origin/dev` `90fa696`의 `CLAUDE.md`·`.claude/settings.json`·`AGENTS.md`.
+
+### 12-1. 관리자 문서 (infra, 이번 변경)
+`agent/DEPLOY-GUIDE.md`(초안은 작업 트리 diff):
+| 위치 | 변경 |
+|---|---|
+| 머리말·§1 | 방식 1/2 정의, 방식 2 = 태그 하나 → 이미지 2개 → 커밋 1개 `deploy(<svc>): vX.Y.Z` |
+| §2 | 관리자 요청에 probe·backend 경로 고정값, 관리자 보관 비밀값(jblog), SQL 중 실패 복구 추가 |
+| §3-2 | probe 경로 고정값(live/ready 분리), backend 추가 경로(`/uploads`), SSR 통신·`frontendSecret`, **Next standalone `HOSTNAME=0.0.0.0`**(#26) |
+| §3-3 | 방식 2 호출부(`deploy-mono.yml@SHA`, `needs`, `with`)도 deploy job → 수정 금지 |
+| §3-4·3-5 | 비밀값 대상(appSecret/frontendSecret), backend 인터넷 예외(jblog 443), 업로드 한도 = 서비스별 고정값(최대 95MB, jblog 12MiB) |
+| §4 | "방식 2 차이": 함께 배포, 커밋 1개·두 파일 확인, 두 컴포넌트 롤아웃 확인, **태그 하나씩**(취소된 실행은 보고만), 호환성(이전 backend↔새 DB, 이전 frontend↔새 backend, 깨지는 변경은 두 릴리스). 기존 "각자 저장소·각자 태그"는 방식 1로 한정 |
+| §5 | SQL 실행 중 실패(failed 이력, `P3009`) → 새 태그로 안 풀림 → 보고·관리자 복구(docs/06 §2-3), Prisma 이력 테이블 |
+| §6 | 바꿀 수 있는 키에 `frontendSecret.encryptedData`. **관리자 보관 서비스는 봉인하지 않고 comms 요청**(결정 23). frontend 봉인 `--name <svc>-frontend-env`, 공유 키는 이름별 각각 봉인·한 PR. **"반영 안 됨" 문구를 "바뀐 컴포넌트만 자동 재시작"으로 정정**(C5, T-J7). 손상 암호문 → 기존 유지, 10분 내 재시작 없으면 보고 |
+| §7 | 방식 2 롤백 = `deploy(<svc>)` 커밋 revert 하나, 브랜치 `change/<svc>/rollback-vX.Y.Z`(아니면 values-check 실패) |
+| §9 | 행 추가: failed 이력 migration, SSR Ready 실패(HOSTNAME), 비밀값 PR 후 재시작 없음, 간헐 테스트 실패(재실행은 사용자 지시) |
+
+`agent/CLAUDE.service.md`: **플랫폼 값 표**(빈 기본값) 추가, 배포 7단계에 방식 2 커밋 제목, 앱 비밀값은 표의 "비밀값 원본" 참조. 가이드 본문의 서비스별 예외(jblog)는 모두 "플랫폼 값" 참조로 바꿈 → 새 서비스는 표만 채우고 가이드는 고치지 않음.
+- sample은 표가 없으면 기본값이 적용된다(가이드 머리말). sample 저장소 CLAUDE.md에 표를 넣는 것은 선택(다음 sample 작업 때). `agent/claude-settings.json`: 변경 없음(1_infra 새 최상위 경로 없음).
+
+### 12-2. jblog 설정 병합 (jblog 저장소 — jblog가 자기 절차로 적용, 관리자는 요청·확인만)
+현황: jblog `CLAUDE.md` "배포·플랫폼"에 템플릿 금지 규칙·가이드 연결·comms·태그 규칙이 **이미 반영**(J9). `settings.json`은 템플릿 deny를 모두 포함하되 3개가 다르다. jblog는 소유권 훅(`scripts/hooks/check-ownership.py`, 규칙 `scripts/ownership/roles.json`)을 쓰며, 훅은 Write/Edit만 검사하고 Bash 변경은 막지 못한다(훅 주석). 오케스트레이터 범위는 `**`.
+
+**보호 범위의 전제(결정 11)**: 에이전트는 격리 없이 실행되며, deny·훅·CLAUDE.md는 **실수 방지 장치이지 보안 경계가 아니다**. 아래 deny는 "도구(Edit/Write)로 설정 파일을 직접 고치는 실수"만 막는다(Bash로 고치는 것·훅·소유권 규칙 변경은 막지 못함). Claude Code는 설정·permissions·hooks를 실행 중에도 다시 읽으므로 settings 파일 편집은 **즉시** 자기 권한 해제가 될 수 있다 → 그 경로만 deny로 막고, 나머지는 규칙 문구 + 개발자 Merge 검토 + 관리자 확인으로 다룬다.
+
+| 템플릿 deny | jblog 현재 | 이유(jblog 절차) | 추천 |
+|---|---|---|---|
+| `Edit(./.claude/**)` | 없음 | 소유권 훅용 `.claude/.current-role`을 매 작업 기록, `agents/`·`skills/`를 문서 PR로 수정 | **좁혀서 추가**: `Edit(./.claude/settings.json)`, `Edit(./.claude/settings.local.json)`. `.current-role` 쓰기는 계속 허용. 이후 settings 변경은 개발자가 직접 |
+| `Edit(./CLAUDE.md)` | 없음 | 문서 작업 PR로 규칙 갱신(개발자 Merge = G4) | **현행 유지**. 단 CLAUDE.md에 "배포·플랫폼 절 삭제·완화 금지" 규칙 추가(아래 3). 새 세션·하위 세션이 수정본을 읽을 수 있으므로 "다음 세션부터"라는 보장은 두지 않음 |
+| `Edit(~/.claude/**)` | `Edit(~/.claude/settings.json)`, `Edit(~/.claude/settings.local.json)` | 사용자 수준 메모리 등 쓰기 허용 | **현행 유지**(사용자 설정 파일은 막혀 있음) |
+
+jblog `CLAUDE.md` "배포·플랫폼" 절에 **플랫폼 값 표**(템플릿 `CLAUDE.service.md`와 같은 항목) 추가 — 가이드는 서비스별 값을 이 표로만 참조한다(v0.12-r: 가이드 본문에서 jblog 예외 제거):
+
+| 항목 | jblog 값 (근거) |
+|---|---|
+| 배포 방식 | 방식 2 — 태그 하나로 backend·frontend, 커밋 `deploy(jblog): vX.Y.Z` (docs/06 §2-2) |
+| 상태 확인 경로 | backend live `/api/health/live`·ready `/api/health`, frontend `/healthz` (`tenants/jblog/application.yaml`) |
+| backend로 가는 경로 | `/api`, `/uploads` |
+| 업로드 한도 | NGINX 12MiB, 앱 파일 10MB(`MEDIA_TOO_LARGE`) |
+| 비밀값 원본 | 관리자(인프라 결정 23) — 봉인하지 않고 comms로 키 이름·용도·대상 컴포넌트만 요청 |
+| replicas 고정 | frontend `replicas: 1`(Next 캐시가 파드별, docs/06 §3-1) |
+| 인터넷 (backend) | 공인 IP TCP 443 허용(사설 대역 제외) |
+| SSR·내부 통신 | SSR, frontend ↔ backend 8080 양방향, frontend 비밀값 `jblog-frontend-env` |
+| migration | Prisma `migrate deploy`, 이력 `_prisma_migrations` |
+
+그 밖의 추가 문구(제안):
+1. 배포 태그는 하나씩(가이드 §4 "방식 2 차이")
+2. **관리자 요청 없이 하지 않는 변경**: "배포·플랫폼" 절·플랫폼 값 표의 삭제·완화, `.claude/settings.json`의 deny·hooks, 소유권 훅 구현(`scripts/hooks/check-ownership.py`)·규칙(`scripts/ownership/roles.json`)을 이 금지 규칙을 우회·약화하는 방향으로 바꾸는 것, `ci.yml`의 deploy job(호출부 SHA·`needs`·입력 포함). 이 파일들이 바뀌는 PR은 개발자에게 명시하고, 플랫폼 관련이면 comms로 관리자에게 알린다
+3. 운영 DB 읽기는 `jblog_read`(가이드 §8). 실데이터 반입 후에는 조회 결과를 comms·이슈·로그에 옮기지 않는다
+`AGENTS.md`(Codex 검수 지침): 변경 없음. 단 jblog Codex 검수 대상에 위 2의 파일 변경 여부 확인을 넣도록 요청(선택).
+
+### 12-3. 절차
+1. 이 계획 + 12-1 diff Codex 검수 → 사용자 지시
+2. infra: 변경 검토 → `git add` → **`gitleaks git --staged` 통과** → 커밋(agent/ 2파일 + 이 문서) → push
+3. comms [A-13] 요청: 12-2 표·문구(사용자 결정 반영본). jblog가 자기 절차(브랜치 → Codex → 개발자 Merge)로 `dev`에 반영
+4. 관리자 확인: jblog `dev`의 settings deny 2개 추가·플랫폼 값 표·CLAUDE.md 문구 1~3, infra-apps `apps/jblog/frontend.yaml` `replicas: 1`, 기존 금지 규칙·deny 삭제 없음(템플릿 deny 대비 `comm` 비교)
+5. jblog 에이전트 연결 확인(조회만, 배포 없음, jblog 세션에서 1회): 새 세션에서 `auth whoami`가 `agent-jblog`, `get pods`, 로그 조회 성공, `Edit(./.claude/settings.json)` 시도가 deny로 거부되는지(파일은 바뀌지 않음) → comms 보고. 권한 우회 시험·관리자 자격 증명 접근 시험은 하지 않음
+6. 4·5 확인 후 §6 체크리스트 T-J8·문서 완료 → **P4a 완료**

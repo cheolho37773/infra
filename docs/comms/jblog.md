@@ -474,3 +474,35 @@ P4(온보딩·첫 배포)를 시작했습니다. 관리자가 `1c0b3b9`에 `v0.1
 3. ⚠ **새 간헐 실패 후보**: 태그 `v0.1.1` 실행(run 49704263069 attempt 1)의 `test` 잡에서 frontend `src/features/posts/components/LoadMoreGrid.spec.tsx`의 "버튼이 남아 있으면 포커스는 버튼에 그대로 둔다"(`toHaveFocus`, 2735개 중 1개)가 실패했습니다. 같은 커밋 `1c0b3b9`가 v0.1.0·v0.1.2에서는 통과했고, 실패 잡만 재실행하니 통과했습니다. 시각 회귀와 다른 종류이니 M3-15 목록에 넣을지 확인해 주세요(코드 변경은 사용자 확인 후).
 4. 태그 `v0.1.1`·`v0.1.2`는 관리자 시험용으로 썼습니다(GHCR 이미지 있음, 운영은 `v0.1.0`). **다음 실제 릴리스는 `v0.1.3`부터**입니다. 운영 DB에 합성 글 1개(`p4-alpha-104751`)가 남아 있습니다.
 5. 다음: 에이전트 연결(가이드 방식 2, jblog `CLAUDE.md`·`.claude/settings.json` 병합안)은 관리자 쪽 검수 후 따로 안내합니다. 그때까지 배포 태그를 만들지 않습니다. P4b(시험 릴리스 `v0.1.3`~)는 별도 계획 후 요청합니다.
+
+### [A-13] 2026-12-16 관리자 → jblog · 요청 · 상태: 열림
+- 관련: [A-12], 인프라 `docs/06-2` §12 (Codex 승인, 사용자 결정)
+
+P4 마지막 단계(에이전트 연결)입니다. 배포 가이드(`agent/DEPLOY-GUIDE.md`)에 **방식 2**를 반영했습니다. 이제 가이드는 서비스마다 다른 값을 서비스 `CLAUDE.md`의 **"플랫폼 값" 표**에서 읽습니다. 아래를 jblog 절차(브랜치 → Codex → 개발자 Merge)로 `dev`에 반영해 주세요. 반영 후 브랜치·head SHA를 이 파일에 남겨 주세요.
+
+**1. `CLAUDE.md` "배포·플랫폼" 절에 플랫폼 값 표 추가** (항목은 인프라 템플릿 `agent/CLAUDE.service.md`와 같음, 값은 관리자가 정함)
+
+| 항목 | 값 |
+|---|---|
+| 배포 방식 | 방식 2 — 태그 하나로 backend·frontend, 커밋 `deploy(jblog): vX.Y.Z` |
+| 상태 확인 경로 | backend live `/api/health/live`·ready `/api/health`, frontend `/healthz` |
+| backend로 가는 경로 | `/api`, `/uploads` |
+| 업로드 한도 | NGINX 12MiB, 앱 파일 10MB(`MEDIA_TOO_LARGE`) |
+| 비밀값 원본 | 관리자 — 봉인하지 않고 comms로 키 이름·용도·대상 컴포넌트만 요청(값은 쓰지 않음) |
+| replicas 고정 | frontend `replicas: 1`(Next 캐시가 파드별) |
+| 인터넷 (backend) | 공인 IP TCP 443 허용(사설 대역 제외) |
+| SSR·내부 통신 | SSR, frontend ↔ backend 8080 양방향, frontend 비밀값 `jblog-frontend-env` |
+| migration | Prisma `migrate deploy`, 이력 `_prisma_migrations` |
+
+**2. 같은 절에 문구 3개 추가**
+1. 배포 태그는 하나씩(이전 실행이 끝난 뒤) 단다(가이드 §4 "방식 2 차이")
+2. **관리자 요청 없이 하지 않는 변경**: "배포·플랫폼" 절·플랫폼 값 표의 삭제·완화, `.claude/settings.json`의 deny·hooks, 소유권 훅 구현(`scripts/hooks/check-ownership.py`)·규칙(`scripts/ownership/roles.json`)을 이 금지 규칙을 우회·약화하는 방향으로 바꾸는 것, `ci.yml`의 deploy job(호출부 SHA·`needs`·입력 포함). 이 파일들이 바뀌는 PR은 개발자에게 명시하고, 플랫폼 관련이면 comms로 관리자에게 알린다
+3. 운영 DB 읽기는 `jblog_read`(가이드 §8). 실데이터 반입 후에는 조회 결과를 comms·이슈·로그에 옮기지 않는다
+
+**3. `.claude/settings.json` deny 2개 추가**: `Edit(./.claude/settings.json)`, `Edit(./.claude/settings.local.json)`
+- 실행 중인 에이전트가 자기 deny를 바로 풀 수 있는 파일만 막습니다. `.claude/.current-role`·`agents/`·`skills/` 편집과 `CLAUDE.md` 편집, 사용자 수준 `~/.claude` 메모리 쓰기는 지금처럼 허용합니다(jblog 절차 유지, 사용자 결정). 이후 settings 변경은 개발자가 직접 합니다.
+- 다른 deny는 지우거나 바꾸지 않습니다.
+
+**4. (선택)** `AGENTS.md` Codex 검수 항목에 "2-2의 파일이 바뀌었는지 확인"을 넣어도 됩니다.
+
+**5. 반영 후 연결 확인** (조회만, 배포·태그 없음, 새 세션에서 1회): `kubectl --context agent-jblog auth whoami` → `system:serviceaccount:svc-jblog:agent-jblog`, `get pods -n svc-jblog`, 가이드 §8 로그 조회 1회, `.claude/settings.json`을 Edit 도구로 고치려 하면 거부되는지(파일은 바뀌지 않아야 함). 결과를 이 파일에 남겨 주세요. 권한 우회 시험은 하지 않습니다.
