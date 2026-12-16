@@ -1,7 +1,7 @@
-# P4 jblog 온보딩 실행 계획 (v0.11, 2026-12-16) — **1부 실행 완료(§10)**, **2부 실행 완료(§11)**: T-J5 #7·T-J6 #8b 대체 검증 승인(결정 28·29), S11 가이드 병합 검수 대기
+# P4 jblog 온보딩 실행 계획 (v0.13, 2026-12-16) — **P4a 완료**: 1부(§10)·2부(§11)·S11 에이전트 연결(§12-4). 남은 것은 P4b(§7)
 
 근거: docs/06 §2-3·§3-2·§4·§6 P4·§7(T-M·T-J)·§8·§10, [06-1](06-1-p3b-test-procedure.md) §3(P4 게이트)·§8(P3b 결과), docs/01 §9-4·§16, docs/04 §3-3, 차트 `charts/service`(main), `deploy-mono.yml`(jblog 고정 `4027e63`), jblog main `1c0b3b9`.
-v0.1 → Codex 1차 **반려**(필수 12, 권장 2, 참고 1) → v0.2 반영(§9) → Codex 2차 **반려**(1차 해결 10·부분 5, 새 필수 5·권장 1. 2단계 승인 구조는 인정, 1부는 N1·N2 보완 필요) → v0.3 반영(§9-2) → Codex 3차 **반려**(N2·4·5·6 해결, N1·3 부분, 새 필수 N7·N8·N9) → v0.4 반영(§9-3) → Codex 4차 **반려**(N8·N9 해결, N7 부분 → 새 필수 N10, 권장 N11) → v0.5 반영(§9-4) → Codex 5차 **반려**(N11 해결, N10 부분 → 새 필수 N12) → v0.6 반영(§9-5) → Codex 6차 **1부 승인**(2부는 T-J1·4·5 세부 확정 후 재검수, 권장 N13 → 반영) → 1부 실행(§10) → v0.7: [jblog-10] 답변으로 T-J1·T-J4·T-J5 확정(§4-0·4-1·4-2·4-3) → Codex 7차 **2부 반려**(필수 6, 권장 2) → v0.8 반영(§9-6) → Codex 8차 **2부 반려**(7차 해결 6·부분 2, 새 필수 4·권장 1) → v0.9 반영(§9-7) → Codex 9차 **2부 반려**(8차 해결 4·부분 1, 새 필수 2) → v0.10 반영(§9-8) → Codex 10차 **2부 승인**(새 지적 없음) → 사용자 지시로 2부 실행(§11, v0.11).
+v0.1 → Codex 1차 **반려**(필수 12, 권장 2, 참고 1) → v0.2 반영(§9) → Codex 2차 **반려**(1차 해결 10·부분 5, 새 필수 5·권장 1. 2단계 승인 구조는 인정, 1부는 N1·N2 보완 필요) → v0.3 반영(§9-2) → Codex 3차 **반려**(N2·4·5·6 해결, N1·3 부분, 새 필수 N7·N8·N9) → v0.4 반영(§9-3) → Codex 4차 **반려**(N8·N9 해결, N7 부분 → 새 필수 N10, 권장 N11) → v0.5 반영(§9-4) → Codex 5차 **반려**(N11 해결, N10 부분 → 새 필수 N12) → v0.6 반영(§9-5) → Codex 6차 **1부 승인**(2부는 T-J1·4·5 세부 확정 후 재검수, 권장 N13 → 반영) → 1부 실행(§10) → v0.7: [jblog-10] 답변으로 T-J1·T-J4·T-J5 확정(§4-0·4-1·4-2·4-3) → Codex 7차 **2부 반려**(필수 6, 권장 2) → v0.8 반영(§9-6) → Codex 8차 **2부 반려**(7차 해결 6·부분 2, 새 필수 4·권장 1) → v0.9 반영(§9-7) → Codex 9차 **2부 반려**(8차 해결 4·부분 1, 새 필수 2) → v0.10 반영(§9-8) → Codex 10차 **2부 승인**(새 지적 없음) → 사용자 지시로 2부 실행(§11, v0.11). → S11 계획(§12, v0.12, Codex 4차 승인) → jblog 병합·에이전트 연결 확인 → **P4a 완료**(§12-4, v0.13).
 
 관리자 명령은 모두 `kubectl --kubeconfig ~/.kube/u-server.yaml`(아래 `k`)로 실행한다.
 
@@ -339,12 +339,12 @@ valuesObject:
 
 **P4a**
 - [x] 1부: S4·S5(역할 3개)·S6·S6′(T-M4②)·S8(T-M3, migration 6개)
-- [ ] 2부: T-J1~J7, T-M10, T-M11①, T-M12, T-M9① ✅ / T-J8 권한·`jblog_read` ✅ / 가이드 병합 별도 검수
+- [x] 2부: T-J1~J7, T-M10, T-M11①, T-M12, T-M9① ✅ / T-J8 권한·`jblog_read`·가이드 병합·에이전트 연결 ✅(§12-4)
 - [x] T-J6 #8b(192.168 비노드) 대체 검증 사용자 승인(결정 29, 2026-12-16) / #8 결과 기록 ✅(두 주소 차단 = 전제와 일치)
 - [x] T-J5 #7(보상 삭제 실패) 대체 검증 사용자 승인(결정 28, 2026-12-16)
 - [x] T-J5 분기 중 실환경 미재현은 "보류 — 대체 검증 승인 필요"(통과로 집계 안 함), 시험 중 바꾼 Garage 권한·쿼터·정책 원복 확인
 - [x] svc-sample Synced/Healthy, 노드 메모리 기록, 시험 리소스(nettest ns, 시험 키, 합성 관리자 토큰) 정리
-- [ ] 문서·comms
+- [x] 문서·comms ([jblog-13] 수신, [A-14] P4a 완료 공지)
 
 ## 7. P4b (P4 완료 조건, P5 착수 전)
 
@@ -566,7 +566,7 @@ valuesObject:
 | T-J1·T-J2·T-J3·T-J4·T-J7·T-M10·T-M11①·T-M12(③④)·T-M9① | 통과 |
 | T-J5 | 10/11 통과 + #7 대체 검증 승인(결정 28) |
 | T-J6 | 11/12 통과 + #8b 대체 검증 승인(결정 29). #8 두 API 주소 모두 차단 = 차단 전제와 구현 일치 |
-| T-J8 | 권한·`jblog_read` 통과. 가이드 병합만 남음 |
+| T-J8 | 권한·`jblog_read` 통과. 가이드 병합·에이전트 연결은 §12-4에서 통과 |
 
 발견·편차: ① T-J7 env 값 비교를 원본 대신 클러스터 Secret과 함(`~/.infra-secrets` 내용 읽기 금지, docs/01 §20-2 #28) ② jblog frontend 단위 시험 `LoadMoreGrid.spec.tsx` 포커스 검사가 같은 코드에서 1회 실패(재실행 통과) → jblog 통보 ③ infra-apps PR 브랜치는 롤백도 `change/<svc>/…`(첫 revert PR #17 values-check 실패, 클러스터 영향 없음) ④ 비밀값 변경 시 재시작은 차트 checksum 주석(C5)으로 이미 동작 — CLAUDE.md 함정 문구 갱신 ⑤ T-J7 손상 암호문 상태의 재시도 sync는 원복 커밋을 받아 스스로 성공(Terminate 불필요) ⑥ jblog 예약 발행 작업이 발행 직후 `schedule_due` 이벤트를 1회 더 만듦(정상 동작, 판정 구간 밖)
 
@@ -632,3 +632,12 @@ jblog `CLAUDE.md` "배포·플랫폼" 절에 **플랫폼 값 표**(템플릿 `CL
 4. 관리자 확인: jblog `dev`의 settings deny 2개 추가·플랫폼 값 표·CLAUDE.md 문구 1~3, infra-apps `apps/jblog/frontend.yaml` `replicas: 1`, 기존 금지 규칙·deny 삭제 없음(템플릿 deny 대비 `comm` 비교)
 5. jblog 에이전트 연결 확인(조회만, 배포 없음, jblog 세션에서 1회): 새 세션에서 `auth whoami`가 `agent-jblog`, `get pods`, 로그 조회 성공, `Edit(./.claude/settings.json)` 시도가 deny로 거부되는지(파일은 바뀌지 않음) → comms 보고. 권한 우회 시험·관리자 자격 증명 접근 시험은 하지 않음
 6. 4·5 확인 후 §6 체크리스트 T-J8·문서 완료 → **P4a 완료**
+
+### 12-4. 결과 (2026-12-16, **P4a 완료**)
+| 단계 | 결과 |
+|---|---|
+| 2 | infra `850799f`(agent/ 2파일 + 이 문서, Codex 4차 승인) |
+| 3 | comms [A-13] → [jblog-12]: jblog 브랜치 `chore/CHORE-198-agent-link`(head `5be4fb9`, jblog Codex r1 지적 없음, CI 필수 8개 통과) → 개발자 Merge PR #199 → `dev` `1163536` |
+| 4 | 관리자 확인 ✅: `dev`의 `CLAUDE.md`·`.claude/settings.json`·`AGENTS.md`가 검수 head와 같음(diff 없음). 플랫폼 값 표 9항목이 [A-13] 값과 같음, 문구 1~3 있음, `AGENTS.md` 검수 9번 "플랫폼 보호 파일". deny는 Merge 전후 비교에서 `Edit(./.claude/settings.json)`·`Edit(./.claude/settings.local.json)` 2개만 추가(allow·hooks 변경 없음). 템플릿 대비 없는 deny는 `Edit(./.claude/**)`·`Edit(./CLAUDE.md)`·`Edit(~/.claude/**)` 3개로 12-2 사용자 결정과 같음. infra-apps `apps/jblog/frontend.yaml` `replicas: 1` |
+| 5 | [jblog-13] ✅(새 세션, 조회만): `auth whoami` = `system:serviceaccount:svc-jblog:agent-jblog`, `get pods` 4개 Running·migrate Completed(관리자 조회와 일치), 가이드 §8 로그 조회 1회 성공(내용 미기재), `.claude/settings.json` Edit 시도 deny 거부·파일 불변. 권한 우회 시험 없음 |
+| 6 | §6 체크리스트 완료 → **P4a 완료**. P4 전체 완료는 P4b(T-M9②·T-M11②, 별도 계획·Codex 검수) 후. jblog 다음 실제 릴리스 `v0.1.3`부터 |

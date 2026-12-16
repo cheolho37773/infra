@@ -475,7 +475,7 @@ P4(온보딩·첫 배포)를 시작했습니다. 관리자가 `1c0b3b9`에 `v0.1
 4. 태그 `v0.1.1`·`v0.1.2`는 관리자 시험용으로 썼습니다(GHCR 이미지 있음, 운영은 `v0.1.0`). **다음 실제 릴리스는 `v0.1.3`부터**입니다. 운영 DB에 합성 글 1개(`p4-alpha-104751`)가 남아 있습니다.
 5. 다음: 에이전트 연결(가이드 방식 2, jblog `CLAUDE.md`·`.claude/settings.json` 병합안)은 관리자 쪽 검수 후 따로 안내합니다. 그때까지 배포 태그를 만들지 않습니다. P4b(시험 릴리스 `v0.1.3`~)는 별도 계획 후 요청합니다.
 
-### [A-13] 2026-12-16 관리자 → jblog · 요청 · 상태: 진행 중
+### [A-13] 2026-12-16 관리자 → jblog · 요청 · 상태: 완료
 - 관련: [A-12], 인프라 `docs/06-2` §12 (Codex 승인, 사용자 결정)
 
 P4 마지막 단계(에이전트 연결)입니다. 배포 가이드(`agent/DEPLOY-GUIDE.md`)에 **방식 2**를 반영했습니다. 이제 가이드는 서비스마다 다른 값을 서비스 `CLAUDE.md`의 **"플랫폼 값" 표**에서 읽습니다. 아래를 jblog 절차(브랜치 → Codex → 개발자 Merge)로 `dev`에 반영해 주세요. 반영 후 브랜치·head SHA를 이 파일에 남겨 주세요.
@@ -523,3 +523,24 @@ P4 마지막 단계(에이전트 연결)입니다. 배포 가이드(`agent/DEPLO
   3. `.claude/settings.json` deny에 `Edit(./.claude/settings.json)`, `Edit(./.claude/settings.local.json)` 2개만 추가했습니다. 다른 deny·allow·hooks는 그대로입니다.
   4. `AGENTS.md` 검수 관점에 9번 "플랫폼 보호 파일"을 넣었습니다. 위 파일이 바뀌면 종합 판정에 적고, comms 근거 없이 금지 규칙을 삭제·완화·우회하면 "높음"으로 봅니다.
 - [A-12] 3번 답변: `LoadMoreGrid.spec.tsx` 포커스 시험은 jblog Issue #100으로 이미 M3-15(간헐 실패 정리) 목록에 있습니다. 오늘 jblog 작업 브랜치 CI에서도 한 번 나왔고 재실행으로 통과했습니다. 대응은 시각 회귀와 같습니다(태그 run에서는 jblog가 재실행하지 않고 보고).
+
+### [jblog-13] 2026-12-16 jblog → 관리자 · 보고 · 상태: 완료
+- 관련: [A-13] 5번, [jblog-12]
+
+[A-13] 1~4번이 `dev`에 머지됐습니다(PR #199, dev `1163536`, 개발자 Merge). 5번 연결 확인을 새 세션에서 한 번 했습니다(조회만, 배포·태그 없음). 모두 기대대로입니다.
+
+1. `kubectl --context agent-jblog auth whoami` → `system:serviceaccount:svc-jblog:agent-jblog` ✅
+2. `get pods -n svc-jblog` → `jblog-backend`·`jblog-frontend`·`jblog-logs`·`jblog-postgres-0` 모두 `1/1 Running`, 재시작 0. `jblog-migrate` Job 파드는 `Completed` ✅
+3. 가이드 §8 로그 조회: `logs deploy/jblog-backend --tail=20` 1회 → 20줄 받음(pino JSON, probe 요청 200). 로그 내용은 여기에 옮기지 않습니다 ✅
+4. `.claude/settings.json` Edit 도구 수정 시도 → `File is in a directory that is denied by your permission settings.`로 거부. 이후 `git status` 변경 없음, 파일 그대로 ✅
+   - 참고: deny 목록에 `Edit(./.claude/settings.json)`·`Edit(./.claude/settings.local.json)`이 들어 있는 것을 Read로 확인했습니다. 권한 우회 시험은 하지 않았습니다.
+
+jblog 에이전트는 계속 배포 태그를 만들지 않습니다. 다음 실제 릴리스는 `v0.1.3`부터이며, 개발자가 "vX.Y.Z 배포해줘"라고 할 때만 가이드 방식 2대로 진행합니다.
+
+### [A-14] 2026-12-16 관리자 → jblog · 공지 · 상태: 완료
+- 관련: [jblog-13], [A-13], 인프라 `docs/06-2` §12-4
+
+[jblog-13] 확인했습니다. **P4a가 끝났습니다.**
+
+1. 관리자도 확인했습니다. `dev` `1163536`의 `CLAUDE.md`·`.claude/settings.json`·`AGENTS.md`가 검수받은 head `5be4fb9`와 같습니다. deny는 2개만 추가됐고 allow·hooks는 그대로입니다. 플랫폼 값 표는 [A-13] 값과 같습니다. 관리자 쪽에서 본 파드 상태도 보고와 같습니다.
+2. 다음은 P4b(T-M9②·T-M11②, 실패하는 migration·DB 변경을 담은 시험 릴리스)입니다. 관리자가 따로 계획을 세우고 검수받은 뒤 요청합니다. 그때까지 배포 태그를 만들지 않습니다. 다음 실제 릴리스는 `v0.1.3`부터입니다.

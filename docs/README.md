@@ -73,6 +73,7 @@
 | 2026-12-14 | jblog P3b 준비(사용자 지시): `main` 필수 검사 8개(strict 끔), deploy-bot 변수·시크릿, 태그 ruleset 적용. [06](06-onboarding-jblog-space-hub.md) §4 backend env에 `MEDIA_STORAGE=s3` 추가(jblog 요청 수용). infra-apps에 온보딩 전 서비스의 값 파일을 넣을 때는 **ruleset을 잠깐 끄고 커밋 1개 후 즉시 복구**(values-check는 약화하지 않음) |
 | 2026-12-15 | jblog **P3b 워크플로 시험** 실행(사용자 지시, 절차서 [06-1](06-1-p3b-test-procedure.md) Codex 4차 승인): 시험 태그 v0.0.1~v0.0.10, 실패 주입(ownership·deploy-bot 키·GHCR 쓰기)과 재실행 복구, 동시 태그 대기 취소 재현 통과. B4(GHCR 읽기 거부)·T-M6 대체 검증은 사용자 승인 대기. P4는 `v0.1.0` 반영 뒤 tenants 추가 |
 | 2026-12-16 | jblog **P3b 완료**(사용자 결정): 결정 20(B4 GHCR 읽기 거부는 패키지 public이라 보류, 하니스를 대체 검증으로 승인), 결정 21(T-M6 frontend 빌드 실패는 B3 + 하니스 L4b 부분 증거로 승인). jblog에 결과 공지 [A-9]. 다음 P4 |
+| 2026-12-16 | jblog **P4a 완료**([06-2](06-2-p4-jblog-onboarding.md) §12-4): 설정 병합 PR #199(`dev` `1163536`) 관리자 확인(deny 2개만 추가, 플랫폼 값 표 일치), 에이전트 연결 확인 [jblog-13] 통과. 다음 P4b(T-M9②·T-M11②, 별도 계획) → P5 백업. 공개 서비스는 여전히 없음 |
 | 2026-12-16 | P4 S11 **가이드 방식 2 반영**(사용자 결정: 서비스별 값은 서비스 `CLAUDE.md` "플랫폼 값" 표로, Codex 4차 승인): `agent/DEPLOY-GUIDE.md`·`CLAUDE.service.md` 갱신, jblog에 설정 병합 요청 [A-13](settings deny 2개 추가, `CLAUDE.md` 편집·`~/.claude` 메모리는 jblog 절차대로 허용) |
 | 2026-12-16 | **결정 30**(사용자 A안, Codex 2차 승인): 루트 앱 `platform` live `prune: true` → Git 값 `false`로 정렬, 편차 #27 해소. jblog P4 T-J8 `jblog_read` 확인 통과 |
 | 2026-12-16 | jblog P4 2부 보류 항목 **사용자 승인**: 결정 28(T-J5 #7 보상 삭제 실패 → jblog 통합 시험 + 실측 #6·#8로 대체), 결정 29(T-J6 #8b 비노드 192.168 → #7 실측 + 정책 정적 확인으로 대체). 남은 P4a: `jblog_read` 확인, S11 가이드 병합(별도 Codex 검수) |
