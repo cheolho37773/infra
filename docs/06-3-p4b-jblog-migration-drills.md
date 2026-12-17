@@ -255,6 +255,15 @@ DB 조회는 `k -n svc-jblog exec jblog-postgres-0 -c postgres -- psql -U postgr
   - 조치: **B4~B6 동안 infra `main`에 push하지 않는다**(문서·comms는 로컬 커밋만, jblog 에이전트는 로컬 파일을 읽음. B6 통과 뒤 한 번에 push → 그때 hook은 "No pending"). B4 operation은 B5-1 전제대로 리비전 `[1]` = v0.1.5 deploy SHA로 식별하고, B4 시작 전 svc-jblog에 Running operation이 없음을 확인한다. §5 B3-4 "다른 변경 금지"에 infra 문서 push도 포함된다는 점을 계획 작성 때 놓쳤다.
   - 수집기 L 공백: 08:10Z에 생긴 파드 2개를 09:29Z에 처음 기록(호스트 맥 잠자기 등으로 루프가 멈춘 것으로 보임). 로그는 끝난 파드에서 받아 보존됨. B4 동안은 맥이 깨어 있어야 한다.
 
+### 9-4. B4 `v0.1.5`만으로 안 됨 (2026-12-17, **통과**)
+- 전제: svc-jblog Running operation 없음(마지막은 `408bde9` 문서 push로 생긴 추가 operation, 11:28:58Z Failed, §9-3), migration 파드 Running·Pending 0, 파드·`HIST` 8행·D(S1) = B3.
+- R3: [A-23] 허용 → PR #207(head `7ec4b7f` 그대로) → 릴리스 PR #208 merge commit `3006b4a`(부모 `cfdef9f`·`1e231b3`), main CI run 50051897529 8개 통과([jblog-21], GitHub에서 확인). migration 파일은 `DROP COLUMN` 1줄과 주석만 남음.
+- **태그** 12:48:10Z `v0.1.5` → `3006b4a`(주석 태그). CI run 50056474493 성공 → infra-apps `e6111de deploy(jblog): v0.1.5`(backend `d82d5798…`).
+- **시간 기준 T**: T1 14분 19초(→ deploy 커밋 13:02:29Z), T2 2분 23초, T3 9분 23초. 모두 안.
+- **ArgoCD** 자동 sync 13:04:52Z~13:14:15Z **Failed**(retried 5 times), 리비전 쌍 `[408bde9, e6111de]`(`[1]` = B4 deploy SHA, B5-1 전제). OutOfSync/Healthy.
+- **판정** 값 반영(v0.1.5) **AND** v0.1.5 migration 파드 12개(digest `d82d5798…`) 모두 `P3009`, 실패 이름 `…_p4b_contract`(started 07:38:42Z, v0.1.4의 그 행) **AND** operation Failed **AND** backend·frontend UID·digest·restart 0 = B3 **AND** `HIST` 변화 없음·D(S1) 차이 없음. 고친 이미지도 실패 기록이 있으면 적용되지 않음을 확인(F3).
+- B5 원본: 수집기 L이 v0.1.5 hook Job JSON 6개 저장(마지막 `job-4b065857….json`, 이미지 `d82d5798…`).
+
 ## 10. Codex 1차 반영표
 
 | # | 분류 | 지적 | 반영 |
