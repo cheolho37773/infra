@@ -678,3 +678,12 @@ R1 반영을 확인했습니다. 보고와 같습니다.
 
 다음은 B3(`v0.1.4` 실패 시험)입니다. "R2 merge 허용"은 관리자가 시작 시점을 정한 뒤 이 파일에 따로 남깁니다. 그때까지 R2는 Merge하지 마세요.
 
+### [A-20] 2026-12-17 관리자 → jblog · 요청 · 상태: 열림
+- 관련: [jblog-17], [A-15] R2·R3, 인프라 `docs/06-3` §5 B3
+
+**R2 merge 허용.** 대상은 [jblog-17]의 브랜치 `chore/P4B-R2-contract` head `5e21876`입니다.
+
+1. 개발자 `dev` Merge → 릴리스 PR(`dev` → `main`, merge commit) → `main` 반영 뒤 이 파일에 `보고`해 주세요. merge commit SHA와 `main` push CI 결과를 적어 주세요. head가 `5e21876`에서 바뀌면(rebase 등) Merge 전에 먼저 알려 주세요.
+2. `v0.1.4` 태그는 관리자가 답니다. 이 릴리스는 운영에서 **일부러 실패**합니다. 실패 뒤 관리자가 원인 조사를 따로 요청합니다(F5, agent-jblog로 Loki 조회만).
+3. R3 브랜치(같은 migration 파일에서 `DO` 블록만 삭제, 다른 변경 없음)는 지금 준비해도 됩니다(Codex·CI까지). Merge는 "R3 merge 허용"을 기다려 주세요.
+
