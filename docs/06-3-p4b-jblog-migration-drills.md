@@ -252,7 +252,7 @@ DB 조회는 `k -n svc-jblog exec jblog-postgres-0 -c postgres -- psql -U postgr
 - (F5) jblog 원인 조사 요청 [A-21] → **[jblog-20] 수신, (a)(b)·파드 이름과 일치**(agent-jblog Loki 조회만). B7 마무리 조건 충족.
 - R3 준비 확인([jblog-19]): `chore/P4B-R3-remove-do-block` head `7ec4b7f`(`dev` `c7272ed` + 3), 코드 변경은 `DO` 블록 6줄 삭제뿐, CI run 50001938078 통과(앞선 run 49997226271은 e2e 화면 비교 간헐 실패로 재실행 통과).
 - **B3 뒤 추가 operation(관리자 실수, 영향 없음)**: svc-jblog는 infra 저장소 전체(`[0]`)를 원본으로 쓰므로 관리자가 문서만 push해도 새 리비전 쌍으로 자동 sync가 다시 시작된다. `f0a936e`·`7a8cb1e`·`408bde9` push마다 v0.1.4 hook이 다시 실행됐고(예: 08:01:58Z~08:10:54Z Failed, 리비전 `[7a8cb1e, 5e315ed]`), 추가 migration 파드는 모두 `P3009`. DB 변화 없음(`p4b_probe` 그대로, 이력 8행), backend·frontend 그대로. B3 판정 (a)~(c)는 첫 operation 기준이라 영향 없음. 같은 리비전 쌍은 "will not retry"로 다시 시도하지 않는다.
-  - 조치: **B4~B6 동안 infra `main`에 push하지 않는다**(문서·comms는 로컬 커밋만, jblog 에이전트는 로컬 파일을 읽음. B6 통과 뒤 한 번에 push → 그때 hook은 "No pending"). B4 operation은 B5-1 전제대로 리비전 `[1]` = v0.1.5 deploy SHA로 식별하고, B4 시작 전 svc-jblog에 Running operation이 없음을 확인한다. §5 B3-4 "다른 변경 금지"에 infra 문서 push도 포함된다는 점을 계획 작성 때 놓쳤다.
+  - 조치: **B4~B6 동안 infra `main`에 push하지 않는다**(문서·comms는 로컬 커밋만, jblog 에이전트는 로컬 파일을 읽음. B6 통과 뒤 한 번에 push. 실제로 13:41Z `decfa98` push 뒤 svc-jblog는 Synced 그대로였고 새 operation·hook 없음). B4 operation은 B5-1 전제대로 리비전 `[1]` = v0.1.5 deploy SHA로 식별하고, B4 시작 전 svc-jblog에 Running operation이 없음을 확인한다. §5 B3-4 "다른 변경 금지"에 infra 문서 push도 포함된다는 점을 계획 작성 때 놓쳤다.
   - 수집기 L 공백: 08:10Z에 생긴 파드 2개를 09:29Z에 처음 기록(호스트 맥 잠자기 등으로 루프가 멈춘 것으로 보임). 로그는 끝난 파드에서 받아 보존됨. B4 동안은 맥이 깨어 있어야 한다.
 
 ### 9-4. B4 `v0.1.5`만으로 안 됨 (2026-12-17, **통과**)
@@ -284,7 +284,7 @@ DB 조회는 `k -n svc-jblog exec jblog-postgres-0 -c postgres -- psql -U postgr
 - 관리자 Job·시험 파드 없음(남은 것은 B6 hook Job Complete 1개, 다음 sync에서 BeforeHookCreation으로 교체). syncPolicy: `platform`·`tenants` `{prune: false, selfHeal: true}`, `svc-jblog`·`svc-sample` `{prune: true, selfHeal: true}` = E6(결정 30 이후). 네 앱 Synced/Healthy, postgres Ready. `k top node` 799m(19%)·3666Mi(32%). svc-jblog quota 사용 pods 4·requests.memory 1040Mi·limits.memory 1824Mi.
 - 수집기 L 종료(13:3xZ). [F5] [jblog-20] 수신·B3 (a)와 일치(§9-3).
 - 이 시험 중 X(작업 종료 절차)는 한 번도 쓰지 않았고 autosync도 끄지 않았다.
-- 기록 파일: 백업 archive `rm -P`, 나머지 원본은 결과 문서 push 뒤 삭제(§4-1).
+- 기록 파일: 결과 문서 push(`decfa98`) 뒤 백업 archive `rm -P`, 나머지 원본(기록 폴더 전체) 삭제(§4-1).
 - **P4b 완료 = P4 완료**(결정 25) → 다음 P5 백업. jblog 다음 실제 릴리스는 `v0.1.6`(결정 36), 태그 경로는 에이전트 규칙으로 복귀([A-24]).
 
 ## 10. Codex 1차 반영표
