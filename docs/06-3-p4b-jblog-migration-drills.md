@@ -264,6 +264,15 @@ DB 조회는 `k -n svc-jblog exec jblog-postgres-0 -c postgres -- psql -U postgr
 - **판정** 값 반영(v0.1.5) **AND** v0.1.5 migration 파드 12개(digest `d82d5798…`) 모두 `P3009`, 실패 이름 `…_p4b_contract`(started 07:38:42Z, v0.1.4의 그 행) **AND** operation Failed **AND** backend·frontend UID·digest·restart 0 = B3 **AND** `HIST` 변화 없음·D(S1) 차이 없음. 고친 이미지도 실패 기록이 있으면 적용되지 않음을 확인(F3).
 - B5 원본: 수집기 L이 v0.1.5 hook Job JSON 6개 저장(마지막 `job-4b065857….json`, 이미지 `d82d5798…`).
 
+### 9-5. B5 관리자 resolve (2026-12-17, **통과**)
+- 전제: operation Failed(Running 아님), 리비전 쌍 `[408bde9, e6111de]`(`[1]` = B4 deploy SHA), migration 파드 Running·Pending 0.
+- 원본: L 저장 B4 hook Job JSON `job-4b065857…`(이미지 v0.1.5 `d82d5798…` = infra-apps `e6111de` 값). 대체 렌더링 불필요.
+- 바꾼 것(jq): `metadata` → name·namespace·labels(`part-of`·`managed-by`)만, `spec.selector`·`status` 삭제, pod 라벨에서 controller-uid·job-name 4개 삭제, `backoffLimit` 0, 명령. 원본과 경로 비교에서 이 항목만 다름. 결과에 `argocd.argoproj.io/` 키 0개, `argocd.argoproj.io/instance`·`app.kubernetes.io/instance` 0개, `--dry-run=server` 통과. securityContext·owner env(Secret 참조)·`activeDeadlineSeconds` 600·init `wait-db` 그대로.
+- **status Job**(`jblog-migrate-admin-status`, 13:18:47Z): exit 1, "Following migration have failed: 20261217100000_p4b_contract" + `--rolled-back`/`--applied` 안내 → **정상 진단**(R0 6과 같음).
+- **판단**: D(S1) 차이 없음(13:19Z 다시 확인) → 변경이 DB에 남지 않음 → `--rolled-back`.
+- **resolve Job**(`jblog-migrate-admin-resolve`, 13:19:11Z): exit 0·Complete, "Migration 20261217100000_p4b_contract marked as rolled back." `HIST` 해당 행 `f|t|0`(finished 없음·rolled_back 있음·steps 0).
+- 두 Job 로그·최종 JSON 기록 폴더 보존(L도 두 파드를 수집) → 두 Job 삭제 → 그 이름의 Job·파드 0. svc-jblog는 OutOfSync/Healthy, operation Failed 그대로(B6 수동 Sync 대기). autosync는 끄지 않았다(X를 거치지 않음).
+
 ## 10. Codex 1차 반영표
 
 | # | 분류 | 지적 | 반영 |
