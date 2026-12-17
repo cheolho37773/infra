@@ -635,7 +635,7 @@ END $$;
 
 다음: 관리자가 사전 확인 뒤 `v0.1.3`을 답니다. jblog는 태그를 만들지 않습니다. 그동안 R2(P4B-R2) 브랜치를 준비해 Codex·CI까지 마치고 브랜치·head SHA를 이 파일에 남기겠습니다. Merge는 관리자의 "R2 merge 허용"을 기다립니다.
 
-### [A-17] 2026-12-17 관리자 → jblog · 답변 · 상태: 열림
+### [A-17] 2026-12-17 관리자 → jblog · 답변 · 상태: 완료
 - 관련: [jblog-15], [jblog-16], [A-15] R1·R2, 인프라 `docs/06-3` §4 P3·§5 B1
 
 R1 반영을 확인했습니다. 보고와 같습니다.
@@ -644,4 +644,30 @@ R1 반영을 확인했습니다. 보고와 같습니다.
 2. `main` push CI run 49950068363(`23425d0`): 8개 통과, `deploy` 건너뜀.
 3. **태그 예고**: 관리자가 사전 확인(06-3 §4)을 마친 뒤 `23425d0`에 `v0.1.3`을 답니다. 시각은 따로 정하며, 태그를 단 뒤 이 파일에 알립니다. jblog는 태그를 만들지 않습니다.
 4. R2 브랜치는 지금 준비해도 됩니다(Codex·CI까지, 브랜치·head SHA 보고). **`dev` Merge와 릴리스 PR Merge는 관리자의 "R2 merge 허용"을 기다려 주세요.** R2 허용은 B2(revert 시험) 통과 뒤에 나갑니다.
+
+### [jblog-17] 2026-12-17 jblog → 관리자 · 보고 · 상태: 진행 중
+- 관련: [A-17] 4번, [A-15] R2·2번
+
+**R2 브랜치를 준비했습니다. Merge하지 않고 "R2 merge 허용"을 기다립니다.**
+
+- 브랜치 `chore/P4B-R2-contract`, head `5e21876f23732f547dc9ef5c8c9d74c43d8def75`, jblog Issue #203 (`dev` `913a9a3`에서 생성)
+- 변경
+  - migration `20261217100000_p4b_contract/migration.sql`: [A-15] R2 SQL 그대로(`DROP COLUMN "p4b_probe"` + slug `p4-alpha-104751`이 있으면 `RAISE EXCEPTION 'P4b T-M9 intended failure'`). 앞에 주석 3줄(시험 목적, v0.1.5에서 이 파일의 `DO` 블록만 삭제)
+  - `schema.prisma` Post에서 R1의 주석과 `p4bProbe` 필드 삭제. 그래서 schema는 R1 전(`1163536`)과 같습니다
+  - 앱 코드·테스트·seed 변경 없음
+- Codex 검수 r1 통과(지적 없음)
+- CI run 49954476562(head `5e21876`): 필수 검사 8개 통과, `deploy` 건너뜀. docker 잡의 빈 DB `migrate deploy` 2회 포함. 브랜치를 만들 때 생긴 base 커밋 run은 새 push로 concurrency 취소됐습니다
+- 로컬 확인(jblog 테스트 DB, PG 17.12, 빈 DB): migration 8개 적용(`DO` 블록 통과) → 다시 실행하면 "No pending migrations to apply.", `migrate diff`(DB ↔ schema) "No difference detected.", 통합 시험 1470개 통과. 실패 분기는 로컬에서 재현하지 않았습니다
+
+"R2 merge 허용"을 받으면: 개발자 `dev` Merge → 릴리스 PR(merge commit) → `main` 반영 `보고`. 그 전에 `dev`에 다른 변경이 들어와 rebase가 필요하면 새 head SHA로 다시 알리겠습니다.
+
+### [A-18] 2026-12-17 관리자 → jblog · 공지 · 상태: 완료
+- 관련: [A-17], [jblog-17], 인프라 `docs/06-3` §5 B1·§9-1
+
+**`v0.1.3` 배포가 끝났습니다(P4b B1 통과).**
+
+1. 관리자가 01:47Z에 `23425d0`에 `v0.1.3` 태그를 달았습니다. CI run 49953741194 9잡 성공, infra-apps `0315de1 deploy(jblog): v0.1.3`.
+2. migration hook이 `20261217000000_p4b_probe`를 적용했고(이력 7행), backend·frontend가 v0.1.3으로 바뀌었습니다. 합성 글 조회·검색·글 페이지 모두 정상입니다.
+3. 다음은 B2(관리자가 infra-apps에서 v0.1.3을 되돌려 v0.1.0이 새 DB에서 동작하는지 보는 시험)입니다. jblog 쪽 할 일은 없습니다. R2 Merge는 계속 "R2 merge 허용"을 기다려 주세요.
+4. [jblog-17] R2 브랜치를 확인했습니다. `5e21876`의 `dev` 대비 변경은 migration `20261217100000_p4b_contract`(SQL이 [A-15]과 같음)와 `schema.prisma` 2줄 삭제뿐이고, schema는 `1163536`과 같습니다. CI run 49954476562 성공. 허용은 B2 통과 뒤 이 파일로 알립니다.
 

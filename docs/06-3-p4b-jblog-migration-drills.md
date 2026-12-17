@@ -205,6 +205,24 @@ DB 조회는 `k -n svc-jblog exec jblog-postgres-0 -c postgres -- psql -U postgr
 - 실행 결과는 이 문서 §9(실행 후 추가), docs/06 구축 기록·§6 P4 완료, docs/01 §20(편차가 있으면 번호), docs/README 결정 기록(F1~F6 → 결정 31~), CLAUDE.md "현재 상태"(P4 완료, 다음 P5).
 - comms: [A-15] jblog 작업 요청(§3, F2·F5) → 단계별 merge 허용·태그 예고 → 결과 공지.
 
+## 9. 실행 기록
+
+### 9-1. 사전 확인·B1 `v0.1.3` (2026-12-17, **통과**)
+- **P1** node Ready, `k top node` 358m·3818Mi(33%). `platform`·`tenants`·`svc-jblog`·`svc-sample` Synced/Healthy, svc-jblog syncPolicy `{"automated":{"prune":true,"selfHeal":true}}`, operation 없음.
+- **P2** infra-apps `5912c3e`, backend·frontend 값과 파드 digest `d9177aef…`·`de1bd0fe…`(v0.1.0), `HIST` 6행·failed 0, 합성 글 `p4-alpha-104751` 존재.
+- **P3** jblog `origin/main` = `23425d0`(R1 릴리스 머지 커밋, 부모 `1c0b3b9`·`913a9a3`), 태그 `v0.1.3`~`v0.1.5` 없음, `ci.yml` deploy `deploy-mono.yml@4027e63`. 코드 변경은 migration `20261217000000_p4b_probe`와 `schema.prisma` 2줄(`@ignore`)뿐.
+- **P4** `users`·`refresh_tokens`·`media`·`login_audits` 0행, `posts` 1행(합성 글).
+- **P5** ① `pg_dump -Fc` 59,887바이트(`pg_restore -l` 정상, TABLE DATA 23개) ② `schema-S0` 원본 2회 다름·정규화 2회 같음(1364행) ③ 합성 글 기준값(id 1, title·`md5(content_md)`·PUBLISHED)과 렌더링 확인 문구 ④ `HIST` ⑤ `argocd-cm`: `resourceTrackingMethod` 미설정, `instanceLabelKey` = `argocd.argoproj.io/instance`(계획과 같음).
+- 기능 확인 F를 v0.1.0에서 먼저 실행해 도구를 확인(통과). 수집기 L 시작 01:47:30Z.
+- **태그** 01:47:46Z `v0.1.3` → `23425d0`(주석 태그. 이전 태그는 경량 태그였으나 대상 커밋만 쓰므로 배포 경로 영향 없음).
+- **CI** run 49953741194 9잡 성공(`deploy / deploy` 포함) → infra-apps `0315de1 deploy(jblog): v0.1.3`(deploy-bot), backend `6cd0c5d9…`, frontend `b12457b0…`.
+- **ArgoCD** 자동 sync operation 02:05:02Z~02:06:00Z Succeeded, 리비전 쌍 `[e2cd9af, 0315de1]`. infra-apps 커밋부터 sync 시작까지 약 15분(ArgoCD 기본 polling 주기 안).
+- **hook** 파드 `jblog-migrate-lv6l6`(v0.1.3 digest, owner 계정): "7 migrations found" → "Applying migration `20261217000000_p4b_probe`" → "All migrations have been successfully applied.", Job Complete. owner 계정에서도 권한 문제 없음(R0는 슈퍼유저).
+- **롤링** backend `jblog-backend-5578f85c4d-5qjc6`·frontend `jblog-frontend-6876789f67-bxtnh` v0.1.3 digest, Ready, restart 0.
+- **`HIST`** 7행, 모두 finished·rolled_back 없음.
+- **D(S0 → S1)** 기대 만족: S1에 `    p4b_probe text` 1줄, 그 줄을 빼고 끝 쉼표를 지우면 S0와 같음(차이는 `posts.updated_at` 뒤 쉼표 1개와 새 줄). `schema-S1` 정규화 2회 같음.
+- **기능 확인 F** 통과(backend health·목록·상세·검색, frontend healthz·글 페이지 제목·문구, md5 일치, `"level":50` 이상 0건). 첫 시도는 port-forward가 준비되기 전에 요청해 전부 연결 실패(000) → 포트가 열릴 때까지 기다리게 고친 뒤 통과. 앱 문제 아님.
+
 ## 10. Codex 1차 반영표
 
 | # | 분류 | 지적 | 반영 |
