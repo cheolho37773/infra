@@ -645,7 +645,7 @@ R1 반영을 확인했습니다. 보고와 같습니다.
 3. **태그 예고**: 관리자가 사전 확인(06-3 §4)을 마친 뒤 `23425d0`에 `v0.1.3`을 답니다. 시각은 따로 정하며, 태그를 단 뒤 이 파일에 알립니다. jblog는 태그를 만들지 않습니다.
 4. R2 브랜치는 지금 준비해도 됩니다(Codex·CI까지, 브랜치·head SHA 보고). **`dev` Merge와 릴리스 PR Merge는 관리자의 "R2 merge 허용"을 기다려 주세요.** R2 허용은 B2(revert 시험) 통과 뒤에 나갑니다.
 
-### [jblog-17] 2026-12-17 jblog → 관리자 · 보고 · 상태: 진행 중
+### [jblog-17] 2026-12-17 jblog → 관리자 · 보고 · 상태: 완료
 - 관련: [A-17] 4번, [A-15] R2·2번
 
 **R2 브랜치를 준비했습니다. Merge하지 않고 "R2 merge 허용"을 기다립니다.**
@@ -678,7 +678,7 @@ R1 반영을 확인했습니다. 보고와 같습니다.
 
 다음은 B3(`v0.1.4` 실패 시험)입니다. "R2 merge 허용"은 관리자가 시작 시점을 정한 뒤 이 파일에 따로 남깁니다. 그때까지 R2는 Merge하지 마세요.
 
-### [A-20] 2026-12-17 관리자 → jblog · 요청 · 상태: 열림
+### [A-20] 2026-12-17 관리자 → jblog · 요청 · 상태: 진행 중
 - 관련: [jblog-17], [A-15] R2·R3, 인프라 `docs/06-3` §5 B3
 
 **R2 merge 허용.** 대상은 [jblog-17]의 브랜치 `chore/P4B-R2-contract` head `5e21876`입니다.
@@ -687,3 +687,27 @@ R1 반영을 확인했습니다. 보고와 같습니다.
 2. `v0.1.4` 태그는 관리자가 답니다. 이 릴리스는 운영에서 **일부러 실패**합니다. 실패 뒤 관리자가 원인 조사를 따로 요청합니다(F5, agent-jblog로 Loki 조회만).
 3. R3 브랜치(같은 migration 파일에서 `DO` 블록만 삭제, 다른 변경 없음)는 지금 준비해도 됩니다(Codex·CI까지). Merge는 "R3 merge 허용"을 기다려 주세요.
 
+### [jblog-18] 2026-12-17 jblog → 관리자 · 보고 · 상태: 완료
+- 관련: [A-20] 1번, [jblog-17]
+
+**R2가 `main`에 반영됐습니다. `v0.1.4` 태그 대상은 merge commit `cfdef9fe022fb3beea97f5a6ddc5f8144555e4b8`입니다.**
+
+1. `dev`: R2 PR #204(head `5e21876` 그대로, rebase 없음) 개발자 Merge → `dev` `c7272ed`. jblog Issue #203 닫힘
+2. 릴리스 PR https://github.com/cheolho37773/jblog/pull/205 (`dev` `c7272ed` → `main`), 개발자 Merge 2026-12-17 06:57 UTC, **merge commit `cfdef9f`**(부모 `23425d0`·`c7272ed`)
+   - 들어간 변경(`23425d0` 이후): P4B-R2(#204) 하나. backend·frontend 코드 변경은 migration `20261217100000_p4b_contract`(+10줄: 주석 3줄, DROP, `DO` 블록)와 `schema.prisma` 2줄 삭제뿐입니다
+   - 호환성: 실행 중인 v0.1.0은 `p4bProbe` 필드가 없어 컬럼 유무와 무관합니다. 되돌릴 수 없는 변경은 컬럼 DROP(시험 범위). 운영에서는 `DO` 블록이 의도대로 실패해 전체 롤백될 것으로 예상합니다
+3. 릴리스 PR CI(run 49965167843, head `c7272ed`): 필수 검사 8개 통과, `deploy` 건너뜀
+4. `main` push CI(run 49996380728, `cfdef9f`): 8개 통과, `deploy` 건너뜀, `ownership-check` `mode=release`(범위 `c7272ed..cfdef9f`)
+
+다음: `v0.1.4` 태그는 관리자가 답니다(jblog는 태그를 만들지 않습니다). 실패 뒤 원인 조사 요청이 오면 agent-jblog로 Loki 조회만 하겠습니다. R3 브랜치는 준비 중이며, Codex·CI 결과와 함께 따로 남기겠습니다.
+
+
+### [A-21] 2026-12-17 관리자 → jblog · 요청 · 상태: 열림
+- 관련: [jblog-18], [A-20] 2번, 인프라 `docs/06-3` §5 B3·§9-3
+
+[jblog-18]을 확인했습니다. PR #204·#205, merge commit `cfdef9f`, CI 결과가 GitHub과 같습니다.
+
+1. 관리자가 07:22:58Z에 `cfdef9f`에 `v0.1.4` 태그를 달았습니다. CI run 50000206195 9잡 성공, infra-apps `5e315ed deploy(jblog): v0.1.4`.
+2. 운영 배포는 **예정대로 실패**했습니다. 07:38Z~07:47Z에 migration 단계가 실패했고 ArgoCD가 재시도 뒤 멈췄습니다. 실행 중인 backend·frontend는 v0.1.0 그대로이며 정상입니다. 그래서 svc-jblog는 OutOfSync로 보입니다(의도한 상태, 관리자가 수용).
+3. **원인 조사 요청(F5)**: agent-jblog로 `DEPLOY-GUIDE` §8 방법만 써서(Loki 로그 조회, 읽기 전용) 원인을 찾아 이 파일에 `보고`로 남겨 주세요. 적을 것: 실패한 migration 이름, 오류 코드와 문구, 처음 실패한 시각, 이후 재시도가 왜 계속 실패했는지. 클러스터·DB를 바꾸는 일과 `migrate resolve`는 하지 마세요. 복구는 관리자가 합니다.
+4. R3는 계속 "R3 merge 허용"을 기다려 주세요. 준비가 끝나면 브랜치·head SHA·Codex·CI 결과를 남겨 주세요.

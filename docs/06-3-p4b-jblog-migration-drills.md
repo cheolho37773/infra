@@ -233,6 +233,18 @@ DB 조회는 `k -n svc-jblog exec jblog-postgres-0 -c postgres -- psql -U postgr
 - **기능 확인 F**(새 v0.1.0 파드) 통과. 이전 backend가 컬럼이 추가된 DB에서 정상 → **T-M11② 통과**.
 - **도구 결함과 수정(기능 확인 F 스크립트, 관리자 scratchpad)**: `kill`이 셸 함수 래퍼만 끝내 kubectl port-forward가 남았다. 다음 실행은 포트를 열지 못하고(`address already in use`) 남은 port-forward로 요청이 갔다. 롤링 뒤에는 남은 것이 삭제된 파드를 가리켜 000. 수정: kubectl을 직접 실행해 종료, 시작 전 포트 사용 중이면 중단, 자기 port-forward의 "Forwarding from" 확인을 통과 조건에 추가. 남은 프로세스를 정리한 뒤 다시 실행해 통과(이 결과로 판정).
 
+### 9-3. B3 `v0.1.4` 실패 (2026-12-17, **통과**)
+- 전제: svc-jblog Synced/Healthy·operation Succeeded, 파드 UID·digest = B2, `HIST` 7행, D(S1) 차이 없음, 합성 글 있음, 수집기 L 동작 중.
+- R2: [A-20] 허용 → jblog PR #204(head `5e21876` 그대로) → 릴리스 PR #205 merge commit `cfdef9f`(부모 `23425d0`·`c7272ed`), main CI run 49996380728 8개 통과([jblog-18], GitHub에서 확인). 변경은 migration `20261217100000_p4b_contract`(SQL이 [A-15]과 같음)·`schema.prisma` 2줄 삭제뿐.
+- **태그** 07:22:58Z `v0.1.4` → `cfdef9f`(주석 태그). CI run 50000206195 9잡 성공 → infra-apps `5e315ed deploy(jblog): v0.1.4`(07:38Z 무렵).
+- **ArgoCD** 자동 sync operation 07:38:01Z~07:47:25Z **Failed** "one or more synchronization tasks completed unsuccessfully (retried 5 times)", 리비전 쌍 `[265aa06, 5e315ed]`. svc-jblog OutOfSync/Healthy(§5 B3-4대로 수용).
+- hook Job `backoffLimit` 1 × 시도 6회(최초 + 재시도 5) = migration 파드 12개(v0.1.4 backend digest `ab3d6eba…`), 모두 Error, Running·Pending 0.
+- **(a) 최초 SQL 실패** 첫 파드 `jblog-migrate-cf84w`: "Applying migration `20261217100000_p4b_contract`" → `P0001` "P4b T-M9 intended failure". L 파드 로그·`_prisma_migrations.logs`·Loki(라벨만, 행 필터 없이, 태그 시각~07:48Z, 파드 12개) **세 곳 모두** 같은 오류.
+- **(b) 재시도 차단** 나머지 파드 11개 모두 `P3009`(실패 이름 `…_p4b_contract`, started 07:38:42Z). L·Loki 같음.
+- **(c) 최종 상태** operation Failed(재시도 소진) **AND** backend `4f821e84…`(`d9177aef…`)·frontend `aaebeb70…`(`de1bd0fe…`) = B2, restart 0 **AND** D(S1) 차이 없음, `p4b_probe` 컬럼 그대로(부분 적용 없음, R0 3과 같음) **AND** `HIST` 8행, `…_p4b_contract` finished 없음·rolled_back 없음·steps 0.
+- **시간 기준 어긋남(B3-3)**: Failed는 태그 후 24분 27초. "태그 후 15분" 기준을 넘었다. 원인은 CI 실행 시간(태그 → deploy 커밋 약 15분)이고, operation은 deploy 커밋 직후 시작해 9분 24초 만에 끝났다. 넘은 동안 클러스터를 바꾸지 않고 관찰만 했다(X는 hook이 멈춘 경우의 절차인데, 이번에는 재시도가 정상 진행 중이었다). B1도 태그 → sync 시작 17분이었다. 이 기준은 B4(`v0.1.5`)에도 쓰이므로 B4 전에 기준점을 정한다(사용자 결정 대기).
+- (F5) jblog 원인 조사 요청 [A-21].
+
 ## 10. Codex 1차 반영표
 
 | # | 분류 | 지적 | 반영 |
