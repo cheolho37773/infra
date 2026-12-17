@@ -10,7 +10,7 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
 |---|---|
 | `docs/README.md` | 문서 색인, 결정 기록. **작업 전 먼저 읽기** |
 | `docs/01-plan-a-…md` | 기준 설계(A안, 현재 v4.0). §20 구축 기록, §20-2 계획과 달라진 점(편차 번호), §20-3 남은 일 |
-| `docs/00`, `04`, `05`, `06` | 공통 보안 / NAS(Garage) / 단계 6 외부 공개(Cloudflare) / jblog·space-hub 온보딩(계획) |
+| `docs/00`, `04`, `05`, `06` | 공통 보안 / NAS(Garage) / 단계 6 외부 공개(Cloudflare) / jblog·space-hub 온보딩(계획, 하위 `06-1`~`06-4`: P3b 시험·P4 온보딩·P4b migration 시험·P5 백업) |
 | `platform/` | 플랫폼 구성요소. 루트 앱은 `platform/apps/*.yaml`(ArgoCD app-of-apps, 루트 `platform`) |
 | `charts/service/` | 서비스 공통 Helm 차트. `values.schema.json`이 에이전트 값을 강제한다 |
 | `tenants/<svc>/` | 서비스 온보딩 매니페스트(관리자 전용). 예시는 `tenants/sample` |
@@ -104,4 +104,4 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
   - UptimeRobot: 첫 실사용자 서비스 공개 때
   - 에이전트 토큰 갱신: 2027-01-09 전, `bootstrap/renew-agent-kubeconfig.sh`
   - argocd egress 제한
-- 진행 중: `docs/06` jblog 온보딩. P3b 완료, **P4 완료(2026-12-17)**: P4a(2026-12-16, [06-2](docs/06-2-p4-jblog-onboarding.md) §12-4) + P4b([06-3](docs/06-3-p4b-jblog-migration-drills.md) §9, 결정 31~37, T-M9②·T-M11② 통과). svc-jblog **`v0.1.5` 실행 중**(비공개, 합성 글 1개, Synced/Healthy). jblog 다음 실제 릴리스 `v0.1.6`부터(에이전트 태그 경로). **다음 P5 백업**(단계 11과 연결, 별도 계획·Codex 검수).
+- 진행 중: `docs/06` jblog 온보딩. P3b 완료, **P4 완료(2026-12-17)**: P4a(2026-12-16, [06-2](docs/06-2-p4-jblog-onboarding.md) §12-4) + P4b([06-3](docs/06-3-p4b-jblog-migration-drills.md) §9, 결정 31~37, T-M9②·T-M11② 통과). svc-jblog **`v0.1.5` 실행 중**(비공개, 합성 글 1개, Synced/Healthy). jblog 다음 실제 릴리스 `v0.1.6`부터(에이전트 태그 경로). **다음 P5 백업**: 계획 [06-4](docs/06-4-p5-backup.md) Codex 5차 승인, 사용자 결정 G1~G8 대기.

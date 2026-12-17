@@ -1,0 +1,314 @@
+# P5 백업 (단계 11) 구축 계획 (v0.5, 2026-12-17) — Codex 1차 반려 → v0.2(§8) → 2차 반려 → v0.3(§8-2) → 3차 반려 → v0.4(§8-3) → 4차 반려 → v0.5(§8-4) → **Codex 5차 승인**(권장 3 반영), 사용자 결정 G1~G8 대기
+
+근거: docs/01 §12(백업 2단계 설계, 결정 7)·§13(감시)·§17 단계 11·§9-4(복구 키트), docs/04 §7(미디어 백업·시점 복원), docs/06 §6 P5("백업 단계 11, 별도 계획 + Codex 검수, 복원 훈련 포함"), 결정 18·25, [06-3](06-3-p4b-jblog-migration-drills.md)(P4 완료).
+
+관리자 명령은 모두 `kubectl --kubeconfig ~/.kube/u-server.yaml`(아래 `k`)로 실행한다.
+
+## 0. 목적과 범위
+
+docs/01 §12에 보관만 해 둔 백업 설계를 실제로 적용하고, **복원할 수 있음을 훈련으로 증명**한다. jblog를 실데이터로 공개하기 전 조건이다(docs/06 U3, 결정 7 해소).
+
+| 포함 | 제외(다른 단계) |
+|---|---|
+| 매일 1회 단일 순차 백업 Job(DB 덤프 → 미디어 → 기록 → 완료 표식), 오프사이트 저장(암호화), 보존 규칙 | jblog 실데이터·공개(P6 이후) |
+| 서비스별 덤프 전용 DB 계정, Garage 읽기 전용 백업 키 | 새 VM 전체 복구 모드 훈련(§2 G6, 추천: 보류) |
+| 백업 시작·성공·실패 감시(healthchecks 일정형 체크) | Sealed Secrets 키 갱신 주기 운영 |
+| 복원 훈련(`restore-test` namespace: DB 전체·미디어 과거 시점, 관리자 맥에서 키트만으로 복호화) | 미디어 정리 CronJob(미디어를 실제로 쓰는 서비스부터, §20-3) |
+| 복구 키트 암호화 USB(설계상 2단계 도입 시 필수, §12-3) | 기존 초기화 SQL의 `psql -v` 비밀번호 전달 방식 개선(새 계정만 새 방식, §3-3. 기존 3개는 §20-3에 기록) |
+
+완료 기준: ① 예약 실행 1회 이상 성공(COMPLETE + 성공 ping) ② 복원 훈련 통과(DB 스키마·권한·데이터 일치, 미디어 과거 시점 복원, 맥에서 키트만으로 복호화) ③ 실패 주입(덤프·업로드·강제 종료·동시 실행·무신호)에서 COMPLETE 없음 + 해당 신호/알림(§4 Q8) ④ USB 키트 확인 ⑤ 문서 갱신.
+
+## 1. 현재 상태 (2026-12-17 확인)
+
+- 서비스 2개: `svc-jblog`(v0.1.5, 합성 글 1개, 비공개), `svc-sample`(재검증용). 둘 다 PostgreSQL 18.7, Garage 버킷 `jblog-media`·`sample-media`.
+- jblog DB: 스키마 `public`만, 객체 소유자 `jblog_owner`만, large object 0, RLS 테이블 0, 확장 `plpgsql`·`pg_trgm`(pg_stat_statements 없음, `shared_preload_libraries` 비어 있음). 서버 `log_min_error_statement = error`(실패한 문장이 서버 로그에 남음), `log_statement = none`, `log_min_duration_statement = -1`. sample은 Q0에서 같은 항목 확인.
+- DB 계정은 owner·app·read 3개(차트 `postgres.yaml` 초기화 SQL, 비밀번호는 `psql -v`로 전달). read는 `CONNECTION LIMIT 2`·`statement_timeout 30s`·시퀀스 권한 없음 → 덤프용 부적합. `pg_read_all_data`는 금지(CLAUDE.md 함정).
+- postgres StatefulSet은 `checksum/pg-hba` 주석만 있다 → **접속 규칙이 바뀌면 재시작**, Secret 값만 바뀌면 재시작되지 않음. 비밀번호 env는 `<svc>-db` Secret 키를 `secretKeyRef`로 읽어 **키가 없으면 파드가 뜨지 않는다**.
+- 플랫폼 앱은 평문 매니페스트 디렉터리(예: `platform/apps/ops.yaml` → `platform/ops`, Helm·Kustomize 아님). 루트 앱 `platform`은 `prune: false`(결정 30) → Application 파일을 지워도 앱이 자동 삭제되지 않는다.
+- Garage 인그레스 `storage/garage-s3-in`: nginx-ingress, `tenant=true` ns의 `app.kubernetes.io/component: backend`만 3900 허용.
+- `backup` namespace·R2·rclone crypt·Garage 백업 키·healthchecks 백업 체크·`platform/backup` 없음.
+- 관리자 맥: `rclone` 없음, `pg_restore`는 libpq 경로. `~/.infra-secrets/`에 `sealed-secrets-key.yaml`(이름만 확인). 외장 USB 없음.
+- 호스트 맥 잠자기 보류(결정 12) → 03:00에 VM이 멈춰 있을 수 있다.
+
+## 2. 사용자 결정 (추천안과 이유)
+
+| # | 결정 | 선택지 | 추천 | 이유 |
+|---|---|---|---|---|
+| G1 | 오프사이트 저장 위치 | **A. Cloudflare R2**(설계 원안) / B. 관리자 맥 외장 디스크 / C. 다른 클라우드(S3·B2) | **A** | VM과 다른 장소. 이미 Cloudflare 계정·도메인 있음. 10GB·월 100만 쓰기 무료(현재 데이터 수 MB). **R2 사용 신청 때 결제 수단 등록 필요**(무료 범위 안이면 청구 0). B는 맥 분실·고장 때 같이 사라짐 |
+| G2 | DB 덤프 계정 | **A. 서비스별 `<db>_backup`**(테이블·시퀀스 SELECT, 읽기 전용, 연결 1) / B. owner 재사용 / C. `pg_read_all_data` | **A** | B는 스키마 변경 권한까지 가짐. C는 금지. A는 비밀번호가 서비스당 1개 늘어남(봉인 2곳) |
+| G3 | 복구 키트 암호화 USB | **A. 이번 P5에서 준비** / B. 나중에 | **A** | 설계 §12-3: crypt 비밀번호가 맥에만 있으면 맥+서버 동시 손실 때 백업이 무용 |
+| G4 | 실행 시각과 잠자기 | **A. 매일 03:00 KST, 놓친 실행은 기한 23시간 안에 깨어나면 1회 실행**(`startingDeadlineSeconds: 82800`) / B. 낮 시간 고정 | **A** | 03:00~다음날 02:00 사이에 깨면 놓친 실행이 바로 돈다. **02:00~03:00에 깨면 기한 초과로 건너뛰고 03:00 예약 실행을 기다린다**(최대 1시간 공백). 하루 넘게 잠들었으면 최근 1회만 판단. RPO = 약 24시간 + 잠든 시간. 기한 동작은 Q8-7 시험 |
+| G5 | 백업 감시 | **A. healthchecks 일정형(Cron) 체크 `0 3 * * *` Asia/Seoul, Grace 20시간, 시작 ping 사용** / B. 기간형 Period 26시간(설계값) | **A** | 일정형은 **매 03:00 실행마다** 23:00(KST)까지 성공 ping을 기대 → 그날 파드가 아예 안 떠도(무신호) 그날 밤 알림, 다음 날 성공에 가려지지 않음. 실패는 `/fail`로 즉시, 시작 후 20시간 안에 끝나지 않으면 알림. 대가: 03:00~23:00 내내 맥이 잠들어 있던 날은 오탐(수용, 맥이 낮에 켜지는 날이 대부분). B는 이전 성공부터 시간을 재므로 하루 누락이 다음 성공에 가려짐. **시험(Q6~Q8)은 별도 시험용 체크**(짧은 Grace)로 하고 운영 체크는 Q9까지 정지 |
+| G6 | 새 VM 전체 복구 훈련 | A. 이번에 / **B. 보류** | **B** | 새 VM·k3s 재설치가 필요해 범위가 큼. 데이터 경로(덤프·미디어·키)는 이번 훈련으로 증명. 첫 실사용자 공개 전 별도 계획 |
+| G7 | R2 버킷 잠금 | A. `sets/` 7일 잠금 / **B. 보류** | **B** | 버킷 전용 토큰이라 피해 범위가 작고, 잠금과 수명 주기·재시도 상호작용 확인이 필요. 실사용자 데이터 생기면 재검토 |
+| G8 | 관리자 맥 `rclone` 설치 | **A. `brew install rclone`**(새 설치) / B. 안 함 | **A** | 클러스터 없이 맥에서 백업을 열 수 있어야 키트가 의미 있음(Q7-5). 업그레이드가 아닌 새 설치라 사용자 승인으로 진행 |
+
+## 3. 설계
+
+### 3-1. 구성 요소
+
+| 위치 | 내용 |
+|---|---|
+| `platform/apps/backup.yaml` | ArgoCD 앱 `backup`(namespace `backup`, PSS restricted, autosync prune·selfHeal, ops와 같은 형식) |
+| `platform/backup/` | **평문 매니페스트**(ops와 같음): `cronjob.yaml`(**`spec.suspend`를 이 파일에서 직접 관리**), `config.yaml`(ConfigMap: 서비스 목록·버킷 목록·스크립트), `sealed-backup.yaml`, `networkpolicy.yaml`, `quota.yaml`(ResourceQuota·LimitRange) |
+| `charts/service` | `platform.db.backupRole`(schema 기본 false) → 초기화 SQL에 `<db>_backup`, postgres env `BACKUP_PASSWORD`, pg_hba 줄 |
+| `tenants/<svc>/` | `sealed-db.yaml`에 `BACKUP_PASSWORD`, `application.yaml` valuesObject `backupRole: true`, `networkpolicy.yaml`에 backup → postgres 5432 |
+| `platform/storage/garage.yaml` | `garage-s3-in`에 backup peer 추가 |
+| `bootstrap/09-backup-secrets.sh` | 비밀값 생성·수집·봉인(값 비출력) |
+| `bootstrap/10-recovery-kit.sh` | USB 키트 복사·검증(사용자 실행) |
+
+docs/01 §12-1·§12-4의 "`platform/backup/values.yaml`의 `suspended`"는 "**`platform/backup/cronjob.yaml`의 `spec.suspend`**"로 고친다(복구 모드 커밋도 이 필드).
+
+### 3-2. 백업 Job (매일 03:00 KST)
+
+파드 구성(순서대로):
+1. init `tools`(rclone 이미지, digest 고정): **실행 ID 생성**(`/work/run-id` = SET 문자열, `/work/rid` = UUID(`/proc/sys/kernel/random/uuid`)) → **`/start?rid=<UUID>` ping**(busybox `wget`, 요청 본문에 SET) → rclone 정적 바이너리를 `/tools`로 복사. 이후 모든 ping은 같은 `rid`(healthchecks 실행 ID는 UUID 형식). 시작 신호를 덤프 앞에서 보내므로 이후 어느 단계가 멈추거나 죽어도 "시작 후 미완료"가 남는다.
+2. init `dump`(`postgres:18.7`, digest 고정): `/work/run-id` 읽기 → 서비스마다 `pg_dump -Fc`(env `DUMP_SNAPSHOT_<SVC>`가 있으면 `--snapshot=<값>`, 훈련 전용 Q7-2) → `/work/db/<svc>.dump`, `pg_restore -l` 확인, sha256. **실패해도 exit 0**으로 끝내고 결과를 `/work/dump-status`(`ok` 또는 `fail <svc> <단계>`)에 기록(실패 신호를 main이 보내기 위해). 덤프 단계 자체가 시간 초과로 멈추면 Job `activeDeadlineSeconds`가 끊는다.
+3. main `upload`(rclone 이미지: busybox `wget`로 ping): 아래 순서. `trap`으로 SIGTERM·오류 시 **자기가 잡은 잠금만 해제**(잠금 내용 = 자기 실행 ID일 때) 후 `/fail` ping.
+```
+1. dump-status가 fail이면 /fail(서비스·단계) 후 exit 1 (잠금을 잡기 전, 업로드 없음)
+2. 잠금: r2crypt:locks/backup.lock 있고 3시간 이내면 /fail("concurrent") 후 exit 1. 없으면 실행 ID로 생성 → 2초 뒤 다시 읽어 내용이 자기 ID인지 확인(아니면 /fail("concurrent"), 해제하지 않고 exit 1)
+3. 세트 경로 sets/<SET>/ 이 이미 있으면 /fail("set exists") 후 exit 1 (덮어쓰기 금지)
+4. sets/<SET>/db/*.dump + *.sha256 업로드 (rclone copy, --immutable)
+5. 잠금 내용 재확인(자기 ID) → 버킷마다 rclone sync garage:<b> r2crypt:media/current/<b> --backup-dir r2crypt:media/history/<D>/<b>
+6. backup-set.json (SET, 실행 ID, 서비스별 덤프 크기·sha256·TOC 항목 수, 버킷별 객체 수·크기, pg_stat_database 쓰기 카운터, 소요 시간, 이미지 digest) 업로드
+7. 잠금 내용 재확인 → COMPLETE 업로드 (--immutable) → 잠금 해제 → 성공 ping
+```
+- **실행 ID·SET**: `<SET>` = KST `YYYY-MM-DDTHHMMSS` + `-` + Job 이름(downward API `metadata.labels['batch.kubernetes.io/job-name']`). 예약 실행은 `backup-<스케줄 시각>`, 수동은 `backup-manual-…`이라 같은 초에도 겹치지 않는다. **tools init이 만들고** dump·main은 `/work/run-id`·`/work/rid`를 읽기만 한다(같은 파드 emptyDir). `<D>` = SET의 날짜 부분.
+- **ping 대상 선택**: Secret에 운영 URL `HC_BACKUP_URL`과 시험 URL `HC_DRILL_URL`을 둘 다 두고, env `HC_MODE=drill`(비밀 아님)이면 시험 URL을 쓴다. 수동 시험 Job은 `HC_MODE=drill`로 만든다(URL을 명령 인자로 넘기지 않음).
+- **시험용 후크**(env, 비밀 아님, 예약 실행에는 없음): `TEST_DUMP_SLEEP`(초, dump init이 덤프 전 대기 — Q8-4), `TEST_LOCK_HOLD`(초, main이 잠금 획득·확인 직후 대기 — Q8-6).
+- **중복 실행 방어(강제 절차)**: R2 잠금은 원자적이지 않으므로 **감지용**으로만 쓴다(재확인 3회로 겹침을 대부분 감지해 `/fail`). 겹침 자체는 절차로 막는다.
+  - 예약 실행끼리: CronJob `concurrencyPolicy: Forbid`.
+  - **수동 실행은 CronJob이 정지(`spec.suspend: true`, git)된 상태에서만** 한다: Q6~Q8은 설치 때부터 정지 상태. 활성화(Q9) 뒤 수동 실행이 필요하면 ① 정지 커밋 → Synced·`suspend: true` 확인 ② `k -n backup get jobs`에 Active 0 ③ 수동 Job ④ 끝난 뒤 해제 커밋(해제 시점에 기한 안의 놓친 예약이 있으면 곧바로 1회 실행됨 → 수동 Job이 끝난 뒤이므로 순차). 수동 Job 이름은 `backup-manual-<날짜>-<n>`.
+  - 잠금이 남는 경우(SIGKILL·노드 정지): 3시간 뒤 자동 무시, 그 전에는 관리자가 Active 0 확인 후 삭제.
+- **COMPLETE가 없는 세트는 복구에 쓰지 않는다**(설계 유지). 덮어쓰기 금지로 COMPLETE가 다른 실행의 불완전한 파일과 섞일 수 없다.
+- CronJob: `schedule: "0 3 * * *"`, `timeZone: Asia/Seoul`, `concurrencyPolicy: Forbid`, `startingDeadlineSeconds: 82800`(G4), `suspend`(파일에서 직접), Job `backoffLimit: 0`(재시도는 다음 실행 또는 수동 절차, 재시도가 잠금·SET과 겹치지 않게), `activeDeadlineSeconds: 7200`, `terminationGracePeriodSeconds: 30`, 기록 3/3개.
+- 파드 보안: `runAsNonRoot`, `readOnlyRootFilesystem`, capabilities drop ALL, seccomp RuntimeDefault, `automountServiceAccountToken: false`, `/work`·`/tools`·`/tmp` emptyDir(`/work` sizeLimit 2Gi). 리소스 요청·제한은 Q0 측정 후 확정(ResourceQuota 안).
+- rclone 설정은 파일 없이 env(`RCLONE_CONFIG_<REMOTE>_*`). 원격 3개: `garage`(s3, Other, `http://garage.storage.svc:3900`), `r2`(s3, Cloudflare), `r2crypt`(crypt → `r2:u-server-backup`, `filename_encryption = off`, `directory_name_encryption = false`). Secret에는 **원문** crypt 비밀번호·salt를 두고 컨테이너 안에서 `printf %s "$CRYPT_PASSWORD" | rclone obscure -`로 변환(원문이 명령 인자에 나오지 않음). 원문은 키트에 그대로 보관.
+- **미디어 시점 복원 전제**: 객체 키는 불변(UUID 키, 덮어쓰기·재사용 없음, docs/01 §12-2·docs/04). 같은 날 같은 키가 두 번 바뀌면 `--backup-dir`이 이력을 덮어쓰므로 이 전제가 깨지는 서비스는 온보딩 때 따로 설계한다(docs/06 온보딩 체크리스트에 추가).
+- 정합성: `pg_dump`는 자체 스냅샷. 같은 서비스의 DB↔미디어 시점 차이는 §12-2(history 합집합)로 보완.
+
+### 3-3. 덤프 전용 DB 계정 `<db>_backup` (G2-A)
+```sql
+-- 슈퍼유저 세션에서만 실행. 비밀번호가 든 문장이 로그·활동 조회에 남지 않게 먼저 설정
+SET track_activities = off;              -- pg_stat_activity에 이 세션의 쿼리 문자열이 보이지 않음
+SET log_min_error_statement = panic;     -- 실패 문장이 서버 로그에 남지 않음
+SET log_statement = 'none';
+SET log_min_duration_statement = -1;
+\getenv backup_pw BACKUP_PASSWORD
+CREATE ROLE <db>_backup LOGIN PASSWORD :'backup_pw' CONNECTION LIMIT 1;
+ALTER ROLE <db>_backup SET default_transaction_read_only = on;
+ALTER ROLE <db>_backup SET statement_timeout = '30min';
+ALTER ROLE <db>_backup SET idle_in_transaction_session_timeout = '10min';
+GRANT CONNECT ON DATABASE <db> TO <db>_backup;
+-- 스키마마다(public + platform.db.schema)
+GRANT USAGE ON SCHEMA <s> TO <db>_backup;
+GRANT SELECT ON ALL TABLES IN SCHEMA <s> TO <db>_backup;
+GRANT SELECT ON ALL SEQUENCES IN SCHEMA <s> TO <db>_backup;
+ALTER DEFAULT PRIVILEGES FOR ROLE <db>_owner IN SCHEMA <s> GRANT SELECT ON TABLES TO <db>_backup;
+ALTER DEFAULT PRIVILEGES FOR ROLE <db>_owner IN SCHEMA <s> GRANT SELECT ON SEQUENCES TO <db>_backup;
+```
+- **비밀번호 전달**: psql `\getenv`(PostgreSQL 15+)로 **프로세스 env에서 읽는다** → 명령 인자·SQL 파일·화면에 값이 없다. `\getenv` 값은 클라이언트에서 SQL에 치환되므로 서버 쪽 노출 경로(활동 조회·서버 로그)는 위 세션 SET 4줄로 막는다(pg_stat_statements 없음, Q0에서 서비스마다 재확인). 같은 블록을 **새 DB 초기화·기존 DB 적용·비밀번호 교체** 세 경우에 모두 쓴다. 새 DB는 초기화 스크립트가 컨테이너 env로, 기존 DB(Q4)는 `k exec -i <svc>-postgres-0 -c postgres -- psql -U postgres -d <db> -v ON_ERROR_STOP=1 -f -`에 위 SQL을 stdin으로(파드 env에 Q3에서 추가된 `BACKUP_PASSWORD` 사용). psql 오류 출력은 `ERROR:` 줄만 표시하도록 `\set VERBOSITY terse` 추가, 오류 시 출력에서 `PASSWORD`가 포함된 줄을 걸러 낸 뒤 확인.
+- **비노출 검증(Q4-0)**: `restore-test` 임시 postgres(운영과 같은 이미지·설정)에서, 수집 세션은 **슈퍼유저**로 0.1초 간격 `pg_stat_activity.query` 수집. ① **대조 시험**: 다른 세션에서 `SELECT pg_sleep(2), '<대조 문자열>'` 실행 → 수집 결과에 대조 문자열 1건 이상(관측이 실제로 됨을 확인) ② 합성 비밀번호(무작위, 기록 안 함)로 위 블록을 정상 1회·일부러 실패 1회(같은 역할 두 번 생성), 각 블록 안에 `SELECT pg_sleep(2)`를 비밀번호 문장 직후에 넣어 관측 기회를 늘림 → 수집 결과·서버 로그·psql 출력에서 합성 값 **0건**(`grep -c`로 개수만).
+- pg_hba: `host <db> <db>_backup 10.42.0.0/16 scram-sha-256`(출발 namespace 제한은 NetworkPolicy가 담당).
+- 함수 `EXECUTE`·시퀀스 `USAGE`·쓰기 권한은 주지 않는다. 기본 권한은 `<db>_owner`가 만드는 객체에만 적용된다 → **전제: 서비스 객체는 owner만 만든다**(Q0에서 서비스마다 확인, 온보딩 체크리스트에 추가).
+- 비밀번호 교체 절차: 새 값 생성 → 두 SealedSecret 재봉인(`svc-<svc>/<svc>-db`, `backup/backup-secrets`) → 같은 커밋 push → postgres 파드 재시작(env 갱신, Secret 체크섬 없음) → 위 방식으로 `ALTER ROLE ... PASSWORD :'backup_pw'` → 수동 백업 1회로 확인.
+
+### 3-4. Garage 읽기 전용 백업 키
+- `garage key create backup-ro` → 버킷마다 `garage bucket allow --read --key backup-ro <bucket>`. 키 값은 스크립트가 파일로만 받는다(`~/.infra-secrets/backup.env`). 권한 표에서 쓰기·소유 없음 확인.
+- 새 서비스 온보딩 체크리스트: backup-ro 읽기 권한 + `platform/backup/config.yaml` 서비스·버킷 목록 + `backupRole` + netpol(Q9에서 docs/06에 추가).
+
+### 3-5. R2 (G1-A)
+- 버킷 `u-server-backup`. 수명 주기: `sets/` 30일 삭제, `media/history/` 37일 삭제(§12-1). `media/current/`·`locks/`는 규칙 없음.
+- API 토큰: **Object Read & Write, 이 버킷만**. 계정 전체 권한 토큰 금지.
+- 대시보드(사용자): Cloudflare 대시보드 → **R2 Object Storage** → Create bucket / 버킷 → Settings → **Object lifecycle rules** / R2 화면의 **Manage API tokens**(메뉴 이름은 Q1에서 실제 화면 기준으로 안내).
+
+### 3-6. NetworkPolicy (모든 peer는 namespaceSelector와 podSelector를 **같은 항목 안에서 AND**)
+| 정책 | 내용 |
+|---|---|
+| `backup` 기본 | ingress 전부 차단, egress 아래만 |
+| backup egress | kube-dns 53 / `{ns: tenant=true, pod: app.kubernetes.io/component=postgres}` 5432 / `{ns: kubernetes.io/metadata.name=storage, pod: app=garage}` 3900 / ipBlock `0.0.0.0/0` except 10.0.0.0/8·172.16.0.0/12·192.168.0.0/16·100.64.0.0/10·169.254.0.0/16 포트 443 |
+| `svc-<svc>` postgres ingress(기존 정책에 peer 추가) | `{ns: kubernetes.io/metadata.name=backup, pod: app.kubernetes.io/component=backup}` 5432 |
+| `storage/garage-s3-in`(peer 추가) | `{ns: kubernetes.io/metadata.name=backup, pod: app.kubernetes.io/component=backup}` 3900 |
+| `restore-test`(Q7, 임시) | 같은 ns 5432, DNS, 인터넷 443(위 ipBlock), Garage 없음. 훈련 뒤 ns 삭제 |
+- 백업 파드 라벨: `app.kubernetes.io/name: backup`, `app.kubernetes.io/component: backup`.
+- 시험은 새 연결로(conntrack 함정).
+
+### 3-7. 비밀값
+- `~/.infra-secrets/backup.env`(600): `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `CRYPT_PASSWORD`, `CRYPT_SALT`, `HC_BACKUP_URL`, `HC_DRILL_URL`, `GARAGE_BACKUP_KEY_ID`, `GARAGE_BACKUP_SECRET`, `<SVC>_BACKUP_PASSWORD`. 서비스 쪽 값은 `~/.infra-secrets/<svc>.env`의 `BACKUP_PASSWORD`에 같은 값(스크립트가 한 번 생성해 두 파일에 씀).
+- `bootstrap/09-backup-secrets.sh`(사용자 실행): crypt·DB 비밀번호는 `openssl rand`, R2 키·healthchecks URL 2개(운영·시험)는 **클립보드 → 스크립트 → 파일**(06-cloudflared-token.sh 방식, 단계마다 안내), Garage 키는 `k exec`의 출력을 바로 파일로. 값은 화면·인자·로그에 나오지 않음. 이미 있는 키는 덮어쓰지 않음(재실행 안전). 끝나면 키 이름 목록만 출력.
+- 봉인: `kubeseal --cert ../infra-apps/sealed-secrets-cert.pem --scope strict`(값은 파일→stdin). 커밋 전 gitleaks.
+- Claude는 `~/.infra-secrets` 파일 내용을 읽거나 해시하지 않는다(CLAUDE.md). 확인은 클러스터 Secret 키 이름·SealedSecret Synced·실제 접속 성공으로 한다.
+
+### 3-8. 복구 키트 USB (G3-A)
+- 사용자가 USB를 "APFS(암호화됨)"로 포맷(디스크 유틸리티 → 지우기). 비밀번호는 맥 키체인에 저장하지 않음.
+- `bootstrap/10-recovery-kit.sh`(**사용자가 `!`로 실행**): `~/.infra-secrets/`, 서비스 저장소 `.env`(있는 것만), `RECOVERY.md`(비밀 없음: 복원 순서·명령·R2 버킷 이름)를 USB `u-server-kit/<날짜>/`로 복사 → 원본과 `cmp -s`로 바이트 비교 → **"일치 N개 / 불일치 0개"와 파일 이름만 출력**. Claude는 출력 숫자만 본다.
+- 갱신 규칙: `~/.infra-secrets` 값이 바뀌면 키트 재실행(CLAUDE.md "비밀값"에 추가).
+- Sealed Secrets 키: 키트의 키가 **현재 활성 키**인지는 클러스터 `sealed-secrets` 키 Secret의 인증서 지문과 `infra-apps/sealed-secrets-cert.pem`(공개) 지문이 같은지, 그리고 키트 파일이 그 Secret을 내보낸 것인지(내보낸 날짜 이후 키 갱신 없음: `keyrenewperiod: 0`, 키 Secret 개수 1개)로 확인. 불일치면 사용자 실행으로 다시 내보내기.
+
+## 4. 절차
+
+각 단계 뒤 기록: 커밋, ArgoCD 앱 상태, 파드·Job 상태, 판정 근거. 중단 기준은 §5. 서비스가 실패 상태일 때는 1_infra push를 미룬다(편차 #29).
+
+### Q0. 사전 확인 (읽기만)
+1. 앱 전부 Synced/Healthy, `k top node`, 서비스 DB 크기, 버킷 객체 수·크기(Garage CLI는 `-c` 설정 경로로).
+2. 서비스마다: 스키마 목록, 객체 소유자, large object·RLS 여부, 확장·`shared_preload_libraries`(pg_stat_statements 없음), 로그 설정(3-3 전제).
+3. rclone 이미지 최신 안정판·digest(정적 바이너리 위치·busybox wget 확인), `postgres:18.7` digest. 두 이미지가 restricted·readOnlyRootFilesystem·비 root로 실행되는지.
+4. healthchecks 핑 URL 형식(`/start`, `/fail`) 확인.
+5. 키트 Sealed Secrets 키 확인 방법(3-8)에 필요한 클러스터 정보(키 Secret 개수·인증서 지문).
+
+### Q1. 사용자 준비 (G 결정 후)
+1. R2 사용 신청 → 버킷 `u-server-backup` → 수명 주기 규칙 2개 → 버킷 전용 토큰.
+2. healthchecks.io 체크 2개:
+   - 운영 `u-server backup`(G5 값): 만든 직후 **Pause**, 설정 "When a paused check receives a ping" = **Ignore the ping, stay in the paused state**(Q9까지 어떤 ping에도 재개되지 않음).
+   - 시험 `u-server backup drill`: 일정형 `0 * * * *` Asia/Seoul, Grace 10분(Q6~Q8용, Q9에서 삭제).
+3. 암호화 USB 준비(G3), `brew install rclone`(G8).
+
+### Q2. 비밀값 생성·봉인
+1. `bootstrap/09-backup-secrets.sh`(사용자 실행) → 키 이름만 확인(`HC_BACKUP_URL`·`HC_DRILL_URL` 둘 다 포함).
+2. Garage `backup-ro` 생성·읽기 권한 → 권한 표 확인.
+3. SealedSecret: `backup/backup-secrets`, `svc-jblog/jblog-db`·`svc-sample/sample-db`에 `BACKUP_PASSWORD` 추가(기존 키 유지).
+4. 커밋 ①: 서비스 SealedSecret 2개만(backup ns는 아직 없음) → Synced·Secret 키 목록에 `BACKUP_PASSWORD` 확인(파드 영향 없음).
+
+### Q3. 차트 변경 (함정: schema와 값을 한 커밋에 바꾸지 않음)
+1. 커밋 ②: `values.schema.json`에 `backupRole`(기본 false) + 템플릿(초기화 SQL·env·pg_hba는 `backupRole`일 때만). 기존 두 서비스 렌더 결과 **차이 0**(`helm template` diff) 확인 후 push → 두 서비스 Synced 유지.
+2. 커밋 ③: `tenants/jblog`·`tenants/sample` valuesObject `backupRole: true` + networkpolicy(backup → 5432). pg_hba 체크섬 변경으로 **postgres 재시작**(각 수십 초, 공개 서비스 없음) → Ready·파드 env에 `BACKUP_PASSWORD` 존재(값 비출력: `printenv BACKUP_PASSWORD | wc -c`) → jblog 기능 확인 F(06-3 스크립트), sample health.
+
+### Q4. 기존 DB에 계정 만들기
+0. 비노출 검증(3-3)을 먼저 통과(`restore-test` ns를 이 단계에서 만들고 Q7까지 유지, Q5-4·Q7도 사용).
+1. 서비스마다 3-3 SQL을 stdin으로 실행.
+2. 확인: `pg_roles`(rolsuper·createrole·createdb·replication·bypassrls false, 연결 제한 1), `role_table_grants`·시퀀스 권한이 SELECT만, `pg_default_acl` 2줄.
+3. 접속 확인은 Q5 네트워크 시험에서(backup ns → postgres).
+4. **운영 역할 기준표 기록**: 서비스 역할 4개(owner·app·read·backup)의 `rolcanlogin`·`rolconnlimit`·`pg_db_role_setting`·DB `datacl`·`pg_default_acl`을 표로 남긴다. Q7 복원은 객체 소유자·ACL·데이터를 검증하고, 역할 자체의 설정은 새 클러스터에서 차트 초기화가 만든다 → 전체 복구 훈련(G6)에서 이 표와 비교(§20-3).
+
+### Q5. 백업 앱 설치 (정지 상태)
+1. 커밋 ④: `platform/apps/backup.yaml` + `platform/backup/`(`spec.suspend: true`) + `garage-s3-in` peer + `backup/backup-secrets`.
+2. 확인: 앱 Synced/Healthy, CronJob `suspend: true`, Job 0개, SealedSecret Synced, `backup-secrets`의 **키 이름 목록**이 3-7 목록과 같음(값 비출력).
+3. 네트워크 시험(backup ns 임시 파드, backup 라벨, 새 연결): 허용 — jblog·sample postgres 5432, garage 3900, R2 443, healthchecks 443. 차단 — jblog backend 8080, garage 3903, API 서버 `10.43.0.1:443`·`192.168.64.2:6443`, 호스트 맥 `192.168.64.1`, 라벨 없는 같은 ns 파드에서 postgres 5432.
+4. **덤프 동등성**(임시 파드, `restore-test`의 임시 postgres 18.7 사용): **같은 스냅샷**으로 — 서버 파드 안 `postgres` 세션이 `BEGIN ISOLATION LEVEL REPEATABLE READ; SELECT pg_export_snapshot();`을 열어 둔 채 `postgres`와 `<db>_backup` 각각 `pg_dump -Fc --snapshot=<id>` → 역할을 미리 만든 빈 DB 2개에 복원 → ① `pg_dump --schema-only`(소유자·권한 포함) 정규화 diff 0 ② 테이블별 행 수·`md5(string_agg(t::text, '' order by t::text))` 동일 ③ 시퀀스 `last_value`·`is_called` 동일 ④ 함수·트리거 정의(`pg_get_functiondef`·`pg_get_triggerdef`) 동일.
+   - **시퀀스 유효 조건**: 시퀀스는 스냅샷과 무관하게 즉시 바뀌므로, 스냅샷을 열기 **직전**과 두 덤프가 **끝난 직후** 시퀀스 값 목록을 각각 기록해 **같을 때만** ③을 유효로 본다(`pg_sequence`에서 모든 시퀀스 `seqincrement > 0`·`seqcycle = false` 확인, 시험 중 `setval`·`ALTER SEQUENCE … RESTART`·`TRUNCATE … RESTART IDENTITY` 금지. 캐시된 `nextval`은 저장된 `last_value`를 바꾸지 않을 수 있으므로 이 조건은 **시퀀스 저장 상태의 동등성 판정에만** 쓰고 "쓰기 없음"의 증명으로 쓰지 않는다). 다르면 그 사이 쓰기가 있었던 것이므로 다시 한다. 시퀀스가 0개인 서비스는 0개로 기록하고 ③ 제외. 이 시험 동안 해당 서비스 migration·infra-apps 변경 금지(공개 서비스가 없어 앱 쓰기는 사실상 없음).
+
+### Q6. 수동 실행
+1. `k -n backup get jobs`에 Active 0 확인 → CronJob에서 Job 매니페스트를 뽑아(`--dry-run=client -o yaml`) 이름 `backup-manual-1`, env `HC_MODE=drill`만 바꿔 생성(ArgoCD 비추적, 끝나면 삭제). Q6~Q8의 모든 수동 Job은 이 방식.
+2. 통과: Job Complete, **시험 체크에만** 같은 rid의 시작·성공 기록(운영 체크 로그에 새 ping 없음 — 정지·무시 설정이라도 수신 기록이 남는지 사용자 대시보드로 확인), R2에 `sets/<SET>/db/{jblog,sample}.dump`·`.sha256`·`backup-set.json`·`COMPLETE`, `locks/backup.lock` 없음, 버킷마다 `rclone cryptcheck garage:<b> r2crypt:media/current/<b>` 차이 0.
+3. 암호화 확인: `r2:`(복호화 없음)로 받은 덤프가 `PGDMP`로 시작하지 않음, 객체 경로는 평문(`sets/…`, `media/…`).
+4. `backup-manual-2` → 새 SET, 변경이 없으면 `media/history`에 새 객체 없음.
+
+### Q7. 복원 훈련
+1. `restore-test` namespace(임시, PSS restricted, 3-6 정책) + 임시 postgres 18.7(emptyDir) + 복원 파드(rclone + postgres 클라이언트).
+2. **DB 전체 복원(운영 복구와 같은 방식, 기준 자료는 덤프와 같은 스냅샷)**:
+   - 훈련 세트 만들기: 서비스마다 서버 파드 안 관리자 세션이 `BEGIN ISOLATION LEVEL REPEATABLE READ; SELECT pg_export_snapshot();`을 열어 둔 채, 그 스냅샷으로 **기준 자료**(`pg_dump --schema-only` 소유자·권한 포함 정규화본, 테이블별 행 수·내용 해시, 시퀀스 `last_value`·`is_called`)를 만든다 → 같은 스냅샷 id를 `DUMP_SNAPSHOT_<SVC>`로 준 수동 백업 Job 실행(덤프가 기준 자료와 같은 시점) → Job Complete 뒤 관리자 세션 종료. 비슈퍼유저(`<db>_backup`)가 슈퍼유저가 내보낸 스냅샷을 가져올 수 없으면(Q4-0 환경에서 먼저 확인) 그 시험 동안만 `<db>_backup` 연결 제한을 2로 올려 backup 세션에서 내보낸다. 이 내보내기 세션은 첫 줄에서 `SET idle_in_transaction_session_timeout = 0; SET statement_timeout = 0;`(이 세션만)으로 역할 기본 시간 제한에 끊기지 않게 한다. **성공·실패와 무관하게** 끝나면 세션 종료 → `ALTER ROLE <db>_backup CONNECTION LIMIT 1` → `pg_roles`로 1 확인(기록). 슈퍼유저 내보내기 세션도 같은 SET을 쓴다.
+   - 복원: 대상 DB에 서비스 역할 4개(owner·app·read·backup, NOLOGIN)를 먼저 만들고 DB 소유자를 owner로 → 그 세트(COMPLETE 확인, backup-set.json sha256 확인) → `pg_restore --exit-on-error --single-transaction -d <db>`(소유자·권한 포함).
+   - 시퀀스는 Q5-4와 같은 유효 조건(스냅샷 직전·훈련 덤프 완료 직후 시퀀스 목록이 같음, 아니면 다시).
+   - 판정: 복원본에서 같은 방법으로 만든 자료가 기준 자료와 **전부 같음**(스키마 diff 0, 모든 테이블 행 수·내용 해시, 시퀀스) + jblog `md5(content_md)` = 06-3 P5 ③ 기준값, `_prisma_migrations` 9행. 운영 DB의 현재 상태와는 비교하지 않는다(시점이 다름).
+   - 운영 복구 절차 메모(§12-4 갱신): 새 클러스터에서는 차트 초기화가 역할을 만든 상태에서 같은 명령으로 복원한다. 데이터만 확인할 때는 `--no-owner --no-acl`.
+3. **미디어 과거 시점 복원**(버킷 내용과 무관하게 항상 실시): 임시 쓰기 키로 `sample-media`에 합성 객체 `p5-drill/<uuid>.txt`(내용 sha256 기록) 업로드 → 수동 백업 S1(COMPLETE) → 합성 객체 삭제 → 수동 백업 S2 → 확인: S2 기준 `media/current`에 없음, `media/history/<D>/sample-media/p5-drill/…`에 있음 → **§12-2 규칙으로 S1 시점 복원**: 복원 파드의 로컬 디렉터리에 `media/current/sample-media` + D(S1 날짜) 이후 `media/history/*/sample-media`를 `--ignore-existing`으로 합침 → 합성 객체 존재·sha256 일치. 기존 객체도 버킷마다 `cryptcheck` 차이 0.
+4. 정리: 임시 쓰기 키 삭제, 합성 객체 이력은 수명 주기에 맡김(기록).
+5. **복구 키트 USB 최초 작성·검증**(3-8, 사용자 `!` 실행, 숫자만 확인) → **맥 단독 복호화(키트 독립성)**: 클러스터를 쓰지 않고 맥에서 USB 키트의 `backup.env`만으로 rclone 임시 설정(사용자 실행 스크립트, env로 구성·파일 남기지 않음) → 최신 세트 목록·`COMPLETE` 확인 → `jblog.dump` 받아 `pg_restore -l` 성공·sha256 = `backup-set.json` → 임시 파일 `rm -P`.
+6. `restore-test`는 Q8-7에서도 쓰므로 **Q8 정리 단계에서 삭제**한다.
+
+### Q8. 실패 주입 (CronJob 정지 상태, 모두 `HC_MODE=drill`, 각 경로를 따로 확인)
+시험 체크(일정형 매시 정각, Grace 10분)는 정상 실행 뒤 다음 정각+10분까지 신호가 없으면 down + 메일. 각 항목 사이에 정상 수동 실행으로 체크를 up으로 되돌린다.
+1. **덤프 실패**: 서비스 목록에 없는 서비스를 넣은 Job → `/start` → dump-status fail → main `/fail` → Job Failed. 판정: 시험 체크 down(실패) 즉시 + 메일, R2에 그 SET 없음, 잠금 없음(잡기 전 종료).
+2. **업로드 실패**: R2 엔드포인트를 잘못된 값으로 덮어쓴 Job(엔드포인트는 비밀 아님) → 잠금 생성 단계 실패 → `/fail`. 판정: 실패 알림, COMPLETE 없음, 잠금 없음.
+3. **강제 종료(SIGTERM)**: 정상 Job을 미디어 sync 중 `k delete pod` → trap이 자기 잠금 해제 + `/fail`. 판정: 실패 알림, COMPLETE 없음, 잠금 없음.
+4. **시작 후 무신호(SIGKILL)**: `TEST_DUMP_SLEEP=300` Job → 시작 ping 확인 → dump init 대기 중 `k delete pod --grace-period=0 --force` → 판정: 시험 체크에 그 rid의 시작만 있고 완료 없음 → 시작 후 Grace(10분)가 지나면 down + 메일, COMPLETE 없음, 잠금 없음(잡기 전).
+5. **시작 전 무신호(미기동)**: 정상 실행으로 up 확인 → 존재하지 않는 이미지 태그의 Job(ImagePullBackOff, ping 없음) → 다음 정각+10분에 down + 메일 → Job 삭제. 운영 체크(03:00·Grace 20시간)는 같은 원리로 그날 23:00에 알림.
+6. **동시 실행 감지**: 첫 Job을 `TEST_LOCK_HOLD=300`으로 시작 → 로그에서 잠금 획득·확인을 본 뒤(덤프 연결은 이미 끝난 상태) 두 번째 Job 시작 → 늦은 쪽이 잠금 확인·재확인에서 `/fail("concurrent")`, 앞선 쪽 Complete. 판정: COMPLETE 1개, 늦은 쪽 세트 없음. (둘 다 통과하면 감지 실패 → 절차 의존을 문서에 명시하고 Codex 재검토)
+7. **CronJob 기한 동작**(G4, 비밀 없는 시험): `restore-test` ns에 busybox CronJob 2개(`*/5 * * * *`, 기한 600초 / 60초)를 `suspend: true`로 만들고 예약 시각을 1회 넘긴 뒤 2분 지나 해제 → 600초는 즉시 1회 실행, 60초는 실행 없음 → 삭제. 기한 초과 시 운영 절차 = 수동 실행 절차(3-2).
+8. 정리: 실패 Job 삭제, 불완전 세트 수동 삭제(복구 대상 아님 기록), 마지막 정상 실행으로 시험 체크 up, `restore-test` namespace 삭제 → 남은 파드·PVC·CronJob 0.
+
+### Q9. 활성화와 마무리
+1. 운영 체크 확인·재개(사용자): 일정 `0 3 * * *`, 시간대 Asia/Seoul, Grace 20시간, 알림 수신처(메일) 연결, 대시보드 "Send test notification"으로 테스트 메일 수신 → paused-ping 설정을 기본(**Unpause**)으로 바꾸고 Resume → 시험 체크 삭제. 커밋 ⑤: `spec.suspend: false`. 03:00~다음날 02:00 사이에 활성화하면 그날 놓친 실행이 바로 1회 돈다(02:00~03:00이면 03:00 예약 실행). 예약 실행 Complete + 시작·성공 ping 확인, 다음 날 03:00 실행도 확인.
+2. 복구 키트 USB 최종본 재작성·검증(3-8, Q7-5 뒤 바뀐 값이 있으면 반영), 사용자 보관.
+3. 문서: docs/01 §12 "적용됨"(결정 7 해소, §12-0, §12-1 suspend 위치·SET·ping, §12-2 SET 날짜, §12-4 복원 명령·역할 선생성), §13 백업 감시(G5), §17 단계 11, §20(편차), docs/04 §7, docs/06 P5 완료·온보딩 체크리스트(backupRole·netpol·backup-ro·목록·객체 키 불변·owner만 객체 생성), docs/README 결정(G1~G8 → 결정 38~45), CLAUDE.md(현재 상태, 비밀값: 키트 갱신, 함정: 백업 수동 실행 규칙), §20-3(분기 복원 훈련, 기존 초기화 SQL `-v` 개선, 전체 복구 훈련 G6).
+4. 새 최상위 폴더 없음(`platform/backup`) → 에이전트 deny 목록 변경 없음(확인).
+
+## 5. 중단 규칙과 되돌리기
+
+| 상황 | 조치 |
+|---|---|
+| Q3 postgres 재시작 후 Ready 안 됨 | 커밋 ③ revert → 이전 pg_hba로 재시작 → 기능 확인. 원인 조사 후 재계획 |
+| Q4·Q5-4 권한·동등성 실패 | 권한 보완 계획(Codex) 전까지 Q6 이후 진행 안 함 |
+| Q5 네트워크 시험 기대와 다름 | `suspend: true` 유지, 정책 수정 후 재시험 |
+| Q6·Q7·Q8 기대와 다름 | `suspend: true` 유지(예약 실행 없음). COMPLETE 없는 세트는 복구 대상 아님 |
+| 운영 중 실패 알림 | Job 로그(Loki `namespace=backup`)·healthchecks 기록 확인 → 원인 해결 후 수동 실행. 3일 연속 실패면 조사 계획 |
+
+**전체 되돌리기**(루트 `prune: false`라 파일 삭제만으로는 안 지워짐, 수동 변경 전 autosync 중지 규칙):
+1. 커밋: `cronjob.yaml` `spec.suspend: true` → Synced·`suspend: true` 확인 → `k -n backup get jobs`에 Active 0(있으면 끝날 때까지 대기, 급하면 Job 삭제 후 잠금 정리).
+2. 06-2 §5 "autosync 중지" 방식(JSON patch, syncPolicy 저장)으로 루트 `platform` → 자식 `backup` 순서로 중지.
+3. 커밋: `platform/apps/backup.yaml` 삭제 + push(루트는 중지 상태라 반영 없음).
+4. `k -n argocd delete application backup`(finalizer 없으면 리소스가 남음) → `k delete ns backup` → `k get ns backup` NotFound, `k get cronjob,job -A | grep backup` 0, cluster 범위 리소스 없음 확인.
+5. 루트 `platform`만 "autosync 복원"(저장한 값, 결정 30의 Git 값과 같음) → 루트 Synced/Healthy, `backup` Application이 다시 생기지 않음 확인.
+6. 서비스 쪽: `backupRole`은 남겨도 무해. 비활성화는 `ALTER ROLE <db>_backup NOLOGIN`, Garage `backup-ro` 키 삭제, R2 토큰 폐기·healthchecks 체크 삭제(사용자).
+
+## 6. 위험과 수용
+
+| 위험 | 대응 |
+|---|---|
+| crypt 비밀번호 분실 → 백업 무용 | 키트 2곳(맥 + USB), Q7-5로 키트 단독 복호화 증명 |
+| R2 토큰 유출 | 버킷 전용. 유출 시 폐기·재발급·재봉인. 내용은 crypt로 암호화 |
+| 맥 잠자기로 며칠 백업 없음 | G4(깨어나면 실행), G5(그날 23:00 알림). RPO = 약 24시간 + 잠든 시간(수용). 03:00~23:00 내내 잠든 날 오탐(수용) |
+| 무신호 실패(파드 미기동·SIGKILL·노드 정지) | 일정형 체크가 그날 23:00에 알림, 시작 후 미완료는 Grace 20시간(같은 원리를 시험 체크로 Q8-4·5에서 확인) |
+| 잠금 비원자성 | 겹침은 절차로 막음(수동 실행은 CronJob 정지 상태에서만, Active 0), 잠금은 감지용(Q8-6). SET 고유·덮어쓰기 금지 |
+| 덤프 계정 권한 누락 | Q5-4 동등성(스키마·권한·행·시퀀스·정의), owner만 객체 생성 전제 |
+| 객체 키가 바뀌는 서비스 | 미디어 시점 복원이 깨짐 → 온보딩 때 확인 |
+| 비밀값 노출 경로 | `\getenv` + 세션 SET 4줄(활동 조회·로그), Q4-0 합성 값 검증, stdin 봉인, 클립보드 스크립트, 키트는 사용자 실행 |
+| R2 무료 범위 초과 | `backup-set.json` 크기 기록, 5GB 넘으면 보고 |
+
+## 7. Codex 검수 요청 항목
+1. 4차 필수 3개·권장 3개 반영(§8-4)이 충분한지.
+2. 시퀀스 유효 조건(전후 값 같음)으로 동등성 판정이 성립하는지.
+
+## 8. Codex 1차 반영표
+
+| # | 분류 | 지적 | 반영 |
+|---|---|---|---|
+| 1 | 필수 | 역할 없는 DB에 `--no-owner`만으로 복원하면 GRANT에서 전체 롤백 | Q7-2: 역할 선생성 + 소유자·권한 포함 복원(운영 복구와 같은 방식), 데이터만 볼 때 `--no-owner --no-acl`. §12-4 갱신 예정 |
+| 2 | 필수 | 미디어 과거 시점 복원 미검증, 빈 버킷일 때만 합성 객체 | Q7-3: 항상 합성 객체 → S1 → 삭제 → S2 → S1 시점 복원·해시 비교 |
+| 3 | 필수 | init 실패는 ping 없음 → 다음 성공에 가려짐, Q8 알림 미확인 | 덤프 init은 결과 파일만 쓰고 main이 `/fail`. trap(SIGTERM)·시작 ping·Grace 20시간(G5). Q8 세 경로 각각 판정 |
+| 4 | 필수 | 20시간 기한이면 23시 이후 복귀 시 건너뜀 | 82800초(23시간), G4 설명·RPO 정정, Q9에서 놓친 실행 동작 확인 |
+| 5 | 필수 | 분 단위 SET 충돌, Forbid는 수동 Job을 막지 않음 | SET = 초 단위 시각 + Job 이름, run-id 파일 공유, 세트 존재 시 실패(덮어쓰기 금지)·`--immutable`, R2 잠금 + 수동 실행 규칙, `backoffLimit: 0` |
+| 6 | 필수 | 루트 prune false라 파일 삭제로 앱이 안 지워짐 | §5 전체 되돌리기 3단계(suspend → Active 0 → 파일 삭제 + 수동 Application·ns 삭제) |
+| 7 | 필수 | psql 변수 전달 방식 미정, 기존 `-v` 복제 위험, `rclone obscure` 인자 | `\getenv`(env에서 읽음), 실패 문장 로그 억제 SET, VERBOSITY terse, `rclone obscure -` stdin. 기존 `-v`는 §20-3 |
+| 8 | 필수 | 평문 매니페스트에 values 연결 불가 | `cronjob.yaml`의 `spec.suspend` 직접 관리, docs/01 §12 문구 수정 예정 |
+| 권장 | — | 덤프 완전성 검증 보강 | Q0-2 소유자·스키마·LO·RLS, Q5-4 시퀀스·함수·트리거·권한 비교 |
+| 권장 | — | 미디어 불변 키 전제 | 3-2 전제 명시, 온보딩 체크리스트 |
+| 권장 | — | NetworkPolicy 셀렉터 정확히 | 3-6 같은 항목 AND, 실제 라벨 키, 기존 정책에 좁은 peer 추가 |
+| 권장 | — | 키트 해시 비교 규칙 충돌, postgres Secret 체크섬 없음 | 키트는 사용자 실행 `cmp -s`(숫자만 출력), 3-3 비밀번호 교체 절차(재시작 + ALTER ROLE + 봉인 2곳) |
+
+### 8-2. Codex 2차 반영표
+
+| # | 분류 | 지적 | 반영 |
+|---|---|---|---|
+| 1 | 필수 | 비원자적 잠금으로 공유 미디어 경로 보호 불가, 충돌 시험 없음 | 겹침은 **절차로 금지**(수동 실행은 CronJob 정지 상태 + Active 0에서만, 활성화 뒤에도 정지 커밋 → 수동 → 해제), 잠금은 감지용(생성 후·sync 전·COMPLETE 전 재확인), Q8-4 동시 실행 감지 시험 |
+| 2 | 필수 | 시작 신호가 덤프 뒤라 init·미기동 실패가 다음 성공에 가려짐 | `/start`를 첫 init(`tools`)로 이동, G5를 **일정형(Cron) 체크**로 변경(그날 성공이 없으면 그날 밤 알림), Q8-5 무신호 시험(ImagePullBackOff) |
+| 3 | 필수 | `pg_stat_activity` 노출 | 세션 `track_activities = off`·`log_min_duration_statement = -1` 추가, 세 경우(새 DB·기존·교체) 같은 블록, Q4-0 합성 비밀번호 비노출 검증(활동 조회 수집·로그·출력 0건) |
+| 4 | 필수 | 되돌리기에 autosync 제어 없음 | §5 6단계: suspend → 루트·자식 autosync 중지 → 파일 삭제 → Application·ns 수동 삭제·확인 → 루트 autosync 복원 → 재생성 안 됨 확인 |
+| 권장 | — | 23시간 기한 설명·시험 | G4에 02:00~03:00 공백 명시, Q8-6 busybox CronJob 기한 이내·초과 시험, Q9 활성화 시각별 동작 |
+| 권장 | — | 동등성 기준 시점 | Q5-4 `pg_export_snapshot` 공유 스냅샷, Q7 운영 비교는 `pg_stat_database` 쓰기 카운터가 같을 때만 |
+| 권장 | — | 역할 설정 검증 범위 | Q4-4 운영 역할 기준표(LOGIN·연결 제한·역할 설정·datacl·default acl), Q7은 소유자·ACL·데이터만, 역할 설정은 G6 전체 복구에서 |
+| 권장 | — | 실패 시 잠금 해제 | 덤프 실패는 잠금 전 종료, trap은 내용이 자기 ID일 때만 해제, Q8-1~3 잠금 없음 판정 |
+
+### 8-3. Codex 3차 반영표
+
+| # | 분류 | 지적 | 반영 |
+|---|---|---|---|
+| 1 | 필수 | Q7 쓰기 카운터 비교는 덤프 시점 동등성을 보장 못함 | 카운터 조건 삭제. 관리자 세션이 내보낸 스냅샷으로 기준 자료 생성 + 같은 스냅샷으로 훈련 덤프(`DUMP_SNAPSHOT_<SVC>`), 복원본 = 기준 자료 전부 일치. 비슈퍼유저 스냅샷 가져오기 불가 시 대체 경로 |
+| 2 | 필수 | Pause가 첫 ping에 풀림, 무신호 시험 기준 상태 불명확 | 운영 체크는 Pause + "Ignore the ping"으로 Q9까지 정지, Q6~Q8은 **시험용 체크**(매시 정각, Grace 10분, `HC_MODE=drill`), 각 시험 사이 정상 실행으로 up 복귀, Q9에서 운영 체크 재개·시험 체크 삭제 |
+| 3 | 필수 | 시작 ping 시점에 실행 ID 없음, rid는 UUID | tools init이 SET·UUID 생성 후 `/start?rid=<UUID>`, 이후 같은 rid, SET은 본문 |
+| 권장 | — | 시작 후 무신호 시험 | Q8-4 `TEST_DUMP_SLEEP` + 강제 삭제(SIGKILL) → 시작 후 Grace 경과 알림 |
+| 권장 | — | 비노출 검증의 관측 대조 | Q4-0 슈퍼유저 수집 + 대조 문자열 관측 확인 + 비밀번호 문장 뒤 `pg_sleep` |
+| 권장 | — | 역할 개수 | Q4-4 "서비스 역할 4개(owner·app·read·backup)" |
+
+### 8-4. Codex 4차 반영표
+
+| # | 분류 | 지적 | 반영 |
+|---|---|---|---|
+| 1 | 필수 | 공유 스냅샷이 시퀀스 값을 고정하지 않음 | Q5-4·Q7-2: 스냅샷 직전·덤프 완료 직후 시퀀스 목록이 같을 때만 유효(증가 전용, setval 작업 없음 확인), 다르면 재시험, 0개면 제외·기록, 시험 중 migration·값 변경 금지 |
+| 2 | 필수 | `HC_DRILL_URL` 수집·보관 경로 없음 | 3-7 목록·스크립트 수집 대상, Q2 확인, Q5 Secret 키 목록 확인, Q6 시험 체크에만 ping |
+| 3 | 필수 | 키트 작성이 Q7-5보다 늦음, `restore-test` 삭제 후 재사용 | Q7-5 앞에 키트 최초 작성·검증, Q9-2는 최종본. `restore-test` 삭제를 Q8-8로 이동 |
+| 권장 | — | 대체 스냅샷 세션 유지·복구 | 내보내기 세션만 시간 제한 0, 성공·실패 무관 연결 제한 1 복구·확인 |
+| 권장 | — | 운영 체크 설정·알림 경로 | Q9-1 일정·시간대·Grace·수신처 확인 + 테스트 알림 |
+| 권장 | — | 시험 번호 참조 | 위험표 Q8-6 |
+- Codex 5차 **승인**(필수 없음). 권장 3(시퀀스 단조성 확인·판정 범위, 동시 실행 시험을 잠금 유지 후크로 재현, G4 시험 번호) 반영.
