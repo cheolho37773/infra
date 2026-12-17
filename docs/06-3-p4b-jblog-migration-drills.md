@@ -221,7 +221,17 @@ DB 조회는 `k -n svc-jblog exec jblog-postgres-0 -c postgres -- psql -U postgr
 - **롤링** backend `jblog-backend-5578f85c4d-5qjc6`·frontend `jblog-frontend-6876789f67-bxtnh` v0.1.3 digest, Ready, restart 0.
 - **`HIST`** 7행, 모두 finished·rolled_back 없음.
 - **D(S0 → S1)** 기대 만족: S1에 `    p4b_probe text` 1줄, 그 줄을 빼고 끝 쉼표를 지우면 S0와 같음(차이는 `posts.updated_at` 뒤 쉼표 1개와 새 줄). `schema-S1` 정규화 2회 같음.
-- **기능 확인 F** 통과(backend health·목록·상세·검색, frontend healthz·글 페이지 제목·문구, md5 일치, `"level":50` 이상 0건). 첫 시도는 port-forward가 준비되기 전에 요청해 전부 연결 실패(000) → 포트가 열릴 때까지 기다리게 고친 뒤 통과. 앱 문제 아님.
+- **기능 확인 F** 통과(backend health·목록·상세·검색, frontend healthz·글 페이지 제목·문구, md5 일치, `"level":50` 이상 0건). 첫 시도는 전부 연결 실패(000), 다시 실행해 통과. 원인은 B2에서 밝혀짐(§9-2 도구 결함): 기준 F의 port-forward가 남아 롤링 전(삭제된) 파드를 가리켰다. 통과한 응답은 v0.1.3 새 파드로 가는 port-forward에서만 나올 수 있으므로(삭제된 파드로는 000만 나옴) 판정은 유효. 앱 문제 아님.
+
+### 9-2. B2 T-M11② revert (2026-12-17, **통과**)
+- 전제: svc-jblog Synced/Healthy·operation Succeeded, migration 파드는 B1 완료 파드뿐(Running·Pending 0).
+- infra-apps 브랜치 `change/jblog/rollback-v0.1.3`에서 `0315de1` revert → 결과가 `5912c3e`(v0.1.0) 값 파일과 같음 → PR #19 values-check 통과 → squash merge 02:22:08Z → `7b98ca8`.
+- **ArgoCD** 자동 sync 02:23:07Z~02:23:37Z Succeeded, 리비전 쌍 `[07d2ca2, 7b98ca8]`(이번에는 merge 후 약 1분 만에 시작).
+- **hook** 파드 `jblog-migrate-b8jch`(v0.1.0 digest `d9177aef…`): "6 migrations found in prisma/migrations" → "No pending migrations to apply.", Job Complete. 이미지가 모르는 `p4b_probe` 이력이 DB에 있어도 Prisma가 통과시킴(R0 2와 같음).
+- **롤링** backend `jblog-backend-586c954c57-dldh9`(`d9177aef…`)·frontend `jblog-frontend-86c99d5cd5-87qk5`(`de1bd0fe…`), Ready, restart 0.
+- **`HIST`** 7행 그대로(B1과 같음), **D(S1)** 차이 없음(컬럼 유지).
+- **기능 확인 F**(새 v0.1.0 파드) 통과. 이전 backend가 컬럼이 추가된 DB에서 정상 → **T-M11② 통과**.
+- **도구 결함과 수정(기능 확인 F 스크립트, 관리자 scratchpad)**: `kill`이 셸 함수 래퍼만 끝내 kubectl port-forward가 남았다. 다음 실행은 포트를 열지 못하고(`address already in use`) 남은 port-forward로 요청이 갔다. 롤링 뒤에는 남은 것이 삭제된 파드를 가리켜 000. 수정: kubectl을 직접 실행해 종료, 시작 전 포트 사용 중이면 중단, 자기 port-forward의 "Forwarding from" 확인을 통과 조건에 추가. 남은 프로세스를 정리한 뒤 다시 실행해 통과(이 결과로 판정).
 
 ## 10. Codex 1차 반영표
 
