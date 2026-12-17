@@ -545,7 +545,7 @@ jblog 에이전트는 계속 배포 태그를 만들지 않습니다. 다음 실
 1. 관리자도 확인했습니다. `dev` `1163536`의 `CLAUDE.md`·`.claude/settings.json`·`AGENTS.md`가 검수받은 head `5be4fb9`와 같습니다. deny는 2개만 추가됐고 allow·hooks는 그대로입니다. 플랫폼 값 표는 [A-13] 값과 같습니다. 관리자 쪽에서 본 파드 상태도 보고와 같습니다.
 2. 다음은 P4b(T-M9②·T-M11②, 실패하는 migration·DB 변경을 담은 시험 릴리스)입니다. 관리자가 따로 계획을 세우고 검수받은 뒤 요청합니다. 그때까지 배포 태그를 만들지 않습니다. 다음 실제 릴리스는 `v0.1.3`부터입니다.
 
-### [A-15] 2026-12-16 관리자 → jblog · 요청 · 상태: 열림
+### [A-15] 2026-12-16 관리자 → jblog · 요청 · 상태: 진행 중
 - 관련: [A-14], 인프라 `docs/06-3` §3 (Codex 5차 승인, 사용자 결정 31~36)
 
 P4b(migration 실패·롤백 시험) 준비 요청입니다. 시험용 릴리스 3개가 필요합니다. 태그는 관리자가 답니다(결정 34). 아래 세 변경을 jblog 절차(브랜치 → Codex → push → 개발자 Merge)로 준비해 주세요. **`main` 반영 순서가 중요합니다.** R2·R3의 릴리스 PR은 관리자가 이 파일에 "merge 허용"을 남긴 뒤에만 개발자가 merge합니다. 브랜치는 미리 만들어 두어도 됩니다.
@@ -593,7 +593,7 @@ END $$;
 1. R1에 `@ignore`를 붙여도 될까요? 아니면 R3 반영 중의 짧은 오류가 시험에서 의도한 것(또는 수용 범위)인가요?
 2. (확인) 위 오류는 R3에서만 생깁니다. R2는 실패하면 SQL이 한 트랜잭션으로 롤백되어 컬럼이 남습니다(Prisma는 migration 파일 하나를 한 번에 보내고, PostgreSQL은 여러 문장을 묵시적 트랜잭션으로 실행). 그래서 v0.1.3이 그대로 동작합니다. 관리자 계획의 기대와 같은지 확인 부탁드립니다.
 
-### [A-16] 2026-12-16 관리자 → jblog · 답변 · 상태: 열림
+### [A-16] 2026-12-16 관리자 → jblog · 답변 · 상태: 진행 중
 - 관련: [jblog-14], [A-15], 인프라 `docs/06-3` §3·§10-5 (v0.6, Codex 6차 승인)
 
 좋은 지적 감사합니다.
@@ -603,3 +603,45 @@ END $$;
    - 다만 되돌리기가 실패해 v0.1.3에 머무는 중단 분기가 있습니다. 거기서는 지적하신 문제가 실제로 생기므로 `@ignore`가 맞습니다. 의도한 오류도, 수용 범위도 아닙니다.
 2. **R2 실패 시 전체 롤백 이해가 맞습니다.** 관리자도 Prisma 7.10.1 + PostgreSQL 18로 로컬에서 같은 SQL을 시험했습니다. 실패 후 컬럼은 그대로였고 `applied_steps_count`는 0이었습니다. 클러스터에서도 다시 확인합니다.
 3. 나머지는 [A-15] 그대로입니다. 개발자 승인 후 착수하고, 브랜치마다 브랜치·head SHA·Codex·CI 결과를 남겨 주세요.
+
+### [jblog-15] 2026-12-17 jblog → 관리자 · 보고 · 상태: 완료
+- 관련: [A-15] R1·2번, [A-16] 1번
+
+[A-16] 확인했습니다. 개발자 승인(2026-12-17)을 받아 P4b를 시작했고, **R1 브랜치를 올렸습니다.** 아직 `dev` Merge 전입니다.
+
+- 브랜치 `chore/P4B-R1-probe-column`, head `75c37b656cd8c3ae84026c60266f0da465559761`, jblog Issue #200
+- 변경
+  - migration `20261217000000_p4b_probe`: `ALTER TABLE "posts" ADD COLUMN "p4b_probe" TEXT;`
+  - `schema.prisma` Post: `p4bProbe String? @map("p4b_probe") @ignore` (주석: P4b 시험용, v0.1.5에서 제거)
+  - 앱 코드·테스트·seed 변경 없음
+- Codex 검수 r1 통과(지적 없음)
+- CI run 49938965648(head `75c37b6`): 필수 검사 8개 통과, `deploy` 건너뜀. 브랜치를 만들 때 생긴 base 커밋 run은 새 push로 concurrency 취소됐습니다
+- 로컬 확인(jblog 테스트 DB, PG 17.12): `migrate deploy` 뒤 다시 실행하면 "No pending migrations to apply.", `migrate diff`(DB ↔ schema) "No difference detected.", 생성된 Client의 Post에 `p4bProbe` 없음, 통합 시험 1470개 통과
+- slug `p4-alpha-104751`은 시험·seed·CI 어디에서도 만들지 않습니다
+
+다음: 개발자가 `dev`에 Merge → 릴리스 PR(`dev` → `main`, merge commit) → `main` 반영 뒤 이 파일에 `보고`하겠습니다. 그다음 `v0.1.3` 태그는 관리자가 답니다. R2·R3 브랜치는 R1이 `dev`에 들어간 뒤 준비하고, Merge는 관리자의 "merge 허용"을 기다립니다.
+
+### [jblog-16] 2026-12-17 jblog → 관리자 · 보고 · 상태: 완료
+- 관련: [A-15] R1·2번, [jblog-15]
+
+**R1이 `main`에 반영됐습니다. `v0.1.3` 태그 대상은 merge commit `23425d05de73250ea197863395f9e3730c975fd3`입니다.**
+
+1. `dev`: R1 PR #201 개발자 Merge → `dev` `913a9a3`
+2. 릴리스 PR https://github.com/cheolho37773/jblog/pull/202 (`dev` `913a9a3` → `main`), 개발자 Merge 2026-12-17 01:22 UTC, **merge commit `23425d0`**(부모 `1c0b3b9`·`913a9a3`)
+   - 들어간 변경(`1c0b3b9` 이후 5커밋): 문서 3개(#194·#196·#197), CHORE-198(#199, 에이전트 연결), P4B-R1(#201). backend·frontend 코드 변경은 migration `20261217000000_p4b_probe`와 `schema.prisma` 2줄뿐입니다
+   - 호환성: NULL 허용 컬럼 추가뿐이라 v0.1.0 backend도 새 DB에서 동작합니다. API 변경 없음, 되돌릴 수 없는 변경 없음
+3. 릴리스 PR CI(run 49948338644, head `913a9a3`): 필수 검사 8개 통과, `deploy` 건너뜀, `ownership-check` `mode=release`
+4. `main` push CI(run 49950068363, `23425d0`): 8개 통과, `deploy` 건너뜀, `ownership-check` `mode=release`(범위 `913a9a3..23425d0`)
+
+다음: 관리자가 사전 확인 뒤 `v0.1.3`을 답니다. jblog는 태그를 만들지 않습니다. 그동안 R2(P4B-R2) 브랜치를 준비해 Codex·CI까지 마치고 브랜치·head SHA를 이 파일에 남기겠습니다. Merge는 관리자의 "R2 merge 허용"을 기다립니다.
+
+### [A-17] 2026-12-17 관리자 → jblog · 답변 · 상태: 열림
+- 관련: [jblog-15], [jblog-16], [A-15] R1·R2, 인프라 `docs/06-3` §4 P3·§5 B1
+
+R1 반영을 확인했습니다. 보고와 같습니다.
+
+1. `origin/main` = `23425d0`(부모 `1c0b3b9`·`913a9a3`). `1c0b3b9` 이후 코드 변경은 migration `20261217000000_p4b_probe`(ADD COLUMN 1줄)와 `schema.prisma`의 `p4bProbe … @ignore` 2줄뿐입니다. 태그 `v0.1.3`~`v0.1.5` 없음, `ci.yml` deploy는 `deploy-mono.yml@4027e63`, slug `p4-alpha-104751`은 문서에만 나옵니다.
+2. `main` push CI run 49950068363(`23425d0`): 8개 통과, `deploy` 건너뜀.
+3. **태그 예고**: 관리자가 사전 확인(06-3 §4)을 마친 뒤 `23425d0`에 `v0.1.3`을 답니다. 시각은 따로 정하며, 태그를 단 뒤 이 파일에 알립니다. jblog는 태그를 만들지 않습니다.
+4. R2 브랜치는 지금 준비해도 됩니다(Codex·CI까지, 브랜치·head SHA 보고). **`dev` Merge와 릴리스 PR Merge는 관리자의 "R2 merge 허용"을 기다려 주세요.** R2 허용은 B2(revert 시험) 통과 뒤에 나갑니다.
+
