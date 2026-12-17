@@ -1,4 +1,4 @@
-# P5 백업 (단계 11) 구축 계획 (v0.5, 2026-12-17) — Codex 1차 반려 → v0.2(§8) → 2차 반려 → v0.3(§8-2) → 3차 반려 → v0.4(§8-3) → 4차 반려 → v0.5(§8-4) → **Codex 5차 승인**(권장 3 반영), 사용자 결정 G1~G8 대기
+# P5 백업 (단계 11) 구축 계획 (v0.5, 2026-12-17) — Codex 1차 반려 → v0.2(§8) → 2차 반려 → v0.3(§8-2) → 3차 반려 → v0.4(§8-3) → 4차 반려 → v0.5(§8-4) → **Codex 5차 승인**(권장 3 반영), 사용자 결정 G1~G8 추천안 확정(결정 38~45). **보류(2026-12-17, 사용자: 차후 진행)** — Q0 일부만 실행(§9)
 
 근거: docs/01 §12(백업 2단계 설계, 결정 7)·§13(감시)·§17 단계 11·§9-4(복구 키트), docs/04 §7(미디어 백업·시점 복원), docs/06 §6 P5("백업 단계 11, 별도 계획 + Codex 검수, 복원 훈련 포함"), 결정 18·25, [06-3](06-3-p4b-jblog-migration-drills.md)(P4 완료).
 
@@ -312,3 +312,22 @@ ALTER DEFAULT PRIVILEGES FOR ROLE <db>_owner IN SCHEMA <s> GRANT SELECT ON SEQUE
 | 권장 | — | 운영 체크 설정·알림 경로 | Q9-1 일정·시간대·Grace·수신처 확인 + 테스트 알림 |
 | 권장 | — | 시험 번호 참조 | 위험표 Q8-6 |
 - Codex 5차 **승인**(필수 없음). 권장 3(시퀀스 단조성 확인·판정 범위, 동시 실행 시험을 잠금 유지 후크로 재현, G4 시험 번호) 반영.
+
+## 9. 진행 기록
+
+### 9-1. 보류 (2026-12-17)
+- 사용자가 G1~G8 추천안을 확정(결정 38~45)하고 구축을 지시했으나, Q0 진행 중 R2 용량·요금을 확인한 뒤 **"백업 계획은 차후에 진행"**으로 보류. 클러스터·GitHub·Cloudflare 변경 없음(읽기만 실행).
+- 재개할 때: Q0 전체를 다시 실행(아래 값은 참고용, 시점이 지나면 달라짐) → Q1(사용자 준비)부터.
+
+### 9-2. Q0 일부 결과 (읽기만, 2026-12-17 14:16Z)
+- 앱 13개 Synced/Healthy, `k top node` 339m(8%)·3603Mi(31%).
+- DB: jblog 9310kB·테이블 23·시퀀스 8, sample 7934kB·테이블 2·시퀀스 2. 둘 다 스키마 `public`만, 테이블 소유자 owner만, large object 0, RLS 0, `shared_preload_libraries` 비어 있음(pg_stat_statements 없음), 로그 `error/none/-1`. 모든 시퀀스 `seqincrement > 0`·`seqcycle = false`.
+- jblog `public`의 `postgres` 소유 함수 31개는 모두 확장(pg_trgm) 소속(`pg_depend` deptype e), 확장 소유자 `plpgsql`=postgres·`pg_trgm`=jblog_owner, 사용자 트리거 0 → pg_dump는 `CREATE EXTENSION`으로 처리(3-3 전제 "owner만 객체 생성"과 충돌 없음, 재개 시 Q5-4에서 확인).
+- Garage(`dxflrs/garage:v2.6.0`, CLI는 `/garage -c /etc/garage/garage.toml`): 버킷 `jblog-media`·`sample-media` 모두 객체 0·크기 0, 쿼터 각 5GiB. 키 4개(`*-media-rw`·`*-media-ro`), 백업 키 없음.
+- 남은 Q0 항목: 이미지 digest·실행 확인(rclone·postgres), healthchecks URL 형식, Sealed Secrets 키 확인 방법, 비슈퍼유저 스냅샷 가져오기 가능 여부(Q4-0 환경).
+
+### 9-3. R2 용량·요금 확인 (공식 요금 페이지 2026-12-15 갱신본)
+- 무료(매달): Standard 저장 **10GB-월**, Class A 100만 회, Class B 1,000만 회, 내려받기·삭제 무료. Infrequent Access는 무료 범위 없음(최소 30일 보관 요금) → **Standard 사용**.
+- 초과 요금: Standard 저장 GB-월당 0.0185달러(2027-01-01 이후 새 가입은 처음부터, 기존 계정은 2027-03-15부터. 그 전 기존 계정 0.015달러), Class A 100만 회당 4.50달러, Class B 0.36달러. GB-월 = 일별 최대 사용량의 30일 평균, 단위 올림.
+- 예상 사용량: 수명 주기 규칙으로 오래된 것이 지워져 저장량은 "덤프 크기 × 30일 + 미디어 전체 + 37일 내 삭제 미디어"에서 멈춤. 현재 약 0.06GB-월. 10GB를 넘는 주된 원인은 미디어(쿼터 합 10GiB). 운영 중 5GB 초과 시 보고(보존 기간·쿼터 조정 또는 요금 수용).
+

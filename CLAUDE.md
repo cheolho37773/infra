@@ -100,8 +100,8 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
   - 도메인 `jsnspace.com`, 원격 관리 터널 `u-server`.
   - **공개 중인 서비스는 없다.** svc-sample은 재검증용으로 남겨 두었다.
 - 남은 일: `docs/01` §20-3
-  - 백업 단계 11: 실데이터 서비스 공개 전에 필요
+  - 백업 단계 11(P5): 실데이터 서비스 공개 전에 필요. 계획 승인·결정 38~45 확정, **사용자 보류(2026-12-17)**
   - UptimeRobot: 첫 실사용자 서비스 공개 때
   - 에이전트 토큰 갱신: 2027-01-09 전, `bootstrap/renew-agent-kubeconfig.sh`
   - argocd egress 제한
-- 진행 중: `docs/06` jblog 온보딩. P3b 완료, **P4 완료(2026-12-17)**: P4a(2026-12-16, [06-2](docs/06-2-p4-jblog-onboarding.md) §12-4) + P4b([06-3](docs/06-3-p4b-jblog-migration-drills.md) §9, 결정 31~37, T-M9②·T-M11② 통과). svc-jblog **`v0.1.5` 실행 중**(비공개, 합성 글 1개, Synced/Healthy). jblog 다음 실제 릴리스 `v0.1.6`부터(에이전트 태그 경로). **다음 P5 백업**: 계획 [06-4](docs/06-4-p5-backup.md) Codex 5차 승인, 사용자 결정 G1~G8 대기.
+- 진행 중: `docs/06` jblog 온보딩. P3b 완료, **P4 완료(2026-12-17)**: P4a(2026-12-16, [06-2](docs/06-2-p4-jblog-onboarding.md) §12-4) + P4b([06-3](docs/06-3-p4b-jblog-migration-drills.md) §9, 결정 31~37, T-M9②·T-M11② 통과). svc-jblog **`v0.1.5` 실행 중**(비공개, 합성 글 1개, Synced/Healthy). jblog 다음 실제 릴리스 `v0.1.6`부터(에이전트 태그 경로). **다음 P5 백업**: 계획 [06-4](docs/06-4-p5-backup.md) Codex 5차 승인, 결정 38~45. **보류(2026-12-17, 사용자: 차후 진행)**, 재개 시 Q0부터(06-4 §9). P5 전에는 jblog 실데이터·공개 안 함.
