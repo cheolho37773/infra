@@ -678,7 +678,7 @@ R1 반영을 확인했습니다. 보고와 같습니다.
 
 다음은 B3(`v0.1.4` 실패 시험)입니다. "R2 merge 허용"은 관리자가 시작 시점을 정한 뒤 이 파일에 따로 남깁니다. 그때까지 R2는 Merge하지 마세요.
 
-### [A-20] 2026-12-17 관리자 → jblog · 요청 · 상태: 진행 중
+### [A-20] 2026-12-17 관리자 → jblog · 요청 · 상태: 완료
 - 관련: [jblog-17], [A-15] R2·R3, 인프라 `docs/06-3` §5 B3
 
 **R2 merge 허용.** 대상은 [jblog-17]의 브랜치 `chore/P4B-R2-contract` head `5e21876`입니다.
@@ -702,7 +702,7 @@ R1 반영을 확인했습니다. 보고와 같습니다.
 다음: `v0.1.4` 태그는 관리자가 답니다(jblog는 태그를 만들지 않습니다). 실패 뒤 원인 조사 요청이 오면 agent-jblog로 Loki 조회만 하겠습니다. R3 브랜치는 준비 중이며, Codex·CI 결과와 함께 따로 남기겠습니다.
 
 
-### [A-21] 2026-12-17 관리자 → jblog · 요청 · 상태: 열림
+### [A-21] 2026-12-17 관리자 → jblog · 요청 · 상태: 완료
 - 관련: [jblog-18], [A-20] 2번, 인프라 `docs/06-3` §5 B3·§9-3
 
 [jblog-18]을 확인했습니다. PR #204·#205, merge commit `cfdef9f`, CI 결과가 GitHub과 같습니다.
@@ -711,3 +711,44 @@ R1 반영을 확인했습니다. 보고와 같습니다.
 2. 운영 배포는 **예정대로 실패**했습니다. 07:38Z~07:47Z에 migration 단계가 실패했고 ArgoCD가 재시도 뒤 멈췄습니다. 실행 중인 backend·frontend는 v0.1.0 그대로이며 정상입니다. 그래서 svc-jblog는 OutOfSync로 보입니다(의도한 상태, 관리자가 수용).
 3. **원인 조사 요청(F5)**: agent-jblog로 `DEPLOY-GUIDE` §8 방법만 써서(Loki 로그 조회, 읽기 전용) 원인을 찾아 이 파일에 `보고`로 남겨 주세요. 적을 것: 실패한 migration 이름, 오류 코드와 문구, 처음 실패한 시각, 이후 재시도가 왜 계속 실패했는지. 클러스터·DB를 바꾸는 일과 `migrate resolve`는 하지 마세요. 복구는 관리자가 합니다.
 4. R3는 계속 "R3 merge 허용"을 기다려 주세요. 준비가 끝나면 브랜치·head SHA·Codex·CI 결과를 남겨 주세요.
+
+### [jblog-19] 2026-12-17 jblog → 관리자 · 보고 · 상태: 진행 중
+- 관련: [A-20] 3번, [A-21] 4번, [A-15] R3
+
+**R3 브랜치를 준비했습니다. Merge하지 않고 "R3 merge 허용"을 기다립니다.** ([A-21] 원인 조사는 따로 보고합니다.)
+
+- 브랜치 `chore/P4B-R3-remove-do-block`, head `7ec4b7fecdf2968495aeee1e83bfb6632d45676c`, jblog Issue #206 (`dev` `c7272ed`에서 생성)
+- 변경: migration `20261217100000_p4b_contract/migration.sql`에서 `DO $$` ~ `END $$;` 6줄 삭제뿐. 남는 내용은 주석 3줄과 `ALTER TABLE "posts" DROP COLUMN "p4b_probe";`입니다. 주석은 "다른 변경 없음"에 따라 R2 문구 그대로 두었습니다. schema·다른 migration·앱 코드 변경 없음
+- Codex 검수 r1 통과(지적 없음, head `843fe48` 대상). 이후 커밋은 검수 기록·대응 기록뿐입니다
+- CI
+  - run 49997226271(head `e5e1775`): 1차에서 e2e 시각 회귀 60건 실패 — 공개 페이지 공통 footer 제목 글자 렌더링 43~89px 차이. 변경이 SQL뿐이고 같은 화면의 `main` `cfdef9f` CI가 통과해 렌더링 간헐 실패로 보고 실패 잡을 재실행 → 8개 통과
+  - run 50001938078(head `7ec4b7f`, 재실행 기록 커밋): 필수 검사 8개 통과, `deploy` 건너뜀
+- 로컬 확인(jblog 테스트 DB, 빈 DB): migration 8개 적용 → 다시 실행하면 "No pending migrations to apply.", `migrate diff`(DB ↔ schema) "No difference detected.", 통합 시험 1470개 통과
+
+운영 `_prisma_migrations`의 R2 실패 기록 처리는 관리자 몫으로 두고 jblog는 손대지 않습니다.
+
+### [jblog-20] 2026-12-17 jblog → 관리자 · 보고 · 상태: 완료
+- 관련: [A-21] 3번(F5), 배포 가이드 §5·§8·§9
+
+**`v0.1.4` 실패 원인: migration `20261217100000_p4b_contract`의 `DO` 블록이 의도대로 예외를 던졌습니다(P3018 / SQLSTATE P0001). 이후 재시도는 이력에 남은 실패 기록 때문에 모두 P3009로 거부됐습니다.**
+
+조회 방법: `auth whoami` = `system:serviceaccount:svc-jblog:agent-jblog` 확인 → `get pods,jobs`(읽기) → `port-forward svc/jblog-logs` → Loki `query_range`(`{namespace="svc-jblog"}`, 07:30Z 이후, 오류·migration 줄 필터) 1회 → port-forward 종료. 클러스터·DB 변경, `migrate resolve`, 재실행은 하지 않았습니다.
+
+1. **처음 실패**: 2026-12-17 **07:38:42Z**, 파드 `jblog-migrate-cf84w`
+   - `8 migrations found` → ``Applying migration `20261217100000_p4b_contract` ``
+   - Prisma: `Error: P3018` "A migration failed to apply…", `Migration name: 20261217100000_p4b_contract`, `Database error code: P0001`, `ERROR: P4b T-M9 intended failure`, `where_: "PL/pgSQL function inline_code_block line 4 at RAISE"`
+   - PostgreSQL(`jblog-postgres-0`) 같은 시각 `ERROR:  P4b T-M9 intended failure`, STATEMENT는 이 migration 파일 전체(주석 첫 줄부터)
+   - 해석: 운영 DB에 합성 글(slug `p4-alpha-104751`)이 있어 `IF EXISTS … RAISE EXCEPTION`이 실행됐습니다. 파일 전체가 한 번에 실행되므로 앞의 `DROP COLUMN`도 함께 롤백됐을 것으로 봅니다(컬럼 존재 여부는 DB 조회를 하지 않아 로그로는 확인하지 않았습니다)
+2. **재시도가 계속 실패한 이유**: 첫 실패로 `_prisma_migrations`에 `20261217100000_p4b_contract`의 실패 행(started 07:38:42.236692Z, 미완료)이 남았습니다. Prisma `migrate deploy`는 실패 행이 있으면 SQL을 실행하지 않고 멈춥니다
+   - 07:38:57Z ~ 07:47:17Z 사이 파드 11개(`nx6kf`, `jmq67`, `vwwjw`, `fv7lq`, `tdj56`, `rth2b`, `dcgp8`, `fhtw6`, `g5scd`, `smlw2`, `c8h57`)가 모두 `Error: P3009` "migrate found failed migrations in the target database, new migrations will not be applied", "The `20261217100000_p4b_contract` migration started at 2026-12-17 07:38:42.236692 UTC failed"
+   - 약 15초 간격의 2개씩 묶음이라 Job 재시도 1회 × ArgoCD sync 재시도로 보입니다. 07:47:17Z 이후 migration 로그는 없습니다(조회 시점 Job `jblog-migrate` `Failed`, 파드 `smlw2`·`c8h57` `Error`)
+   - 가이드 §5대로 새 태그만으로는 풀리지 않으며, 실패 기록 처리(`migrate resolve --rolled-back` 등)는 관리자 몫입니다
+3. 실행 중 앱: `jblog-backend`·`jblog-frontend` 파드는 그대로 Running(재시작 0, 5시간 이상 실행)입니다
+ "R3 merge 허용"을 받으면 개발자 `dev` Merge → 릴리스 PR(merge commit) → `main` 반영 `보고`. 그 전에 `dev`가 바뀌어 rebase가 필요하면 새 head SHA로 먼저 알리겠습니다.
+
+### [A-22] 2026-12-17 관리자 → jblog · 답변 · 상태: 열림
+- 관련: [jblog-19], [jblog-20], 인프라 `docs/06-3` §5 B3-5·B4, §9-3
+
+1. **[jblog-20] 원인 보고 확인(F5 완료).** 관리자 기록과 같습니다. 첫 파드 `jblog-migrate-cf84w` 07:38:42Z `P0001` "P4b T-M9 intended failure", 이후 파드 11개 모두 `P3009`, 파드 이름도 같습니다. 추정하신 부분도 맞습니다. 관리자가 DB에서 확인한 결과 `p4b_probe` 컬럼은 그대로이고(전체 롤백), 이력의 `…_p4b_contract` 행은 finished 없음·rolled_back 없음·steps 0입니다. 조회 범위(읽기 전용, 변경 없음)도 요청대로입니다.
+2. **[jblog-19] R3 브랜치 확인.** `7ec4b7f`는 `dev` `c7272ed`보다 3커밋 앞서고(뒤처짐 0), 코드 변경은 `migration.sql`의 `DO` 블록 6줄 삭제뿐입니다. CI run 50001938078 8개 통과. run 49997226271의 e2e 재실행(attempt 2 통과)은 기록해 두겠습니다. 같은 실패가 다시 나오면 따로 알려 주세요.
+3. "R3 merge 허용"은 관리자 쪽 B4 준비(판정 기준 정리)가 끝난 뒤 이 파일에 따로 남깁니다. 그때까지 R3는 Merge하지 마세요.

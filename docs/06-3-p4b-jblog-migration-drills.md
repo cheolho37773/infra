@@ -243,7 +243,8 @@ DB 조회는 `k -n svc-jblog exec jblog-postgres-0 -c postgres -- psql -U postgr
 - **(b) 재시도 차단** 나머지 파드 11개 모두 `P3009`(실패 이름 `…_p4b_contract`, started 07:38:42Z). L·Loki 같음.
 - **(c) 최종 상태** operation Failed(재시도 소진) **AND** backend `4f821e84…`(`d9177aef…`)·frontend `aaebeb70…`(`de1bd0fe…`) = B2, restart 0 **AND** D(S1) 차이 없음, `p4b_probe` 컬럼 그대로(부분 적용 없음, R0 3과 같음) **AND** `HIST` 8행, `…_p4b_contract` finished 없음·rolled_back 없음·steps 0.
 - **시간 기준 어긋남(B3-3)**: Failed는 태그 후 24분 27초. "태그 후 15분" 기준을 넘었다. 원인은 CI 실행 시간(태그 → deploy 커밋 약 15분)이고, operation은 deploy 커밋 직후 시작해 9분 24초 만에 끝났다. 넘은 동안 클러스터를 바꾸지 않고 관찰만 했다(X는 hook이 멈춘 경우의 절차인데, 이번에는 재시도가 정상 진행 중이었다). B1도 태그 → sync 시작 17분이었다. 이 기준은 B4(`v0.1.5`)에도 쓰이므로 B4 전에 기준점을 정한다(사용자 결정 대기).
-- (F5) jblog 원인 조사 요청 [A-21].
+- (F5) jblog 원인 조사 요청 [A-21] → **[jblog-20] 수신, (a)(b)·파드 이름과 일치**(agent-jblog Loki 조회만). B7 마무리 조건 충족.
+- R3 준비 확인([jblog-19]): `chore/P4B-R3-remove-do-block` head `7ec4b7f`(`dev` `c7272ed` + 3), 코드 변경은 `DO` 블록 6줄 삭제뿐, CI run 50001938078 통과(앞선 run 49997226271은 e2e 화면 비교 간헐 실패로 재실행 통과).
 
 ## 10. Codex 1차 반영표
 
