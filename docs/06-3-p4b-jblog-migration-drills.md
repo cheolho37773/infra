@@ -1,4 +1,4 @@
-# P4b jblog migration 시험 계획 (v0.6, 2026-12-16) — **Codex 5차 승인**(v0.6 `@ignore` 변경은 §10-5, Codex 6차 승인), 사용자 결정 F1~F6 추천안 확정(결정 31~36), 사용자 지시로 진행
+# P4b jblog migration 시험 계획 (v0.7, 2026-12-17) — **Codex 5차 승인**(v0.6 `@ignore` 변경은 §10-5, Codex 6차 승인. v0.7 시간 기준 T는 §10-6, Codex 7차 반려 → 8차 **승인**), 사용자 결정 F1~F6 추천안 확정(결정 31~36), 사용자 지시로 진행
 
 v0.1 → Codex 1차 **반려**(필수 4: B3 최초 실패 증거 보존, B5 시간 초과 시 실행 중 작업 종료, B1 실패 분기 분리, 중단 단계별 복구 목표 / 권장 4: 관리자 Job 비추적 검증, 판정 기준 강화, 기록 파일 취급, 개수 정정) → v0.2 반영(§10) → Codex 2차 **반려**(1차 해결 3·부분 5. 새 필수 5: L 셀렉터, D의 pg_dump `\restrict` 무작위 키, B5 시간 초과 경로가 복사할 Job을 지움, 원본 백업 편집 금지, B4·B6 대기·복구 분기 / 권장 3) → v0.3 반영(§10-2) → Codex 3차 **반려**(2차 해결 3·부분 5. 새 필수 5: 카탈로그 D가 타입 수식자·정의를 못 봄, Loki 행 필터, 대체 렌더링 리비전 쌍, B3 시간 초과 분기, 복원 후 재개 순서 / 권장 3) → v0.4 반영(§10-3) → Codex 4차 **반려**(3차 해결 7·부분 1. 새 필수 1: status Job의 정상 exit 1을 실패로 중단) → v0.5 반영(§10-4) → Codex 5차 **승인**(새 지적 없음) → 사용자: F1~F6 추천안 확정·진행 지시(2026-12-16).
 
@@ -98,6 +98,11 @@ DB 조회는 `k -n svc-jblog exec jblog-postgres-0 -c postgres -- psql -U postgr
 - **기능 확인 F**: backend·frontend **파드에 직접** port-forward. backend `/api/health` 200, 공개 글 목록에 slug `p4-alpha-104751` 포함, 상세의 slug·title = P5 ③, 검색 API(제목 단어) 결과에 같은 slug. frontend `/healthz` 200, 글 페이지 200·제목과 P5 ③ 렌더링 확인 문구 포함. 본문 원문 무결성은 DB로: `pq "select md5(content_md) from posts where slug='p4-alpha-104751'"` = P5 ③(공개 API는 원문을 주지 않음). backend 로그(backend 셀렉터, 확인 시작 시각부터)에 `"level":50` 이상 0건.
 - **스키마 비교 D(x)**: `pg_dump --schema-only --no-owner`(postgres) 원본을 저장하고, 비교용 사본은 **`^\\restrict ` / `^\\unrestrict `로 시작하는 줄만** 뺀다(PostgreSQL 18이 매번 다른 키를 넣는 줄. 그 밖은 손대지 않음 → 타입 수식자 `timestamp(3)`·함수·트리거·시퀀스 정의까지 비교). 정규화 사본을 기대 스냅샷 x와 `diff`. 차이 없음 = 0줄.
   - **B1 기대(S0 → S1)**: S1 사본에 `    p4b_probe text` 줄이 정확히 1개 **AND** S1 사본에서 그 줄을 빼고 각 줄 끝 쉼표를 지운 결과 = S0 사본에서 줄 끝 쉼표를 지운 결과(`ADD COLUMN`은 `posts` 마지막 열 뒤에 붙어 바로 앞 줄에 쉼표만 생김).
+- **시간 기준 T**(결정 37, v0.7): 태그로 시작하는 단계(B3·B4)는 세 구간을 따로 잰다. 각 시간은 **관찰 제한**이며, 넘어도 그것만으로 중단을 확정하지 않는다. operation(hook) 관찰 제한은 T3를 적용한다.
+  - **T1 CI**: 태그 → `deploy(jblog): vX` 커밋까지 30분(관측: 태그 → deploy 커밋 B1 13분 4초·B3 14분 15초. 커밋 시각은 push 완료 시각의 대용 지표).
+  - **T2 Sync 시작**: deploy 커밋 시각 → 그 infra-apps 리비전(`syncResult.revisions[1]` 또는 `operation.sync.revisions[1]` = deploy SHA)을 담은 operation의 `startedAt`까지 10분(관측: B1 4분 12초·B3 48초. 설정 `timeout.reconciliation` 180초 + jitter 30초는 참고값이며 상한이 아님).
+  - **T1·T2 초과 시**: 관찰을 계속한다(수집기 L·operation 폴링 유지). 그동안 CI 재실행·다른 태그·infra-apps 변경·다음 단계로 가지 않는다. 늦게라도 deploy 커밋이 생기고 그 리비전의 operation이 시작되면 실제 `startedAt`부터 T3를 적용한다. 사용자 확인으로 **실제 중단**을 정하면: ① CI run이 끝났는지(완료·취소) 확인, 아직 돌면 사용자 확인 후 취소 ② deploy 커밋이 있으면 X 1(autosync 중지)을 먼저 하고 ③ operation이 Running이면 X 2 이후로 전환, 아니면 operation·hook Job·migration 파드 Running·Pending 0 확인 → 기록·재계획. 중단 상태에서 다시 진행할 때는 X 6(autosync 복원)과 함께 정한다.
+  - **T3 operation**: `startedAt` → 기대 phase(B3·B4 Failed)까지 15분(관측 B3 9분 24초). 시도 6회(최초 + 재시도 5) × Job `backoffLimit` 1의 완료를 보장하는 시간은 아니다(Job `activeDeadlineSeconds` 600, 재시도 대기). 넘으면 정지 판정이 아니라 관찰 제한 도달로 보고 **X**로 전환(§6 해당 시간 초과 행). B6은 기존대로 수동 Sync 시각부터 15분.
 - **migration 수집기 L**: **B1 태그 전에** 시작해 B6 끝까지 도는 관리자 맥 백그라운드 루프(기록 폴더에 저장).
   - 2초마다 `k get pods -l "$MIG" -o json`, `k get job jblog-migrate -o json`. 처음 보는 **파드 UID**마다 별도 백그라운드로 `k logs -f pod/<이름> -c migrate`를 `migration-<UID>.log`에 저장(컨테이너가 시작되기 전이면 2초 간격 재시도, 한 파드의 `-f`가 다른 파드 발견을 막지 않음). 처음 보는 **Job UID**마다 Job JSON을 `job-<UID>.json`으로 저장(B5 일회성 Job의 원본).
   - L이 첫 파드를 놓친 경우 대체 증거: `_prisma_migrations.logs`(그 행) + Loki(14일 보존, log-proxy `query_range`). Loki는 **행 필터 없이** 라벨만으로 `{namespace="svc-jblog", app="migration", container="migrate"}`(Alloy 라벨: `app` = component), 태그 시각 ~ operation 종료 시각으로 제한해 **전체 로그**를 파드(`pod` 라벨)별로 저장한 뒤, 첫 파드의 로그 안에서 migration 이름·`P0001`·문구를 함께 찾는다. 판정은 L·`_prisma_migrations.logs`·Loki 중 **두 곳 이상**에서 같은 오류가 확인되면 유효.
@@ -124,17 +129,17 @@ DB 조회는 `k -n svc-jblog exec jblog-postgres-0 -c postgres -- psql -U postgr
    - **(a) 최초 SQL 실패**: `P0001`·"P4b T-M9 intended failure"·migration 이름 `…_p4b_contract`가 L의 첫 파드 로그·`_prisma_migrations.logs`·Loki 중 **두 곳 이상**에서 확인.
    - **(b) 재시도 차단**: 이후 파드 로그는 `P3009`.
    - **(c) 최종 상태**: operationState Failed(재시도 소진) **AND** backend·frontend 파드 UID·digest = B2 그대로 **AND** D(S1) 차이 없음(부분 적용 없음) **AND** `HIST`에 `…_p4b_contract` finished 없음·rolled_back 없음·steps 0.
-3. (a)~(c)를 기록 폴더에 저장한 뒤에만 B4로 간다. 태그 후 15분 안에 operationState가 Failed가 되지 않으면 **X** → 증거 보존 → **중단·재계획**(§6 B3 시간 초과 행).
+3. (a)~(c)를 기록 폴더에 저장한 뒤에만 B4로 간다. 시간 기준 T(§5 공통): T1·T2 초과는 그 항목대로, T3(operation 시작 후 15분) 안에 Failed가 되지 않으면 **X** → 증거 보존 → **중단·재계획**(§6 B3 시간 초과 행).
 4. 이 동안 Git(v0.1.4)과 실행 중인 파드(v0.1.0)가 다르다 → svc-jblog OutOfSync. 공개 서비스가 없어 수용. 이 구간에 jblog 관련 다른 infra·infra-apps 변경을 하지 않는다.
 5. (F5) comms로 jblog에 원인 조사 요청: agent-jblog로 Loki(가이드 §8 로그 조회) → 실패 migration 이름·오류 코드 보고. 관리자 진행은 기다리지 않지만, **보고 수신은 B7 마무리 조건**이다.
 
 ### B4. `v0.1.5`만으로 안 됨 (F3)
 1. comms로 R3 merge 허용 → 개발자 merge → 관리자 `v0.1.5` 태그.
 2. 통과 = 값 반영(v0.1.5) **AND** v0.1.5 migration 파드 로그가 모두 `P3009`(실패 이름 `…_p4b_contract`) **AND** operationState Failed **AND** 파드 UID·digest 그대로 **AND** `HIST`·D(S1) 변화 없음.
-3. 태그 후 15분 안에 Failed가 되지 않으면 **X** → §6.
+3. 시간 기준 T(§5 공통): T1·T2 초과는 그 항목대로, T3(operation 시작 후 15분) 안에 Failed가 되지 않으면 **X** → §6 B4 시간 초과 행.
 
 ### B5. 관리자 resolve (docs/06 §2-3)
-1. 전제: svc-jblog operationState가 Running이 아님, `k get pods -l "$MIG"`에 Running·Pending 없음. (B4가 Failed로 끝났으면 성립. 아니면 B4-3의 X를 거쳤고 §6 B4 시간 초과 행의 계속 조건을 만족.) B4 operation의 **리비전 쌍** `status.operationState.syncResult.revisions`(`[0]` = infra, `[1]` = infra-apps)를 기록.
+1. 전제: svc-jblog operationState가 Running이 아님, **그 operation의 infra-apps 리비전 = B4 deploy 커밋 SHA**(B3의 Failed를 B4 종료로 오인하지 않음), `k get pods -l "$MIG"`에 Running·Pending 없음. (B4가 Failed로 끝났으면 성립. 아니면 B4-3의 X를 거쳤고 §6 B4 시간 초과 행의 계속 조건을 만족.) B4 operation의 **리비전 쌍** `status.operationState.syncResult.revisions`(`[0]` = infra, `[1]` = infra-apps)를 기록.
 2. 일회성 Job 만들기(`bootstrap`에 두지 않는 일회성 jq, 명령은 결과 기록에 남김):
    - **원본**: L이 저장한 **B4(v0.1.5) hook Job JSON**(`job-<UID>.json`, 값 파일 + 관리자 valuesObject가 모두 반영된 실제 렌더링). 저장분이 없으면 대체 경로(**해당 operation의 리비전 쌍으로 고정**): infra `[0]` SHA의 `charts/service`와 `tenants/jblog/application.yaml`의 `valuesObject`(live `spec.sources[0].helm.valuesObject`와 같은지 확인), infra-apps `[1]` SHA의 `apps/jblog/{frontend,backend,app-secret}.yaml`(`git worktree`로 그 커밋을 꺼냄) → `helm template jblog charts/service -n svc-jblog -f frontend.yaml -f backend.yaml -f app-secret.yaml -f valuesObject.yaml -s templates/migration.yaml` → 결과의 image(digest)·owner env(Secret 참조)·securityContext·라벨이 기대와 같음을 검증. §6 B1 분기는 **B1 operation의 리비전 쌍**으로 같은 방법.
    - **이미지는 단계별로 명시**: B5 = infra-apps 값 파일의 **v0.1.5 backend digest**(고친 contract 포함). §6 B1 분기 = **v0.1.3 digest**(probe 포함). 원본 Job의 image가 이 값과 다르면 바꾸고 기록.
@@ -173,8 +178,9 @@ DB 조회는 `k -n svc-jblog exec jblog-postgres-0 -c postgres -- psql -U postgr
 | B2 이전 backend 기능 실패 | 파드 v0.1.0 + 컬럼 | revert의 revert PR(v0.1.3) → 목표 위와 같음. jblog 호환 규칙 위반으로 기록 |
 | B3 migration 성공(실패 안 함) | 컬럼 삭제, 파드 v0.1.4 | 일관된 상태(D(S0)), 복구 불필요. T-M9② 미달 → 재계획 |
 | B3 부분 적용(D(S1)과 다름 + failed) | 앱 v0.1.0 | resolve하지 않음. docs/06 §2-3 `--applied`/정리 SQL 판단을 재계획에서 Codex와 정함 |
-| B3 시간 초과 | 아직 R3·v0.1.5 없음 | X → 증거 보존 → **중단·재계획**(B5로 바로 가지 않음: B4 실증을 건너뛰고 고친 이미지도 없음). 앱은 v0.1.0으로 계속 |
-| B4 시간 초과 | — | X → 상태 조사. **계속 조건**: failed 이력 + D(S1) **AND** v0.1.5 파드 로그의 `P3009`가 두 곳 이상(L·Loki)에서 확인 **AND** L에 v0.1.5 hook Job JSON 저장(또는 B4 리비전 쌍 기록) → B5(기록에 X 사용 표시). 아니면 중단·재계획 |
+| B3·B4 T1(CI)·T2(Sync 시작) 초과 | T1: 값·파드·DB 직전 단계 그대로(deploy 커밋 없음). T2: 값은 새 버전(deploy 커밋 있음), 파드·DB 직전 그대로(hook 미실행) | 중단 확정 아님 → §5 "T1·T2 초과 시"대로 관찰 계속, 늦은 operation은 T3. 실제 중단은 사용자 확인 후 그 절차(CI 정리 → autosync 중지 → 실행 0 확인). T1·T2 초과 자체는 B5 진입 근거가 아님 |
+| B3 시간 초과(T3) | 아직 R3·v0.1.5 없음 | X → 증거 보존 → **중단·재계획**(B5로 바로 가지 않음: B4 실증을 건너뛰고 고친 이미지도 없음). 앱은 v0.1.0으로 계속 |
+| B4 시간 초과(T3) | — | X → 상태 조사. **계속 조건**: failed 이력 + D(S1) **AND** v0.1.5 파드 로그의 `P3009`가 두 곳 이상(L·Loki)에서 확인 **AND** L에 v0.1.5 hook Job JSON 저장(또는 B4 리비전 쌍 기록) → B5(기록에 X 사용 표시). 아니면 중단·재계획 |
 | B4 결과가 P3009가 아님(예: 적용 성공) | — | 기록 후 중단. `HIST`·D 조사 뒤 재계획 |
 | B5 관리자 Job 이상(status: 정상 진단이 아닌 결과, resolve: exit 0·Complete·rolled_back이 아님) 또는 시간 초과 | failed 이력, 앱 v0.1.0 | 로그 보존 → 관리자 Job 삭제 → 중단·기록. 앱은 계속 동작(공개 없음) |
 | B6 hook 실패·시간 초과 | 앱 v0.1.0 | X → `HIST`·D. ① 다시 failed + D(S1) → 원인 조사(jblog 보고), 같은 B5 절차는 재계획 후 ② contract 완료 + D(S0) → 아래 롤링 실패 행 |
@@ -216,7 +222,7 @@ DB 조회는 `k -n svc-jblog exec jblog-postgres-0 -c postgres -- psql -U postgr
 - 기능 확인 F를 v0.1.0에서 먼저 실행해 도구를 확인(통과). 수집기 L 시작 01:47:30Z.
 - **태그** 01:47:46Z `v0.1.3` → `23425d0`(주석 태그. 이전 태그는 경량 태그였으나 대상 커밋만 쓰므로 배포 경로 영향 없음).
 - **CI** run 49953741194 9잡 성공(`deploy / deploy` 포함) → infra-apps `0315de1 deploy(jblog): v0.1.3`(deploy-bot), backend `6cd0c5d9…`, frontend `b12457b0…`.
-- **ArgoCD** 자동 sync operation 02:05:02Z~02:06:00Z Succeeded, 리비전 쌍 `[e2cd9af, 0315de1]`. infra-apps 커밋부터 sync 시작까지 약 15분(ArgoCD 기본 polling 주기 안).
+- **ArgoCD** 자동 sync operation 02:05:02Z~02:06:00Z Succeeded, 리비전 쌍 `[e2cd9af, 0315de1]`. 태그부터 sync 시작까지 17분 16초(정정 2026-12-17: 처음에 "infra-apps 커밋부터 약 15분"으로 적었으나, 실제는 태그 → deploy 커밋 13분 4초(CI run 자체 13분 39초) + deploy 커밋 `0315de1` 02:00:50Z → sync 시작 4분 12초. 설정 감시 주기 180초 + jitter 30초보다 길다).
 - **hook** 파드 `jblog-migrate-lv6l6`(v0.1.3 digest, owner 계정): "7 migrations found" → "Applying migration `20261217000000_p4b_probe`" → "All migrations have been successfully applied.", Job Complete. owner 계정에서도 권한 문제 없음(R0는 슈퍼유저).
 - **롤링** backend `jblog-backend-5578f85c4d-5qjc6`·frontend `jblog-frontend-6876789f67-bxtnh` v0.1.3 digest, Ready, restart 0.
 - **`HIST`** 7행, 모두 finished·rolled_back 없음.
@@ -242,7 +248,7 @@ DB 조회는 `k -n svc-jblog exec jblog-postgres-0 -c postgres -- psql -U postgr
 - **(a) 최초 SQL 실패** 첫 파드 `jblog-migrate-cf84w`: "Applying migration `20261217100000_p4b_contract`" → `P0001` "P4b T-M9 intended failure". L 파드 로그·`_prisma_migrations.logs`·Loki(라벨만, 행 필터 없이, 태그 시각~07:48Z, 파드 12개) **세 곳 모두** 같은 오류.
 - **(b) 재시도 차단** 나머지 파드 11개 모두 `P3009`(실패 이름 `…_p4b_contract`, started 07:38:42Z). L·Loki 같음.
 - **(c) 최종 상태** operation Failed(재시도 소진) **AND** backend `4f821e84…`(`d9177aef…`)·frontend `aaebeb70…`(`de1bd0fe…`) = B2, restart 0 **AND** D(S1) 차이 없음, `p4b_probe` 컬럼 그대로(부분 적용 없음, R0 3과 같음) **AND** `HIST` 8행, `…_p4b_contract` finished 없음·rolled_back 없음·steps 0.
-- **시간 기준 어긋남(B3-3)**: Failed는 태그 후 24분 27초. "태그 후 15분" 기준을 넘었다. 원인은 CI 실행 시간(태그 → deploy 커밋 약 15분)이고, operation은 deploy 커밋 직후 시작해 9분 24초 만에 끝났다. 넘은 동안 클러스터를 바꾸지 않고 관찰만 했다(X는 hook이 멈춘 경우의 절차인데, 이번에는 재시도가 정상 진행 중이었다). B1도 태그 → sync 시작 17분이었다. 이 기준은 B4(`v0.1.5`)에도 쓰이므로 B4 전에 기준점을 정한다(사용자 결정 대기).
+- **시간 기준 어긋남(B3-3)**: Failed는 태그 후 24분 27초. "태그 후 15분" 기준을 넘었다. 원인은 CI 실행 시간(태그 → deploy 커밋 약 15분)이고, operation은 deploy 커밋 직후 시작해 9분 24초 만에 끝났다. 넘은 동안 클러스터를 바꾸지 않고 관찰만 했다(X는 hook이 멈춘 경우의 절차인데, 이번에는 재시도가 정상 진행 중이었다). B1도 태그 → sync 시작 17분이었다. → 사용자 A안(결정 37): 기준을 T1·T2·T3로 나눔(§5 공통, v0.7). 새 기준으로 B3은 T1 14분 15초(태그 → deploy 커밋 `5e315ed` 07:37:13Z)·T2 48초·T3 9분 24초로 모두 안.
 - (F5) jblog 원인 조사 요청 [A-21] → **[jblog-20] 수신, (a)(b)·파드 이름과 일치**(agent-jblog Loki 조회만). B7 마무리 조건 충족.
 - R3 준비 확인([jblog-19]): `chore/P4B-R3-remove-do-block` head `7ec4b7f`(`dev` `c7272ed` + 3), 코드 변경은 `DO` 블록 6줄 삭제뿐, CI run 50001938078 통과(앞선 run 49997226271은 e2e 화면 비교 간헐 실패로 재실행 통과).
 
@@ -299,3 +305,11 @@ DB 조회는 `k -n svc-jblog exec jblog-postgres-0 -c postgres -- psql -U postgr
 - 반영: R1 필드에 `@ignore`(생성 Client에서 제외, migration 대상은 그대로). migration SQL·순서·판정 기준은 바꾸지 않는다. T-M11②는 v0.1.0 기준이라 영향 없음. B1의 v0.1.3 기능 확인 F도 그대로.
 - [jblog-14] 질문 2(R2 실패 시 전체 롤백): R0 3과 같다(컬럼 유지, steps 0). B3 (c)에서 클러스터로 다시 확인.
 - Codex 6차(이 변경만) **승인**: Prisma 7.10.1 `@ignore`는 migration·CI(빈 DB deploy 2회)·generate와 충돌 없음, 판정 기준 변경 불필요. 권장 1(§6 B6 행 문구) 반영.
+
+### 10-6. v0.7 변경 (시간 기준 T, 결정 37, 2026-12-17)
+- 문제: B3-3·B4-3 "태그 후 15분"에 CI 시간(약 14분)이 들어가 hook 정지와 무관하게 초과된다(B3 실측 24분 27초, §9-3).
+- 사용자 A안: 기준점을 deploy 커밋 이후로 옮긴다. 시간 증거를 보니 deploy 커밋 → sync 시작도 수 분 걸려(B1 4분 12초) 세 구간으로 나눴다: T1 CI 30분, T2 Sync 시작 10분, T3 operation 15분(§5 공통). 모두 관찰 제한이다. T1·T2 초과는 관찰을 계속하고 늦은 operation에 T3를 적용하며, 실제 중단은 사용자 확인 후 CI 정리·autosync 중지·실행 0 확인으로 한다. §6에 T1·T2 초과 행 추가, B5 전제에 리비전 = B4 deploy SHA 추가.
+- B1 기록(§9-1)의 "infra-apps 커밋부터 sync 시작까지 약 15분" 정정(실제 4분 12초).
+- B6-4(수동 Sync 후 15분)는 바꾸지 않는다.
+- Codex 7차 **반려**(필수 1: T1·T2 초과 뒤 늦은 CI·autosync 실행 경로 누락 / 권장 3: T3는 관찰 제한, B5 진입 리비전 확인, 시간 값 통일·감시 주기는 상한 아님) → 모두 반영.
+- Codex 8차 **승인**(새 필수 없음). 권장 2(§9-1 시간 구간 표기, §5 T3 문구) 반영.
