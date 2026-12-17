@@ -273,6 +273,20 @@ DB 조회는 `k -n svc-jblog exec jblog-postgres-0 -c postgres -- psql -U postgr
 - **resolve Job**(`jblog-migrate-admin-resolve`, 13:19:11Z): exit 0·Complete, "Migration 20261217100000_p4b_contract marked as rolled back." `HIST` 해당 행 `f|t|0`(finished 없음·rolled_back 있음·steps 0).
 - 두 Job 로그·최종 JSON 기록 폴더 보존(L도 두 파드를 수집) → 두 Job 삭제 → 그 이름의 Job·파드 0. svc-jblog는 OutOfSync/Healthy, operation Failed 그대로(B6 수동 Sync 대기). autosync는 끄지 않았다(X를 거치지 않음).
 
+### 9-6. B6 고친 버전 반영 (2026-12-17, **통과**)
+- 사용자가 ArgoCD UI에서 svc-jblog 전체 SYNC(기본 옵션). operation 13:34:10Z~13:34:40Z **Succeeded**(initiatedBy admin), 리비전 쌍 `[408bde9, e6111de]`.
+- **hook** 파드 `jblog-migrate-fz55z`(v0.1.5 `d82d5798…`): "8 migrations found" → "Applying migration `20261217100000_p4b_contract`" → "All migrations have been successfully applied.", Job Complete.
+- **롤링** backend `jblog-backend-7f649f4fc9-rf2pr`(`d82d5798…`)·frontend `jblog-frontend-bc4cc8fc9-qm5qn`(`901b477d…` = infra-apps `e6111de`), Ready, restart 0. svc-jblog **Synced/Healthy**.
+- **D(S0) 차이 없음**(최종 스키마 = P4b 시작 전), `p4b_probe` 컬럼 없음. **`HIST` 9행**: 6 + probe 완료 + contract `f|t|0`(rolled back) + contract `t|f|1`(완료).
+- **기능 확인 F**(새 v0.1.5 파드, 13:35:01Z) 통과 → **T-M9② 통과**(실패 → 막힘 확인 → resolve → 같은 이름 고친 파일로 복구).
+
+### 9-7. B7 마무리 (2026-12-17)
+- 관리자 Job·시험 파드 없음(남은 것은 B6 hook Job Complete 1개, 다음 sync에서 BeforeHookCreation으로 교체). syncPolicy: `platform`·`tenants` `{prune: false, selfHeal: true}`, `svc-jblog`·`svc-sample` `{prune: true, selfHeal: true}` = E6(결정 30 이후). 네 앱 Synced/Healthy, postgres Ready. `k top node` 799m(19%)·3666Mi(32%). svc-jblog quota 사용 pods 4·requests.memory 1040Mi·limits.memory 1824Mi.
+- 수집기 L 종료(13:3xZ). [F5] [jblog-20] 수신·B3 (a)와 일치(§9-3).
+- 이 시험 중 X(작업 종료 절차)는 한 번도 쓰지 않았고 autosync도 끄지 않았다.
+- 기록 파일: 백업 archive `rm -P`, 나머지 원본은 결과 문서 push 뒤 삭제(§4-1).
+- **P4b 완료 = P4 완료**(결정 25) → 다음 P5 백업. jblog 다음 실제 릴리스는 `v0.1.6`(결정 36), 태그 경로는 에이전트 규칙으로 복귀([A-24]).
+
 ## 10. Codex 1차 반영표
 
 | # | 분류 | 지적 | 반영 |

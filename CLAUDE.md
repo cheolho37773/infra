@@ -85,6 +85,7 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
 - 루트 앱 `platform`은 자기 자신을 관리하지 않는다. **영구 설정 변경은 `platform/argocd/root-app.yaml` 수정 + `kubectl apply`**, 일시 중지·복원은 06-2 §5의 JSON patch로 한다(UI 토글 금지: 값이 남거나 바뀜, 결정 30).
 - infra-apps PR 브랜치는 롤백도 `change/<svc>/<설명>`이어야 values-check를 통과한다.
 - `~/.infra-secrets` 값은 해시 비교에도 쓰지 않는다(자동 거부). 클러스터 Secret과 비교한다.
+- 서비스 Application은 infra 저장소 전체를 원본으로 쓴다. **서비스 hook이 실패한 상태에서는 1_infra push(문서만이라도)가 그 서비스 sync를 다시 일으킨다**(편차 #29). 실패 대응·시험 중에는 로컬 커밋만 하고 끝난 뒤 push한다. comms는 에이전트가 로컬 파일로 읽는다.
 
 ## 하지 않는 것
 
@@ -93,7 +94,7 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
 - 중첩 Claude 권한 우회 시험을 직접 실행하지 않는다.
 - 공개 중인 서비스에는 `kubectl scale`로 롤백하지 않는다. 먼저 터널 route를 내려 공개를 종료한다(docs/05 §9).
 
-## 현재 상태 (2026-12-16)
+## 현재 상태 (2026-12-17)
 
 - 단계 0~10과 단계 6을 마쳤다(A안 v4.0).
   - 도메인 `jsnspace.com`, 원격 관리 터널 `u-server`.
@@ -103,4 +104,4 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
   - UptimeRobot: 첫 실사용자 서비스 공개 때
   - 에이전트 토큰 갱신: 2027-01-09 전, `bootstrap/renew-agent-kubeconfig.sh`
   - argocd egress 제한
-- 진행 중: `docs/06` jblog 온보딩. P3b 완료, **P4a 완료(2026-12-16)**: svc-jblog `v0.1.0` 실행 중(비공개, 합성 글 1개), jblog 에이전트 연결 확인([06-2](docs/06-2-p4-jblog-onboarding.md) §12-4). 진행 중: **P4b**([06-3](docs/06-3-p4b-jblog-migration-drills.md), Codex 승인·결정 31~36, jblog에 [A-15] 요청). 시험 릴리스 v0.1.3~v0.1.5, **B1(v0.1.3 배포)·B2(revert, infra-apps #19)·B3(v0.1.4 의도 실패, 06-3 §9-3)·B4(v0.1.5도 P3009, §9-4)·B5(관리자 resolve --rolled-back, §9-5) 통과 2026-12-17**. svc-jblog는 OutOfSync(Git v0.1.4, 실행 v0.1.0)로 수용 중. 다음 B6(사용자 수동 Sync). B4~B6 동안 1_infra push 금지(push가 svc-jblog sync를 다시 일으킴, §9-3). 다음 실제 릴리스 `v0.1.6`부터 → P5 백업
+- 진행 중: `docs/06` jblog 온보딩. P3b 완료, **P4 완료(2026-12-17)**: P4a(2026-12-16, [06-2](docs/06-2-p4-jblog-onboarding.md) §12-4) + P4b([06-3](docs/06-3-p4b-jblog-migration-drills.md) §9, 결정 31~37, T-M9②·T-M11② 통과). svc-jblog **`v0.1.5` 실행 중**(비공개, 합성 글 1개, Synced/Healthy). jblog 다음 실제 릴리스 `v0.1.6`부터(에이전트 태그 경로). **다음 P5 백업**(단계 11과 연결, 별도 계획·Codex 검수).

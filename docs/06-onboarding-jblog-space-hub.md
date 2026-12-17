@@ -6,6 +6,7 @@
 | 버전 | 내용 |
 |---|---|
 | v0.1 | 초안. Codex 1차: **반려** (필수 10, 권장 6, 참고 2) |
+| v0.4.4 | 구축(2026-12-17): **P4b 완료 = P4 완료**([06-3](06-3-p4b-jblog-migration-drills.md) §9). B1 v0.1.3 expand → B2 infra-apps #19 revert(T-M11② 통과) → B3 v0.1.4 운영 의도 실패(P0001, 전체 롤백) → B4 v0.1.5도 P3009 → B5 관리자 `resolve --rolled-back` → B6 수동 Sync로 v0.1.5 반영(T-M9② 통과, 스키마 = 시작 전, 이력 9행). jblog 원인 보고 [jblog-20] 일치. 결정 37(시간 기준 T), 편차 #29. 다음 P5 |
 | v0.4.3 | 2026-12-16: **P4b 계획** [06-3](06-3-p4b-jblog-migration-drills.md)(Codex 5차 승인, 결정 31~36). jblog 시험 릴리스 v0.1.3~v0.1.5로 T-M11②·T-M9②. jblog에 [A-15] 요청 |
 | v0.4.2 | 구축(2026-12-16): **P4a 완료**([06-2](06-2-p4-jblog-onboarding.md) §12-4). S11 가이드 방식 2 반영(Codex 4차 승인), jblog 설정 병합(PR #199, `dev` `1163536`) 관리자 확인, jblog 에이전트 연결 확인([jblog-13]: whoami·pods·로그 조회·settings Edit deny). 다음 P4b(별도 계획) |
 | v0.4.1 | 구축(2026-12-16): **P4 2부 실행**([06-2](06-2-p4-jblog-onboarding.md) §11, Codex 10차 2부 승인, 사용자 지시). T-J1~J4·J7, T-M10, T-M11①, T-M12(새 태그 + 재실행), T-M9① 통과. T-J5 #7·T-J6 #8b는 대체 검증 승인(결정 28·29), T-J8은 권한 통과·`jblog_read` DB 확인 대기, 가이드 병합은 별도 검수. 시험 리소스 전부 정리 |
@@ -215,7 +216,7 @@ space-hub는 실행 설정뿐 아니라 인증·Google·MFA·사진·bootstrap �
 | P2 | `deploy-mono.yml` 작성 | 정적 검사(actionlint, 입력 검증 거부 사례). 실행 시험은 P3 이후 |
 | P3 | jblog 앱 작업 J1~J9 (J8로 호출부 추가) | jblog CI 통과, 로컬 `docker run --read-only --tmpfs /tmp --user 10001` |
 | P3b | **워크플로 시험 (클러스터 미배포)**: 관리자가 infra-apps `apps/jblog/` 빈 값 파일만 먼저 만듦(Application 없음 → 배포 안 됨) | 절차서 [06-1](06-1-p3b-test-procedure.md)(Codex 검수). T-M1·2·4①·5·5b·7·8 + T-M3 플랫폼 부분, 로컬 하니스(값 반영·조회 블록). 시험 태그 `v0.0.1`~`v0.0.10`. 실환경 미재현(GHCR 권한·경합)은 "보류 — 대체 검증 승인 필요". T-M6은 부분 증거(frontend push 거부 + 하니스) → 사용자 대체 검증 승인. **완료 2026-12-16**(결정 20·21) |
-| P4 | jblog 온보딩(tenants·버킷·DB·시크릿·에이전트), **합성 데이터**만 → **통합 게이트** | T-M3·9·10·11 (첫 실배포 `v0.1.0`) + T-J1~J8 (port-forward). **P3b 이월 게이트**: T-M4②(dev에만 있는 커밋에 `v0.0.11` → deploy "태그 검사" 단계 failure여야 통과, 버전 비교 스킵이면 불합격), T-M12(높은 버전 → revert PR → 낮은 태그 재실행 → 반영 거부·revert 값 유지). **순서**: `v0.1.0` 반영·값 파일 확인 → tenants/jblog 추가(v0.0.x가 배포되지 않게). **실행 계획 [06-2](06-2-p4-jblog-onboarding.md)**: P4a ✅ 2026-12-16(1부·2부·에이전트 연결) / P4b 계획 [06-3](06-3-p4b-jblog-migration-drills.md) / P4b(T-M9②·T-M11②, P5 착수 전) |
+| P4 | jblog 온보딩(tenants·버킷·DB·시크릿·에이전트), **합성 데이터**만 → **통합 게이트** | T-M3·9·10·11 (첫 실배포 `v0.1.0`) + T-J1~J8 (port-forward). **P3b 이월 게이트**: T-M4②(dev에만 있는 커밋에 `v0.0.11` → deploy "태그 검사" 단계 failure여야 통과, 버전 비교 스킵이면 불합격), T-M12(높은 버전 → revert PR → 낮은 태그 재실행 → 반영 거부·revert 값 유지). **순서**: `v0.1.0` 반영·값 파일 확인 → tenants/jblog 추가(v0.0.x가 배포되지 않게). **실행 계획 [06-2](06-2-p4-jblog-onboarding.md)**: P4a ✅ 2026-12-16(1부·2부·에이전트 연결) / P4b 계획 [06-3](06-3-p4b-jblog-migration-drills.md) / **P4b ✅ 2026-12-17**(T-M9②·T-M11② 통과, 06-3 §9) → **P4 완료** |
 | P5 | **백업 단계 11** (별도 계획 + Codex 검수, 복원 훈련 포함) | 복원 훈련 통과 |
 | P6 | jblog 실데이터 반입·공개 (§3-4 순서) | T-J9~J11, 1주 관찰 |
 | P7 | ⏸️ **보류 (2026-12-11 사용자: 추후 진행)**. space-hub §5 완료 확인 → 온보딩(합성) → 실데이터·공개 | P4·P6 수준 + T-S |

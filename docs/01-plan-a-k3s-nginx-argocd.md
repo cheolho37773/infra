@@ -88,6 +88,7 @@
 | **결정 34** | (2026-12-16) P4b 태그는 **관리자**가 단다(결정 26 유지). 에이전트 태그 경로는 첫 실제 릴리스부터 (F4) |
 | **결정 35** | (2026-12-16) P4b 실패 단계에서 jblog 에이전트가 agent-jblog로 원인을 조사해 comms로 보고(가이드 §9 연습), 보고 수신은 P4b 마무리 조건 (F5) |
 | **결정 36** | (2026-12-16) jblog 다음 실제 릴리스는 **`v0.1.6`부터**(결정 27의 `v0.1.3`을 갱신) (F6) |
+| **결정 37** | (2026-12-17) P4b 태그 단계의 시간 기준을 "태그 후 15분"에서 **T1 CI 30분·T2 Sync 시작 10분·T3 operation 15분**으로 분리(모두 관찰 제한, X는 T3만). Codex 7차 반려 → 8차 승인 ([06-3](06-3-p4b-jblog-migration-drills.md) §5) |
 | **결정 30** | (2026-12-16) 루트 앱 `platform` live syncPolicy를 Git(`prune: false`)에 맞춤(편차 #27 해소). 루트가 하위 Application을 자동 삭제하지 않게 함(하위 앱 자체 prune은 그대로). 영구 변경은 `root-app.yaml` 수정 + `kubectl apply`, 일시 중지·복원은 06-2 §5 JSON patch |
 | **결정 29** | (2026-12-16) P4 T-J6 #8b(노드가 아닌 192.168.x:443 차단)는 수신 대상이 없어 미실측 → #7 실측(10.42.x:443 차단, `backend-internet`의 사설 대역 `except` 동작) + 정책의 `192.168.0.0/16` except 정적 확인을 대체 검증으로 승인 |
 | **결정 12** | **호스트 맥 잠자기 끄기는 보류**. 맥이 잠들면 VM도 멈춰 서비스, ArgoCD 동기화, heartbeat가 함께 멈춤 (2026-12-04 실제로 발생). 가용성 위험을 수용하고 감시 알림을 완화 (§13) |
@@ -1128,6 +1129,7 @@ flowchart LR
 | 26 | (P4 jblog) Next standalone `server.js`가 `HOSTNAME`으로 바인드 → 컨테이너 `HOSTNAME`이 파드 이름이면 파드 IP에만 바인드(port-forward·localhost 실패) | jblog frontend env `HOSTNAME=0.0.0.0`(infra-apps). SSR frontend 공통 주의로 `agent/DEPLOY-GUIDE.md` §3-2에 반영(2026-12-16, [06-2](06-2-p4-jblog-onboarding.md) §12) |
 | 27 | (P4 사전 확인) 루트 앱 `platform` live syncPolicy `prune: true` ≠ Git `platform/argocd/root-app.yaml` `prune: false` | **해소(2026-12-16, 결정 30)**: Codex 2차 승인 후 `kubectl apply -f platform/argocd/root-app.yaml`(diff는 prune 한 줄), 5분 관찰 동안 하위 앱 10개·삭제 없음·전부 Synced/Healthy |
 | 28 | (P4 2부 T-J7) 계획은 새 파드 env 값을 원본(`~/.infra-secrets`)과 해시 비교 → 원본 내용 읽기 금지 규칙과 충돌(자동 거부) | 클러스터 Secret 값과 해시 비교로 대체. 원본 → 봉인 → Secret 경로는 SealedSecret `Synced=True`로 확인. 원본에 값을 넣고 빼는 일은 스크립트·`sed`(키 이름 기준, 비출력)로만 ([06-2](06-2-p4-jblog-onboarding.md) §11) |
+| 29 | (P4b) 서비스 Application이 infra 저장소 전체(`[0]`)를 원본으로 써서, hook이 실패한 상태에서 관리자가 **문서만 push해도** 새 리비전 쌍으로 자동 sync가 다시 시작됨(B3 뒤 3회, 모두 P3009, DB 변화 없음) | 시험 중 B4~B6 동안 infra push 보류·로컬 커밋, 다음 operation은 infra-apps 리비전으로 식별. 실패 상태가 아니면 hook은 "No pending"으로 무해. 서비스 실패 대응 중에는 infra push를 미루는 것을 관리자 규칙으로 둠(CLAUDE.md 함정) ([06-3](06-3-p4b-jblog-migration-drills.md) §9-3) |
 
 ### 20-3. 남은 일
 - ⑩ 오류 주입 나머지 (GHCR 인증 오류, 버전 비교 오류): **보류** (2026-12-10 사용자 결정). 조용한 실패는 에이전트 배포 절차의 반영 커밋·새 파드 확인(`CLAUDE.md` 7~8단계)으로 잡음. 시험은 태그 번호를 소모하므로 **실데이터 서비스 도입 전 또는 배포 워크플로 수정 시** 실시. (참고 2026-12-15: 방식 2 `deploy-mono.yml`에서는 GHCR 쓰기 거부·deploy-bot 키 오류 실환경 확인, 버전 비교 오류는 로컬 하니스로 확인 — [06-1](06-1-p3b-test-procedure.md) §8. sample(방식 1) 보류는 그대로)
