@@ -118,4 +118,6 @@ spec:
           podSelector: { matchLabels: { app.kubernetes.io/name: nginx-ingress } }
         - namespaceSelector: { matchLabels: { tenant: "true" } }
           podSelector: { matchLabels: { app.kubernetes.io/component: backend } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: backup } }   # 백업 Job (docs/06-4 §3-6, 키 backup-ro 읽기 전용)
+          podSelector: { matchLabels: { app.kubernetes.io/component: backup } }
       ports: [{ port: 3900, protocol: TCP }]

@@ -1,0 +1,30 @@
+# backup namespace 통신 (docs/06-4 §3-6). 들어오는 것 전부 차단, 나가는 것은 아래만.
+# peer는 namespaceSelector·podSelector를 같은 항목 안에서 AND. 허용은 합집합이므로 넓은 허용을 두지 않음
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: default-deny, namespace: backup }
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: backup-egress, namespace: backup }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/component: backup } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }, podSelector: { matchLabels: { k8s-app: kube-dns } } }]
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+    # 서비스 PostgreSQL (서비스 쪽 postgres-in에도 backup peer가 있어야 함)
+    - to: [{ namespaceSelector: { matchLabels: { tenant: "true" } }, podSelector: { matchLabels: { app.kubernetes.io/component: postgres } } }]
+      ports: [{ port: 5432, protocol: TCP }]
+    # Garage S3 (storage/garage-s3-in에 backup peer)
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: storage } }, podSelector: { matchLabels: { app: garage } } }]
+      ports: [{ port: 3900, protocol: TCP }]
+    # R2·healthchecks: 공인 IP의 443만
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, 127.0.0.0/8]
+      ports: [{ port: 443, protocol: TCP }]

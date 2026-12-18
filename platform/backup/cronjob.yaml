@@ -1,0 +1,95 @@
+# 매일 03:00 KST 단일 순차 백업 (docs/06-4 §3-2, 결정 38~45)
+# spec.suspend 는 이 파일에서 직접 관리한다. 수동 실행은 suspend: true 상태에서만 (Active 0 확인 → Job 생성)
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: backup, namespace: backup }
+spec:
+  schedule: "0 3 * * *"
+  timeZone: Asia/Seoul
+  suspend: true                      # Q9에서 false (그 전까지 예약 실행 없음)
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 82800     # G4: 23시간 안에 깨어나면 놓친 실행 1회
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0                # 재시도는 다음 실행 또는 수동 절차 (잠금·SET과 겹치지 않게)
+      activeDeadlineSeconds: 7200
+      template:
+        metadata:
+          labels: { app.kubernetes.io/name: backup, app.kubernetes.io/component: backup }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          terminationGracePeriodSeconds: 30
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            fsGroup: 65532
+            seccompProfile: { type: RuntimeDefault }
+          initContainers:
+            - name: tools
+              image: rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
+              command: ["/bin/sh", "/scripts/tools.sh"]
+              env:
+                - { name: HC_MODE, value: prod }
+                - name: JOB_NAME
+                  valueFrom: { fieldRef: { fieldPath: "metadata.labels['batch.kubernetes.io/job-name']" } }
+                - { name: HC_BACKUP_URL, valueFrom: { secretKeyRef: { name: backup-secrets, key: HC_BACKUP_URL } } }
+                - { name: HC_DRILL_URL, valueFrom: { secretKeyRef: { name: backup-secrets, key: HC_DRILL_URL } } }
+              securityContext: &csec { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+              resources: { requests: { cpu: 10m, memory: 32Mi, ephemeral-storage: 16Mi }, limits: { memory: 64Mi, ephemeral-storage: 64Mi } }
+              volumeMounts: &mounts
+                - { name: work, mountPath: /work }
+                - { name: tmp, mountPath: /tmp }
+                - { name: scripts, mountPath: /scripts, readOnly: true }
+            - name: dump
+              image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+              command: ["/bin/bash", "/scripts/dump.sh"]
+              env:
+                - { name: HOME, value: /tmp }
+                - { name: SERVICES, valueFrom: { configMapKeyRef: { name: backup-config, key: SERVICES } } }
+                # 서비스마다 덤프 계정 비밀번호만 (R2·crypt 값은 이 컨테이너에 없음)
+                - { name: JBLOG_BACKUP_PASSWORD, valueFrom: { secretKeyRef: { name: backup-secrets, key: JBLOG_BACKUP_PASSWORD } } }
+                - { name: SAMPLE_BACKUP_PASSWORD, valueFrom: { secretKeyRef: { name: backup-secrets, key: SAMPLE_BACKUP_PASSWORD } } }
+              securityContext: *csec
+              # /work(emptyDir 2Gi)에 덤프를 쓰므로 파드 저장 공간 한도가 그보다 커야 함 (LimitRange 기본 1Gi로 퇴거 방지)
+              resources: { requests: { cpu: 50m, memory: 128Mi, ephemeral-storage: 256Mi }, limits: { memory: 512Mi, ephemeral-storage: 2560Mi } }
+              volumeMounts: *mounts
+          containers:
+            - name: upload
+              image: rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
+              command: ["/bin/sh", "/scripts/upload.sh"]
+              env:
+                - { name: HC_MODE, value: prod }
+                - name: JOB_NAME
+                  valueFrom: { fieldRef: { fieldPath: "metadata.labels['batch.kubernetes.io/job-name']" } }
+                - { name: SERVICES, valueFrom: { configMapKeyRef: { name: backup-config, key: SERVICES } } }
+                - { name: BUCKETS, valueFrom: { configMapKeyRef: { name: backup-config, key: BUCKETS } } }
+                - { name: IMAGE_RCLONE, value: "rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134" }
+                - { name: IMAGE_POSTGRES, value: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328" }
+                - { name: R2_ACCOUNT_ID, valueFrom: { secretKeyRef: { name: backup-secrets, key: R2_ACCOUNT_ID } } }
+                - { name: R2_ACCESS_KEY_ID, valueFrom: { secretKeyRef: { name: backup-secrets, key: R2_ACCESS_KEY_ID } } }
+                - { name: R2_SECRET_ACCESS_KEY, valueFrom: { secretKeyRef: { name: backup-secrets, key: R2_SECRET_ACCESS_KEY } } }
+                - { name: CRYPT_PASSWORD, valueFrom: { secretKeyRef: { name: backup-secrets, key: CRYPT_PASSWORD } } }
+                - { name: CRYPT_SALT, valueFrom: { secretKeyRef: { name: backup-secrets, key: CRYPT_SALT } } }
+                - { name: GARAGE_BACKUP_KEY_ID, valueFrom: { secretKeyRef: { name: backup-secrets, key: GARAGE_BACKUP_KEY_ID } } }
+                - { name: GARAGE_BACKUP_SECRET, valueFrom: { secretKeyRef: { name: backup-secrets, key: GARAGE_BACKUP_SECRET } } }
+                - { name: HC_BACKUP_URL, valueFrom: { secretKeyRef: { name: backup-secrets, key: HC_BACKUP_URL } } }
+                - { name: HC_DRILL_URL, valueFrom: { secretKeyRef: { name: backup-secrets, key: HC_DRILL_URL } } }
+              securityContext: *csec
+              resources: { requests: { cpu: 50m, memory: 128Mi, ephemeral-storage: 64Mi }, limits: { memory: 512Mi, ephemeral-storage: 512Mi } }
+              volumeMounts: *mounts
+          volumes:
+            - { name: work, emptyDir: { sizeLimit: 2Gi } }
+            - { name: tmp, emptyDir: { sizeLimit: 256Mi } }
+            - name: scripts
+              configMap:
+                name: backup-config
+                defaultMode: 0444
+                items:
+                  - { key: common.sh, path: common.sh }
+                  - { key: tools.sh, path: tools.sh }
+                  - { key: dump.sh, path: dump.sh }
+                  - { key: upload.sh, path: upload.sh }
