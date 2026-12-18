@@ -74,6 +74,13 @@ docs/01 §12-1·§12-4의 "`platform/backup/values.yaml`의 `suspended`"는 "**`
 6. backup-set.json (SET, 실행 ID, 서비스별 덤프 크기·sha256·TOC 항목 수, 버킷별 객체 수·크기, pg_stat_database 쓰기 카운터, 소요 시간, 이미지 digest) 업로드
 7. 잠금 내용 재확인 → COMPLETE 업로드 (--immutable) → 잠금 해제 → 성공 ping
 ```
+- **`backup-set.json` 형식(생산자 = 백업 Job, 소비자 = `10-recovery-kit.sh verify`)**: 최소 필드는 아래와 같고 Job은 이 구조를 반드시 만든다. `services`의 키 집합 = `sets/<SET>/db/*.dump` 이름 집합(정확히 일치), `sha256`은 덤프 파일 전체의 소문자 hex. 추가 필드는 자유.
+  ```json
+  {"set": "<SET>", "run_id": "<UUID>",
+   "services": {"<svc>": {"sha256": "<64 hex>", "size": 0, "toc_entries": 0}},
+   "buckets": {"<bucket>": {"objects": 0, "bytes": 0}}, "...": "..."}
+  ```
+  소비자 쪽 시험은 `10-recovery-kit.sh selftest` ⑧(정상·필드 누락·덤프 누락·해시 불일치·손상 덤프). Job 구현(Q5) 때 생산자 쪽을 같은 형식으로 시험한다.
 - **실행 ID·SET**: `<SET>` = KST `YYYY-MM-DDTHHMMSS` + `-` + Job 이름(downward API `metadata.labels['batch.kubernetes.io/job-name']`). 예약 실행은 `backup-<스케줄 시각>`, 수동은 `backup-manual-…`이라 같은 초에도 겹치지 않는다. **tools init이 만들고** dump·main은 `/work/run-id`·`/work/rid`를 읽기만 한다(같은 파드 emptyDir). `<D>` = SET의 날짜 부분.
 - **ping 대상 선택**: Secret에 운영 URL `HC_BACKUP_URL`과 시험 URL `HC_DRILL_URL`을 둘 다 두고, env `HC_MODE=drill`(비밀 아님)이면 시험 URL을 쓴다. 수동 시험 Job은 `HC_MODE=drill`로 만든다(URL을 명령 인자로 넘기지 않음).
 - **시험용 후크**(env, 비밀 아님, 예약 실행에는 없음): `TEST_DUMP_SLEEP`(초, dump init이 덤프 전 대기 — Q8-4), `TEST_LOCK_HOLD`(초, main이 잠금 획득·확인 직후 대기 — Q8-6).
@@ -152,7 +159,8 @@ USB가 없어 **AES-256 암호화 디스크 이미지(`.dmg`)를 Google Drive에
 - 이미지 위치: 맥 로컬 `~/u-server-kit.dmg`(Google Drive 동기화 폴더 밖). 생성 `hdiutil create -size 64m -fs APFS -encryption AES-256 -volname u-server-kit ~/u-server-kit.dmg`.
 - **비밀번호는 `hdiutil`이 터미널에서 직접 묻는다**(비표시 입력). 스크립트는 비밀번호를 인자·환경변수·파일·로그로 받지 않고 `set -x`를 쓰지 않는다(`hdiutil` 매뉴얼: 인자는 프로세스 목록 노출). Finder로 열 때 "키체인에 암호 기억"은 끈다. Q1에서 **합성 이미지**(버릴 비밀번호, 내용 없음)로 `!` 실행 시 비표시 입력이 되는지 먼저 확인한다.
 - 마운트: 전용 경로 `~/.u-server-kit-mnt`(700, 동기화 폴더 밖) 아래에 실행마다 새 디렉터리, `hdiutil attach -nobrowse -noautoopen -mountpoint <그 디렉터리>`(verify는 `-readonly` 추가). 이미지 안 루트에 `.metadata_never_index`를 두어 Spotlight 색인을 막는다(`write`가 처음 만들 때 생성).
-- Time Machine: Q1에서 사용자가 `tmutil destinationinfo`로 설정 여부를, `tmutil isexcluded ~/.infra-secrets`로 원본 제외 여부를 확인(결과만 보고). 설정돼 있고 원본이 제외되지 않았다면 맥 평문 원본이 이미 백업되고 있는 것이므로 별도 과제로 기록. 키트 마운트 디렉터리는 스크립트가 복사 **전에** `tmutil addexclusion`을 걸고 `tmutil isexcluded`로 확인, 실패하면 복사하지 않고 중단.
+- Time Machine: Q1에서 사용자가 `tmutil destinationinfo`로 설정 여부를, `tmutil isexcluded ~/.infra-secrets`로 원본 제외 여부를 확인(결과만 보고). 설정돼 있고 원본이 제외되지 않았다면 맥 평문 원본이 이미 백업되고 있는 것이므로 별도 과제로 기록. 키트는 스크립트가 복사 **전에** 이미지 안 `u-server-kit/` 폴더에 `tmutil addexclusion`을 걸고 `tmutil isexcluded`로 확인, 실패하면 복사하지 않고 중단. (구현 중 확인: 볼륨 최상위(마운트 지점)에는 `addexclusion`이 Invalid argument — 볼륨 단위 제외는 root `-v`가 필요. 폴더 제외 표시는 이미지 안에 저장된다)
+- macOS 27에서 `hdiutil attach`는 `diskutil image attach`로 바꾸라는 deprecated 경고를 낸다(동작은 함, 2026-12-18). 동작하지 않게 되면 스크립트를 바꾼다.
 - **잠금과 실행 ID**: `~/.u-server-kit-mnt/lock`을 `mkdir`로 잡는다(이미 있으면 "다른 실행 중 또는 이전 실행 비정상 종료 — 확인 후 수동 삭제"로 중단). 실행 ID = `<YYYYMMDD-HHMMSS>-<PID>`(staging·확정 폴더·마운트 디렉터리 이름에 사용, 충돌 시 중단).
 - **정리(trap EXIT·INT·TERM)** (Codex 7차 필수 4):
   - 작업 결과 `RC`와 정리 결과를 따로 기록한다. 신호·오류로 들어오면 원래 실패 상태를 보존(정리가 성공해도 성공으로 바뀌지 않음).
@@ -442,3 +450,11 @@ USB가 없어 **AES-256 암호화 디스크 이미지(`.dmg`)를 Google Drive에
 - 키트(3-8 (1)·(2)): 사용자 확인 — Google 계정을 맥 없이 로그인 가능·2단계 수단·백업 코드 확인. Time Machine `No destinations configured`(설정 없음), `~/.infra-secrets`는 `[Included]` → Time Machine을 켜게 되면 제외 여부 재결정(§20-3 후보).
 - 관리자 맥 `rclone v1.76.1`(brew, `/opt/homebrew/bin/rclone`) 설치(결정 45). 맥 `pg_restore` libpq 19.0.
 - 정정: 관리자 맥(MacBook Air)과 서버 호스트 맥은 다른 기계(3-8 첫 문단).
+
+### 9-6. Q1 완료 · Q2 스크립트 준비 (2026-12-18)
+- Q1 마무리(사용자): 두 백업 체크 다시 만듦(노출된 URL 폐기), 키트 이미지 비밀번호 결정·종이 보관.
+- `bootstrap/09-backup-secrets.sh`(init·clip·garage·check·seal·names)와 `bootstrap/10-recovery-kit.sh`(write·verify·selftest·prompt-test) 작성. Codex 스크립트 검수 1차 반려(필수 7: 봉인 실패 전파, Garage 키 재개, 키 ID 출력, `bash -x` 노출, 필수 덤프, `backup-set.json` 계약, attach 후 장치 식별 실패) → 2차 반려(필수 1: 기존 이미지 암호화 확인) → **3차 승인**.
+- 10 selftest **18개 통과**(합성 자료, 관리자 맥 macOS 27): ①정상 ②원본 추가·삭제·값 변경 감지 ③staging 중단 후 LATEST 유지·정리 ④detach 실패 시 통과 미출력·이미지 보존·잠금 유지 ⑤`--disaster` ⑥잠금 ⑦잘린 이미지 ⑧R2 경로(로컬 폴더, 같은 crypt 설정, docker postgres 18.7 실제 덤프): 정상·COMPLETE 없는 최신 세트 건너뜀·필수 덤프 없음·목록 불일치·해시 불일치·손상 덤프 ⑨비암호화 이미지 거부 ⑩`--no-r2` 일반 실행 거부. `bash -x`로 실행해도 추적은 `set +x` 한 줄.
+- 09는 가짜 폴더로 init(재개 양방향)·clip(형식·중복·같은 URL 거부, 클립보드 비움)·names 확인. garage·check·seal은 사용자 실행 때 처음 돈다.
+- 구현 중 확인: `tmutil addexclusion`은 볼륨 최상위에 쓸 수 없음 → 이미지 안 폴더에 표시(3-8 반영). `hdiutil attach` deprecated 경고(동작함). `hdiutil isencrypted`는 알고리즘을 표시하지 않음 → 생성 시 AES-256 지정으로 보장.
+- 다음: 사용자 `prompt-test`(Q1-3 비밀번호 비표시 입력 확인) → Q2(R2 API 토큰 발급 → 09 init·clip·garage·check·seal).
