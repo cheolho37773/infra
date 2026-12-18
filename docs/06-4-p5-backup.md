@@ -458,3 +458,11 @@ USB가 없어 **AES-256 암호화 디스크 이미지(`.dmg`)를 Google Drive에
 - 09는 가짜 폴더로 init(재개 양방향)·clip(형식·중복·같은 URL 거부, 클립보드 비움)·names 확인. garage·check·seal은 사용자 실행 때 처음 돈다.
 - 구현 중 확인: `tmutil addexclusion`은 볼륨 최상위에 쓸 수 없음 → 이미지 안 폴더에 표시(3-8 반영). `hdiutil attach` deprecated 경고(동작함). `hdiutil isencrypted`는 알고리즘을 표시하지 않음 → 생성 시 AES-256 지정으로 보장.
 - 다음: 사용자 `prompt-test`(Q1-3 비밀번호 비표시 입력 확인) → Q2(R2 API 토큰 발급 → 09 init·clip·garage·check·seal).
+
+### 9-7. Q2 완료 (2026-12-18)
+- Q1-3 `prompt-test`(사용자): 비밀번호 비표시, 팝업 없이 터미널에서 입력 → 통과.
+- 09 실행(사용자, 별도 터미널, 22:21~): `init` → `clip` 5개(R2 Account API token `u-server-backup`: Object Read & Write, 버킷 `u-server-backup`만) → `garage`(키 `backup-ro`, `jblog-media`·`sample-media` R만, 버킷 생성 불가) → `check` → `seal`. `~/.infra-secrets/backup.env`(600) 키 11개, `jblog.env`·`sample.env`에 `BACKUP_PASSWORD`.
+- `check` 첫 실행에서 "예상 밖 권한" 오판 → 원인: 맥 `awk -v` 값의 줄바꿈 오류(빈 출력을 실패로 판정). 실제 권한은 정상. 수정 `e0b9a0f` 후 `check 통과`·`seal 완료`.
+- 커밋 ① `bc9e6b0`: `tenants/{jblog,sample}/sealed-db.yaml`에 `BACKUP_PASSWORD` 한 줄씩(기존 키·암호문 그대로). `tenants` Synced/Healthy, SealedSecret Synced=True, Secret 키 목록에 `BACKUP_PASSWORD`(키 5개), svc-jblog·svc-sample 파드 시작 시각·재시작 수 변화 없음.
+- `platform/backup/sealed-backup.yaml`(키 11개)은 작성만 하고 커밋하지 않음 → Q5 커밋 ④.
+- 다음: Q3 차트 변경(커밋 ② schema·템플릿 기본 false, 렌더 차이 0 → 커밋 ③ `backupRole: true` + netpol, postgres 재시작).
