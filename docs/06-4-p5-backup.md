@@ -536,7 +536,7 @@ USB가 없어 **AES-256 암호화 디스크 이미지(`.dmg`)를 Google Drive에
 - **Q7 완료**: 7-2 DB 전체 복원, 7-3 미디어 과거 시점, 7-4 정리, 7-5 키트·맥 단독 복호화. `restore-test`는 Q8-7에서 쓰므로 유지(Q8-8에서 삭제).
 - 다음: Q8 실패 주입(덤프·업로드 실패, SIGTERM, 시작 후 무신호 SIGKILL, 미기동, 동시 실행, CronJob 기한) — 시험 체크 down·메일 확인에 사용자 참여.
 
-### 9-14. Q8 실패 주입 (2026-12-18 23:38 ~ 12-19, 진행 중)
+### 9-14. Q8 실패 주입 = 완료 (2026-12-18 23:38 ~ 12-19 08:52)
 - 수동 Job 도구: CronJob에서 뽑아 `HC_MODE=drill` + 시험별 수정(yq), Active 0·suspend true 확인 후 생성. 각 시험 사이 정상 실행(`backup-fi-ok-N`)으로 시험 체크 up 복귀. R2 상태는 backup ns 조회 파드로 확인.
 
 | # | 시험 | 방법 | 결과 | 알림(사용자 확인) |
@@ -547,6 +547,8 @@ USB가 없어 **AES-256 암호화 디스크 이미지(`.dmg`)를 Google Drive에
 | 4 | 시작 후 무신호(SIGKILL) | `TEST_DUMP_SLEEP=300`, 시작 ping 뒤 `--grace-period=0 --force`(23:46:49) | 시작만 있고 완료 없음, 세트·잠금 없음 | 시작 + Grace 10분 뒤 down 메일 ✅ |
 | 6 | 동시 실행 | 6a `TEST_LOCK_HOLD=90` 중 6b 시작(시험 4 대기를 방해하지 않게 둘 다 `HC_MODE=off`) | 6b `concurrent (잠금 7초 전)` Failed, 6a Complete, COMPLETE 세트 1개(6a)·6b 세트 없음·잠금 0 | (신호 끔) |
 | 7 | CronJob 기한 | restore-test에 `*/5` CronJob 2개(기한 600·60초) 정지 상태로 00:00 넘김 → 00:02 해제 | 600초: 00:00 놓친 실행 즉시 1회 Complete, 60초: 실행 없음 → 다시 정지·삭제 | — |
-| 5 | 미기동 | tools 이미지 존재하지 않는 태그(00:02:59) | ImagePullBackOff, ping 없음 | 01:10 무렵 down 대기 |
+| 5 | 미기동 | tools 이미지 존재하지 않는 태그(00:02:59, 직전 정상 실행 00:02:40으로 up) | ImagePullBackOff, ping 없음, 2시간 뒤 `DeadlineExceeded`로 Job Failed | 01:00 정각 + 10분 = 01:10 무렵 down 메일 ✅ |
 
 - 시험 도구 결함(기록): yq에서 `"off"`가 YAML 불 값으로 바뀌어 시험 6 첫 시도의 Job 생성이 거부됨(실행 없음) → 문자열 고정 후 재실행. 시험 7 대기 명령의 zsh 비교식 오류(대기 자체는 정상).
+- **Q8-8 정리**(12-19 08:50~): 시험 Job 전부 삭제(시험 1~3 Job 기록은 CronJob 기록 한도 3/3이 먼저 정리 — 수동 Job이 CronJob ownerReference를 가지므로), R2 세트 점검 결과 **불완전 세트 0개**(모든 실패가 업로드 전), 완료 세트 11개는 모두 시험용(합성·운영 합성 데이터, 수명 주기 30일에 맡김), 잠금 0. 정상 실행 `backup-fi-ok-5`(08:51)로 시험 체크 up → 08:51 무렵 up 메일 ✅. `restore-test` namespace 삭제(남은 파드·PVC·CronJob 0). 클러스터 CronJob = `backup/backup`(suspend) + `ops/heartbeat`.
+- **Q8 완료**: 실패 경로 7종 모두 COMPLETE 없음 + 해당 신호·알림 확인(완료 기준 ③).
