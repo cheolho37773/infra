@@ -466,3 +466,12 @@ USB가 없어 **AES-256 암호화 디스크 이미지(`.dmg`)를 Google Drive에
 - 커밋 ① `bc9e6b0`: `tenants/{jblog,sample}/sealed-db.yaml`에 `BACKUP_PASSWORD` 한 줄씩(기존 키·암호문 그대로). `tenants` Synced/Healthy, SealedSecret Synced=True, Secret 키 목록에 `BACKUP_PASSWORD`(키 5개), svc-jblog·svc-sample 파드 시작 시각·재시작 수 변화 없음.
 - `platform/backup/sealed-backup.yaml`(키 11개)은 작성만 하고 커밋하지 않음 → Q5 커밋 ④.
 - 다음: Q3 차트 변경(커밋 ② schema·템플릿 기본 false, 렌더 차이 0 → 커밋 ③ `backupRole: true` + netpol, postgres 재시작).
+
+### 9-8. Q3 완료 (2026-12-18)
+- 커밋 ② `b07c7be`(차트): schema `platform.db.backupRole`(boolean, 필수 아님) + `values.yaml` 기본 false + 템플릿(초기화 SQL 3-3 블록 `\getenv`·세션 SET 4줄·`\set VERBOSITY terse`, env `BACKUP_PASSWORD`, pg_hba `host <db> <db>_backup 10.42.0.0/16 scram-sha-256`). 두 서비스 실제 값(infra-apps 값 파일 + valuesObject)으로 `helm template` **렌더 차이 0** → push 후 svc-jblog·svc-sample `b07c7be` Synced/Healthy, 파드 변화 없음.
+- push 전 docker 확인(postgres 18.7, 렌더된 `10-roles.sh`, 합성 비밀번호, `log_statement=all`): 초기화 오류 0, `jblog_backup` LOGIN·연결 1·특수 권한 없음, 역할 설정 3개, 기본 권한 2줄, TCP scram 접속 성공(`default_transaction_read_only=on`), 로그에 합성 비밀번호 0건.
+- 커밋 ③ `2323b2b`(13:49:16Z): `tenants/{jblog,sample}` valuesObject `db.backupRole: true`, `postgres-in`에 `{ns backup, pod component=backup}` 5432 규칙(같은 항목 AND). 렌더 차이는 pg_hba 1줄·체크섬·env·SQL 17줄뿐.
+  - postgres 재시작: jblog 13:49:27Z 시작 → Ready 13:49:33Z, sample 13:49:24Z → 13:49:33Z. migration hook 재실행 "No pending migrations"(jblog)·"No migrations to run"(sample).
+  - 확인: 3개 앱 Synced/Healthy/Succeeded, 파드 env `BACKUP_PASSWORD` 있음(길이만), pg_hba 줄·`pg_hba_file_rules` 로드 1, `postgres-in` 규칙 2개, backend·frontend 재시작 없음.
+  - 기능 확인 F(스크립트 재작성: 파드 직접 port-forward·포트 사용 확인·kubectl 직접 종료, 검색어는 현재 제목 단어 `delta`): 변경 전후 결과 동일(health 200, 검색 포함, frontend healthz·글 페이지 200·제목, md5 `8f0bf908…`, `_prisma_migrations` 9). jblog backend `level 50` 1건 = 13:49:31Z postgres 재시작 중 캐시 갱신 작업자 DB 오류(일시, Ready 뒤 0). sample backend Ready, 재시작 수 그대로.
+- 다음: Q4 기존 DB에 `<db>_backup` 계정 생성(먼저 Q4-0 비노출 검증, `restore-test` ns 생성).
