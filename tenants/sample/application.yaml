@@ -22,6 +22,8 @@ spec:
             mode: normal
             host: sample.jsnspace.com
             dbStorage: 10Gi
+            db:
+              backupRole: true        # 백업 덤프 계정 <db>_backup (docs/06-4 Q3)
             maxUploadMiB: 95
             mediaPublicEndpoint: http://localhost:3900
             frontend:
