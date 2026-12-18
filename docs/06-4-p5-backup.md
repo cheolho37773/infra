@@ -535,3 +535,18 @@ USB가 없어 **AES-256 암호화 디스크 이미지(`.dmg`)를 Google Drive에
 - verify 범위(스크립트 3-8 (3)): 제작 검증 모드 — Drive 사본 = 로컬 이미지, 키트 파일 목록 = MANIFEST(누락·남는 파일 0, 필수 파일), 현재 원본 목록·내용 = 키트, **키트의 `backup.env`만으로** R2 최신 COMPLETE 세트(`…-s2`) 덤프 목록 = backup-set.json services·필수 `jblog.dump`·해시 일치·`pg_restore -l` 성공(평문 덤프 파일 없음).
 - **Q7 완료**: 7-2 DB 전체 복원, 7-3 미디어 과거 시점, 7-4 정리, 7-5 키트·맥 단독 복호화. `restore-test`는 Q8-7에서 쓰므로 유지(Q8-8에서 삭제).
 - 다음: Q8 실패 주입(덤프·업로드 실패, SIGTERM, 시작 후 무신호 SIGKILL, 미기동, 동시 실행, CronJob 기한) — 시험 체크 down·메일 확인에 사용자 참여.
+
+### 9-14. Q8 실패 주입 (2026-12-18 23:38 ~ 12-19, 진행 중)
+- 수동 Job 도구: CronJob에서 뽑아 `HC_MODE=drill` + 시험별 수정(yq), Active 0·suspend true 확인 후 생성. 각 시험 사이 정상 실행(`backup-fi-ok-N`)으로 시험 체크 up 복귀. R2 상태는 backup ns 조회 파드로 확인.
+
+| # | 시험 | 방법 | 결과 | 알림(사용자 확인) |
+|---|---|---|---|---|
+| 1 | 덤프 실패 | dump `SERVICES="jblog nosuch"` | `password-missing` → main `/fail` → Job Failed(23:38:52), 세트·잠금 없음 | down 메일 ✅ |
+| 2 | 업로드 실패 | upload `R2_ACCOUNT_ID` 잘못된 값(비밀 아님) | 잠금 조회 단계 `lock check error` → `/fail`, 세트·잠금 없음. 재시도로 실패까지 **약 6분**(2시간 기한 안, 수용) | down 메일 ✅ |
+| 3 | SIGTERM | `TEST_LOCK_HOLD=300` 중 `k delete pod`(23:46:07) | 신호 받음 → 진행 중 작업 종료 → 잠금 해제 → `/fail`, 세트 없음·잠금 0 (미디어가 비어 있어 sync 대신 잠금 유지 구간에서 시험. 전송 중 SIGTERM은 로컬 J로 확인) | down 메일 ✅ |
+| 4 | 시작 후 무신호(SIGKILL) | `TEST_DUMP_SLEEP=300`, 시작 ping 뒤 `--grace-period=0 --force`(23:46:49) | 시작만 있고 완료 없음, 세트·잠금 없음 | 시작 + Grace 10분 뒤 down 메일 ✅ |
+| 6 | 동시 실행 | 6a `TEST_LOCK_HOLD=90` 중 6b 시작(시험 4 대기를 방해하지 않게 둘 다 `HC_MODE=off`) | 6b `concurrent (잠금 7초 전)` Failed, 6a Complete, COMPLETE 세트 1개(6a)·6b 세트 없음·잠금 0 | (신호 끔) |
+| 7 | CronJob 기한 | restore-test에 `*/5` CronJob 2개(기한 600·60초) 정지 상태로 00:00 넘김 → 00:02 해제 | 600초: 00:00 놓친 실행 즉시 1회 Complete, 60초: 실행 없음 → 다시 정지·삭제 | — |
+| 5 | 미기동 | tools 이미지 존재하지 않는 태그(00:02:59) | ImagePullBackOff, ping 없음 | 01:10 무렵 down 대기 |
+
+- 시험 도구 결함(기록): yq에서 `"off"`가 YAML 불 값으로 바뀌어 시험 6 첫 시도의 Job 생성이 거부됨(실행 없음) → 문자열 고정 후 재실행. 시험 7 대기 명령의 zsh 비교식 오류(대기 자체는 정상).
