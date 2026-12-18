@@ -1,4 +1,4 @@
-# P5 백업 (단계 11) 구축 계획 (v0.5, 2026-12-17) — Codex 1차 반려 → v0.2(§8) → 2차 반려 → v0.3(§8-2) → 3차 반려 → v0.4(§8-3) → 4차 반려 → v0.5(§8-4) → **Codex 5차 승인**(권장 3 반영), 사용자 결정 G1~G8 추천안 확정(결정 38~45). 보류(2026-12-17) → **재개(2026-12-18)**, Q0 통과(§9-4)
+# P5 백업 (단계 11) 구축 계획 (v0.6, 2026-12-18) — Codex 1차 반려 → v0.2(§8) → 2차 반려 → v0.3(§8-2) → 3차 반려 → v0.4(§8-3) → 4차 반려 → v0.5(§8-4) → **Codex 5차 승인**(권장 3 반영), 사용자 결정 G1~G8 추천안 확정(결정 38~45). 보류(2026-12-17) → **재개(2026-12-18)**, Q0 통과(§9-4). **v0.6: 키트 USB → 암호화 이미지 + Google Drive(§8-5), Codex 6·7차 반려 → **8차 승인****
 
 근거: docs/01 §12(백업 2단계 설계, 결정 7)·§13(감시)·§17 단계 11·§9-4(복구 키트), docs/04 §7(미디어 백업·시점 복원), docs/06 §6 P5("백업 단계 11, 별도 계획 + Codex 검수, 복원 훈련 포함"), 결정 18·25, [06-3](06-3-p4b-jblog-migration-drills.md)(P4 완료).
 
@@ -14,9 +14,9 @@ docs/01 §12에 보관만 해 둔 백업 설계를 실제로 적용하고, **복
 | 서비스별 덤프 전용 DB 계정, Garage 읽기 전용 백업 키 | 새 VM 전체 복구 모드 훈련(§2 G6, 추천: 보류) |
 | 백업 시작·성공·실패 감시(healthchecks 일정형 체크) | Sealed Secrets 키 갱신 주기 운영 |
 | 복원 훈련(`restore-test` namespace: DB 전체·미디어 과거 시점, 관리자 맥에서 키트만으로 복호화) | 미디어 정리 CronJob(미디어를 실제로 쓰는 서비스부터, §20-3) |
-| 복구 키트 암호화 USB(설계상 2단계 도입 시 필수, §12-3) | 기존 초기화 SQL의 `psql -v` 비밀번호 전달 방식 개선(새 계정만 새 방식, §3-3. 기존 3개는 §20-3에 기록) |
+| 복구 키트 암호화 이미지 + Google Drive(설계상 2단계 도입 시 필수, §12-3. v0.6에서 USB 대체, 3-8) | 기존 초기화 SQL의 `psql -v` 비밀번호 전달 방식 개선(새 계정만 새 방식, §3-3. 기존 3개는 §20-3에 기록) |
 
-완료 기준: ① 예약 실행 1회 이상 성공(COMPLETE + 성공 ping) ② 복원 훈련 통과(DB 스키마·권한·데이터 일치, 미디어 과거 시점 복원, 맥에서 키트만으로 복호화) ③ 실패 주입(덤프·업로드·강제 종료·동시 실행·무신호)에서 COMPLETE 없음 + 해당 신호/알림(§4 Q8) ④ USB 키트 확인 ⑤ 문서 갱신.
+완료 기준: ① 예약 실행 1회 이상 성공(COMPLETE + 성공 ping) ② 복원 훈련 통과(DB 스키마·권한·데이터 일치, 미디어 과거 시점 복원, 맥에서 키트만으로 복호화) ③ 실패 주입(덤프·업로드·강제 종료·동시 실행·무신호)에서 COMPLETE 없음 + 해당 신호/알림(§4 Q8) ④ 키트 확인(Drive에서 내려받은 이미지 `verify`) ⑤ 문서 갱신.
 
 ## 1. 현재 상태 (2026-12-17 확인)
 
@@ -36,7 +36,7 @@ docs/01 §12에 보관만 해 둔 백업 설계를 실제로 적용하고, **복
 |---|---|---|---|---|
 | G1 | 오프사이트 저장 위치 | **A. Cloudflare R2**(설계 원안) / B. 관리자 맥 외장 디스크 / C. 다른 클라우드(S3·B2) | **A** | VM과 다른 장소. 이미 Cloudflare 계정·도메인 있음. 10GB·월 100만 쓰기 무료(현재 데이터 수 MB). **R2 사용 신청 때 결제 수단 등록 필요**(무료 범위 안이면 청구 0). B는 맥 분실·고장 때 같이 사라짐 |
 | G2 | DB 덤프 계정 | **A. 서비스별 `<db>_backup`**(테이블·시퀀스 SELECT, 읽기 전용, 연결 1) / B. owner 재사용 / C. `pg_read_all_data` | **A** | B는 스키마 변경 권한까지 가짐. C는 금지. A는 비밀번호가 서비스당 1개 늘어남(봉인 2곳) |
-| G3 | 복구 키트 암호화 USB | **A. 이번 P5에서 준비** / B. 나중에 | **A** | 설계 §12-3: crypt 비밀번호가 맥에만 있으면 맥+서버 동시 손실 때 백업이 무용 |
+| G3 | 복구 키트 암호화 USB | **A. 이번 P5에서 준비** / B. 나중에 | **A** | 설계 §12-3: crypt 비밀번호가 맥에만 있으면 맥+서버 동시 손실 때 백업이 무용. **v0.6 변경(2026-12-18): USB 없음 → 암호화 이미지 + Google Drive**(3-8, §8-5) |
 | G4 | 실행 시각과 잠자기 | **A. 매일 03:00 KST, 놓친 실행은 기한 23시간 안에 깨어나면 1회 실행**(`startingDeadlineSeconds: 82800`) / B. 낮 시간 고정 | **A** | 03:00~다음날 02:00 사이에 깨면 놓친 실행이 바로 돈다. **02:00~03:00에 깨면 기한 초과로 건너뛰고 03:00 예약 실행을 기다린다**(최대 1시간 공백). 하루 넘게 잠들었으면 최근 1회만 판단. RPO = 약 24시간 + 잠든 시간. 기한 동작은 Q8-7 시험 |
 | G5 | 백업 감시 | **A. healthchecks 일정형(Cron) 체크 `0 3 * * *` Asia/Seoul, Grace 20시간, 시작 ping 사용** / B. 기간형 Period 26시간(설계값) | **A** | 일정형은 **매 03:00 실행마다** 23:00(KST)까지 성공 ping을 기대 → 그날 파드가 아예 안 떠도(무신호) 그날 밤 알림, 다음 날 성공에 가려지지 않음. 실패는 `/fail`로 즉시, 시작 후 20시간 안에 끝나지 않으면 알림. 대가: 03:00~23:00 내내 맥이 잠들어 있던 날은 오탐(수용, 맥이 낮에 켜지는 날이 대부분). B는 이전 성공부터 시간을 재므로 하루 누락이 다음 성공에 가려짐. **시험(Q6~Q8)은 별도 시험용 체크**(짧은 Grace)로 하고 운영 체크는 Q9까지 정지 |
 | G6 | 새 VM 전체 복구 훈련 | A. 이번에 / **B. 보류** | **B** | 새 VM·k3s 재설치가 필요해 범위가 큼. 데이터 경로(덤프·미디어·키)는 이번 훈련으로 증명. 첫 실사용자 공개 전 별도 계획 |
@@ -55,7 +55,7 @@ docs/01 §12에 보관만 해 둔 백업 설계를 실제로 적용하고, **복
 | `tenants/<svc>/` | `sealed-db.yaml`에 `BACKUP_PASSWORD`, `application.yaml` valuesObject `backupRole: true`, `networkpolicy.yaml`에 backup → postgres 5432 |
 | `platform/storage/garage.yaml` | `garage-s3-in`에 backup peer 추가 |
 | `bootstrap/09-backup-secrets.sh` | 비밀값 생성·수집·봉인(값 비출력) |
-| `bootstrap/10-recovery-kit.sh` | USB 키트 복사·검증(사용자 실행) |
+| `bootstrap/10-recovery-kit.sh` | 키트 이미지 작성(`write`)·Drive 사본 검증(`verify`)(사용자 실행) |
 
 docs/01 §12-1·§12-4의 "`platform/backup/values.yaml`의 `suspended`"는 "**`platform/backup/cronjob.yaml`의 `spec.suspend`**"로 고친다(복구 모드 커밋도 이 필드).
 
@@ -140,10 +140,54 @@ ALTER DEFAULT PRIVILEGES FOR ROLE <db>_owner IN SCHEMA <s> GRANT SELECT ON SEQUE
 - 봉인: `kubeseal --cert ../infra-apps/sealed-secrets-cert.pem --scope strict`(값은 파일→stdin). 커밋 전 gitleaks.
 - Claude는 `~/.infra-secrets` 파일 내용을 읽거나 해시하지 않는다(CLAUDE.md). 확인은 클러스터 Secret 키 이름·SealedSecret Synced·실제 접속 성공으로 한다.
 
-### 3-8. 복구 키트 USB (G3-A)
-- 사용자가 USB를 "APFS(암호화됨)"로 포맷(디스크 유틸리티 → 지우기). 비밀번호는 맥 키체인에 저장하지 않음.
-- `bootstrap/10-recovery-kit.sh`(**사용자가 `!`로 실행**): `~/.infra-secrets/`, 서비스 저장소 `.env`(있는 것만), `RECOVERY.md`(비밀 없음: 복원 순서·명령·R2 버킷 이름)를 USB `u-server-kit/<날짜>/`로 복사 → 원본과 `cmp -s`로 바이트 비교 → **"일치 N개 / 불일치 0개"와 파일 이름만 출력**. Claude는 출력 숫자만 본다.
-- 갱신 규칙: `~/.infra-secrets` 값이 바뀌면 키트 재실행(CLAUDE.md "비밀값"에 추가).
+### 3-8. 복구 키트: 암호화 디스크 이미지 + Google Drive (G3, v0.6 변경)
+USB가 없어 **AES-256 암호화 디스크 이미지(`.dmg`)를 Google Drive에 보관**한다(2026-12-18 사용자 결정, §8-5). 목적은 같다: crypt 비밀번호를 포함한 비밀값 사본을 **맥도 서버도 아닌 곳**에 둔다. u-server는 맥 위 VM이라 "맥 + 서버 동시 손실"이 한 사건(분실·도난·고장)으로 일어난다.
+
+**(1) 열쇠 두 개는 맥 없이 쓸 수 있어야 한다** (Codex 6차 필수 1)
+- **이미지 비밀번호**: 독립적으로 무작위 선택한 단어 6개 이상(또는 무작위 문자열 20자 이상). 다른 곳(특히 Google 계정)과 재사용 금지. **맥 키체인·Google 계정·Drive에 저장 금지.** 사용자가 외우고, 종이 사본을 **맥과 다른 장소**에 둔다(같은 집이면 화재·도난 때 함께 잃음).
+- **Google 계정 접근**: 맥 없이 로그인할 수 있어야 한다. Q1에서 사용자가 확인: ① Google 비밀번호를 기억하거나 맥 밖에 사본이 있다 ② 2단계 인증 수단이 맥이 아닌 것(휴대폰 등)이다 ③ **백업 코드**(Google 계정 → 보안 → 2단계 인증 → 백업 코드)를 종이로 출력해 이미지 비밀번호 종이와 같은 곳(맥 밖)에 둔다. 이 값들을 키트 이미지 안에만 두면 순환 의존이므로 금지.
+- Q9-2에서 종이 사본만으로 실제로 열리는지 확인(이미지 비밀번호를 종이에서 읽어 `verify` 실행).
+
+**(2) 이미지와 마운트** (Codex 6차 필수 2·5)
+- 이미지 위치: 맥 로컬 `~/u-server-kit.dmg`(Google Drive 동기화 폴더 밖). 생성 `hdiutil create -size 64m -fs APFS -encryption AES-256 -volname u-server-kit ~/u-server-kit.dmg`.
+- **비밀번호는 `hdiutil`이 터미널에서 직접 묻는다**(비표시 입력). 스크립트는 비밀번호를 인자·환경변수·파일·로그로 받지 않고 `set -x`를 쓰지 않는다(`hdiutil` 매뉴얼: 인자는 프로세스 목록 노출). Finder로 열 때 "키체인에 암호 기억"은 끈다. Q1에서 **합성 이미지**(버릴 비밀번호, 내용 없음)로 `!` 실행 시 비표시 입력이 되는지 먼저 확인한다.
+- 마운트: 전용 경로 `~/.u-server-kit-mnt`(700, 동기화 폴더 밖) 아래에 실행마다 새 디렉터리, `hdiutil attach -nobrowse -noautoopen -mountpoint <그 디렉터리>`(verify는 `-readonly` 추가). 이미지 안 루트에 `.metadata_never_index`를 두어 Spotlight 색인을 막는다(`write`가 처음 만들 때 생성).
+- Time Machine: Q1에서 사용자가 `tmutil destinationinfo`로 설정 여부를, `tmutil isexcluded ~/.infra-secrets`로 원본 제외 여부를 확인(결과만 보고). 설정돼 있고 원본이 제외되지 않았다면 맥 평문 원본이 이미 백업되고 있는 것이므로 별도 과제로 기록. 키트 마운트 디렉터리는 스크립트가 복사 **전에** `tmutil addexclusion`을 걸고 `tmutil isexcluded`로 확인, 실패하면 복사하지 않고 중단.
+- **잠금과 실행 ID**: `~/.u-server-kit-mnt/lock`을 `mkdir`로 잡는다(이미 있으면 "다른 실행 중 또는 이전 실행 비정상 종료 — 확인 후 수동 삭제"로 중단). 실행 ID = `<YYYYMMDD-HHMMSS>-<PID>`(staging·확정 폴더·마운트 디렉터리 이름에 사용, 충돌 시 중단).
+- **정리(trap EXIT·INT·TERM)** (Codex 7차 필수 4):
+  - 작업 결과 `RC`와 정리 결과를 따로 기록한다. 신호·오류로 들어오면 원래 실패 상태를 보존(정리가 성공해도 성공으로 바뀌지 않음).
+  - 재진입 방지 플래그(정리는 한 번만).
+  - **이번 실행이 attach한 장치만** detach: attach 출력에서 장치(`/dev/diskN`)를 기록해 두고 그 장치만 `hdiutil detach` → 실패하면 `-force` 1회 → 그래도 실패하면 "**detach 실패: 장치 /dev/diskN, 수동 정리 `hdiutil detach -force /dev/diskN`, 업로드 금지**"를 출력하고 내려받은 이미지는 **지우지 않는다**.
+  - 잠금 해제는 detach 성공 뒤에만.
+  - **"통과"·"Drive에 올리세요"는 `RC = 0` 그리고 detach 성공일 때만** 출력. 그 외에는 실패 사유와 비 0 종료.
+- **Drive 업로드는 닫힌 암호문 파일만**: `write`가 detach 성공을 출력한 뒤에만 사용자가 `~/u-server-kit.dmg`를 Drive에 올린다(웹 업로드, 또는 Drive 데스크톱 앱 폴더로 **복사**). 마운트 디렉터리·평문 임시 폴더는 동기화 폴더에 두지 않는다. 업로드가 끝나기 전에는 로컬 이미지를 다시 열거나 수정하지 않는다. Drive에서 같은 이름 파일은 새 버전으로 교체.
+
+**(3) `bootstrap/10-recovery-kit.sh`** (**사용자가 `!`로 실행**, 출력은 숫자·파일 이름·판정만. Claude는 이미지·마운트한 키트·Drive 파일의 내용을 읽거나 해시하지 않는다)
+- `write` (원자적 작성, Codex 6차 권장·7차 필수 3)
+  1. 잠금 → 이미지가 없으면 생성 → 열기(전용 마운트, Time Machine 제외 확인).
+  2. **복사 전에 원본 목록 확정**: `~/.infra-secrets/`의 파일(상대 경로 `infra-secrets/<이름>`)과 `~/IdeaProjects/toy_project/<서비스 저장소>/.env` 중 있는 것(`services/<저장소>/.env`, 경로 보존). 목록이 0개면 실패. 이 목록이 `MANIFEST.txt`(파일 이름·상대 경로만, 값·해시 없음)다.
+  3. `u-server-kit/.staging-<실행 ID>/`에 목록대로 복사 + `RECOVERY.md`(비밀 없음) + `MANIFEST.txt`.
+  4. 검사: staging의 파일 목록(`RECOVERY.md`·`MANIFEST.txt` 제외) = MANIFEST **정확히 일치**(누락 0, 남는 파일 0), 각 파일 원본과 `cmp -s` 일치(`cmp` 종료 코드 1·2 모두 실패). 하나라도 실패하면 staging 삭제 후 실패.
+  5. 확정: `mv .staging-<ID> <ID>` → `LATEST.tmp`에 `<ID>` 한 줄을 쓰고 `sync` → `mv -f LATEST.tmp LATEST`(같은 볼륨 안 rename = 원자적) → **rename 성공 뒤에만** 확정 폴더가 3개 이상이면 LATEST가 아닌 오래된 것부터 지워 2개만 남김. 남은 `.staging-*`(이전 중단분)도 이때 삭제.
+  6. detach(정리 규칙). `RC = 0`·detach 성공이면 "목록 N개 / 일치 N / 불일치 0, 확정 <ID>, Drive에 올리세요" 출력.
+- `verify [--disaster] <Drive에서 내려받은 이미지>` (Codex 6차 필수 3·4, 7차 필수 1·2)
+  - 기본 모드(**제작 검증**, 맥 원본이 있을 때): 아래 전부. `--disaster` 모드(**재난 복구 검증**, 원본 없음): 2·5를 건너뛰고 "비교 생략"으로 출력. 재난 때는 이 모드로 키트만 연다.
+  1. 업로드 완료 뒤 **Drive에서 별도 경로(`~/Downloads` 등)로 새로 내려받은** 파일을 인자로 받는다. 잠금.
+  2. (기본 모드) 내려받은 이미지 = 로컬 `~/u-server-kit.dmg`(`cmp -s`). 불일치·오류면 실패.
+  3. 내려받은 이미지를 `-readonly`로 열기(사용자 비밀번호 입력).
+  4. **키트만으로 판정**: `LATEST`가 비어 있지 않고 가리키는 폴더가 있음 → 그 폴더의 파일 목록(`RECOVERY.md`·`MANIFEST.txt` 제외) = `MANIFEST.txt` **정확히 일치**, 목록 0개면 실패, 필수 파일(`infra-secrets/backup.env`, `infra-secrets/sealed-secrets-key.yaml`, `RECOVERY.md`) 포함.
+  5. (기본 모드) 현재 원본 목록을 write 2와 같은 규칙으로 **다시 수집**해 `MANIFEST.txt`와 정확히 일치하는지(원본에 새 파일이 생겼으면 실패) + 각 파일 원본과 `cmp -s`(종료 코드 1·2 모두 불일치) → 하나라도 다르면 실패(키트가 낡음 → `write` 다시).
+  6. **맥 단독 복호화**(Q7-5): 키트의 `backup.env`만으로 rclone 원격을 환경변수(`RCLONE_CONFIG_*`)로 구성(설정 파일 없음, 값 비출력) → `r2crypt:sets/` 최신 세트의 `COMPLETE` 확인 → `jblog.dump`를 **디스크에 쓰지 않고 두 번 읽는다**(덤프는 수 MB라 비용 작음):
+     - 1회차 해시: `rclone cat … | shasum -a 256` → `PIPESTATUS` 두 값 모두 0이어야 함(끝까지 읽은 해시) → 값 = 같은 세트 `backup-set.json`의 sha256.
+     - 2회차 형식: `rclone cat … | pg_restore -l > /dev/null` → `pg_restore` 종료 코드 0이어야 함. `pg_restore -l`은 TOC만 읽고 끝날 수 있으므로 이때 `rclone`의 종료 코드는 0 또는 SIGPIPE(141)만 허용(그 외는 실패).
+     - `tee`·프로세스 치환으로 한 스트림을 나누지 않는다(조기 종료·종료 상태 누락 방지).
+     - 평문 덤프 임시 파일이 생기지 않으므로 `rm -P`가 필요 없다(`rm -P`는 APFS·SSD에서 안전 삭제를 보장하지 않으므로 쓰지 않는다).
+  7. 정리(정리 규칙): detach 성공 **그리고** `RC = 0`일 때만 내려받은 이미지 `rm`(암호문이라 일반 삭제). 실패면 이미지를 남겨 재시험.
+  8. 출력: 모드, 이미지 일치(또는 비교 생략), 키트 파일 N개(누락 0·남는 파일 0), 원본 비교 일치 N / 불일치 0(또는 비교 생략), 최신 세트 이름, COMPLETE 있음, 해시 일치, `pg_restore -l` 성공, detach 성공 → `RC = 0`일 때만 "통과".
+- **스크립트 자체 시험**(Q1-3 뒤, 실제 비밀 없이, Codex 7차 권장 3): 합성 원본 폴더(`KIT_SRC_DIR` 등 시험용 경로 덮어쓰기, 가짜 파일)와 합성 이미지로 — ① 정상 write → verify(R2 단계는 `--no-r2` 시험 옵션으로 건너뜀) ② 원본 1개 삭제·추가 후 verify 실패 ③ staging 중 중단(INT) → LATEST 이전 값 유지·다음 write에서 staging 정리 ④ 마운트 안에서 파일을 연 채 detach 실패 → "통과" 미출력·이미지 보존·장치 안내 ⑤ `--disaster` 모드 비교 생략 ⑥ 잠금 중복 실행 거부 ⑦ 내려받기 중단(잘린 이미지) → 비교·열기 실패. 합성 이미지는 시험 뒤 삭제. 큰 덤프의 TOC 조기 종료(141 허용)는 Q7-5 실제 덤프로 확인.
+- 갱신 규칙: `~/.infra-secrets` 또는 서비스 `.env` 값이 바뀌면 `write` → Drive 업로드 → `verify`(CLAUDE.md "비밀값"에 추가).
+- Drive **버전 기록**에는 예전 이미지(예전 crypt 비밀번호·Sealed Secrets 개인 키 포함)가 남는다. 같은 이미지 비밀번호로 열리므로 "예전 값은 무효"로 위험을 닫지 않는다 → 값 교체 때 Drive의 "버전 관리"에서 예전 버전을 지우는 것을 갱신 절차에 포함(사용자), 유출 대응은 §6.
+- USB가 생기면 같은 이미지를 USB에도 복사해 사본을 늘릴 수 있다(선택, 계획 변경 없음).
 - Sealed Secrets 키: 키트의 키가 **현재 활성 키**인지는 클러스터 `sealed-secrets` 키 Secret의 인증서 지문과 `infra-apps/sealed-secrets-cert.pem`(공개) 지문이 같은지, 그리고 키트 파일이 그 Secret을 내보낸 것인지(내보낸 날짜 이후 키 갱신 없음: `keyrenewperiod: 0`, 키 Secret 개수 1개)로 확인. 불일치면 사용자 실행으로 다시 내보내기.
 
 ## 4. 절차
@@ -162,7 +206,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE <db>_owner IN SCHEMA <s> GRANT SELECT ON SEQUE
 2. healthchecks.io 체크 2개:
    - 운영 `u-server backup`(G5 값): 만든 직후 **Pause**, 설정 "When a paused check receives a ping" = **Ignore the ping, stay in the paused state**(Q9까지 어떤 ping에도 재개되지 않음).
    - 시험 `u-server backup drill`: 일정형 `0 * * * *` Asia/Seoul, Grace 10분(Q6~Q8용, Q9에서 삭제).
-3. 암호화 USB 준비(G3), `brew install rclone`(G8).
+3. 키트 준비(G3, 3-8 (1)·(2), 사용자 확인 후 '네/아니요'만 보고): 이미지 비밀번호 정하기·종이 사본을 맥 밖에 보관, Google 계정을 맥 없이 로그인 가능(비밀번호·맥이 아닌 2단계 수단)·백업 코드 종이 출력해 같은 곳에 보관, `tmutil destinationinfo`로 Time Machine 설정 여부, **합성 이미지로 `hdiutil` 비밀번호 비표시 입력 확인**(버릴 비밀번호, 확인 후 삭제). 실제 이미지 생성은 Q7-5 `write`에서. `brew install rclone`(G8).
 
 ### Q2. 비밀값 생성·봉인
 1. `bootstrap/09-backup-secrets.sh`(사용자 실행) → 키 이름만 확인(`HC_BACKUP_URL`·`HC_DRILL_URL` 둘 다 포함).
@@ -204,7 +248,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE <db>_owner IN SCHEMA <s> GRANT SELECT ON SEQUE
    - 운영 복구 절차 메모(§12-4 갱신): 새 클러스터에서는 차트 초기화가 역할을 만든 상태에서 같은 명령으로 복원한다. 데이터만 확인할 때는 `--no-owner --no-acl`.
 3. **미디어 과거 시점 복원**(버킷 내용과 무관하게 항상 실시): 임시 쓰기 키로 `sample-media`에 합성 객체 `p5-drill/<uuid>.txt`(내용 sha256 기록) 업로드 → 수동 백업 S1(COMPLETE) → 합성 객체 삭제 → 수동 백업 S2 → 확인: S2 기준 `media/current`에 없음, `media/history/<D>/sample-media/p5-drill/…`에 있음 → **§12-2 규칙으로 S1 시점 복원**: 복원 파드의 로컬 디렉터리에 `media/current/sample-media` + D(S1 날짜) 이후 `media/history/*/sample-media`를 `--ignore-existing`으로 합침 → 합성 객체 존재·sha256 일치. 기존 객체도 버킷마다 `cryptcheck` 차이 0.
 4. 정리: 임시 쓰기 키 삭제, 합성 객체 이력은 수명 주기에 맡김(기록).
-5. **복구 키트 USB 최초 작성·검증**(3-8, 사용자 `!` 실행, 숫자만 확인) → **맥 단독 복호화(키트 독립성)**: 클러스터를 쓰지 않고 맥에서 USB 키트의 `backup.env`만으로 rclone 임시 설정(사용자 실행 스크립트, env로 구성·파일 남기지 않음) → 최신 세트 목록·`COMPLETE` 확인 → `jblog.dump` 받아 `pg_restore -l` 성공·sha256 = `backup-set.json` → 임시 파일 `rm -P`.
+5. **복구 키트 최초 작성·검증 + 맥 단독 복호화**(3-8 (3), 사용자 `!` 실행, 출력의 숫자·판정만 확인): `write` → detach 성공 확인 → 사용자가 이미지를 Google Drive에 업로드 → 업로드 완료 뒤 Drive에서 별도 경로로 새로 내려받기 → `verify <내려받은 파일>` 통과(이미지 일치, 키트만으로 파일 목록 확인, 원본 비교 불일치 0, 클러스터 없이 키트의 `backup.env`만으로 최신 세트 `COMPLETE`·`jblog.dump` `pg_restore -l` 성공·해시 = `backup-set.json`, 평문 덤프 파일 없음, detach 성공).
 6. `restore-test`는 Q8-7에서도 쓰므로 **Q8 정리 단계에서 삭제**한다.
 
 ### Q8. 실패 주입 (CronJob 정지 상태, 모두 `HC_MODE=drill`, 각 경로를 따로 확인)
@@ -220,7 +264,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE <db>_owner IN SCHEMA <s> GRANT SELECT ON SEQUE
 
 ### Q9. 활성화와 마무리
 1. 운영 체크 확인·재개(사용자): 일정 `0 3 * * *`, 시간대 Asia/Seoul, Grace 20시간, 알림 수신처(메일) 연결, 대시보드 "Send test notification"으로 테스트 메일 수신 → paused-ping 설정을 기본(**Unpause**)으로 바꾸고 Resume → 시험 체크 삭제. 커밋 ⑤: `spec.suspend: false`. 03:00~다음날 02:00 사이에 활성화하면 그날 놓친 실행이 바로 1회 돈다(02:00~03:00이면 03:00 예약 실행). 예약 실행 Complete + 시작·성공 ping 확인, 다음 날 03:00 실행도 확인.
-2. 복구 키트 USB 최종본 재작성·검증(3-8, Q7-5 뒤 바뀐 값이 있으면 반영), 사용자 보관.
+2. 복구 키트 최종본 `write` → Drive 업로드 → `verify`(3-8, Q7-5 뒤 바뀐 값이 있으면 반영). 이번 `verify`는 **종이 사본의 이미지 비밀번호로** 연다(종이 사본 실효 확인). Drive 예전 버전 정리(사용자). 사용자 확인: 종이 사본(이미지 비밀번호·Google 백업 코드)이 맥과 다른 장소에 있음.
 3. 문서: docs/01 §12 "적용됨"(결정 7 해소, §12-0, §12-1 suspend 위치·SET·ping, §12-2 SET 날짜, §12-4 복원 명령·역할 선생성), §13 백업 감시(G5), §17 단계 11, §20(편차), docs/04 §7, docs/06 P5 완료·온보딩 체크리스트(backupRole·netpol·backup-ro·목록·객체 키 불변·owner만 객체 생성), docs/README 결정(G1~G8 → 결정 38~45), CLAUDE.md(현재 상태, 비밀값: 키트 갱신, 함정: 백업 수동 실행 규칙), §20-3(분기 복원 훈련, 기존 초기화 SQL `-v` 개선, 전체 복구 훈련 G6).
 4. 새 최상위 폴더 없음(`platform/backup`) → 에이전트 deny 목록 변경 없음(확인).
 
@@ -246,7 +290,12 @@ ALTER DEFAULT PRIVILEGES FOR ROLE <db>_owner IN SCHEMA <s> GRANT SELECT ON SEQUE
 
 | 위험 | 대응 |
 |---|---|
-| crypt 비밀번호 분실 → 백업 무용 | 키트 2곳(맥 + USB), Q7-5로 키트 단독 복호화 증명 |
+| crypt 비밀번호 분실 → 백업 무용 | 키트 2곳(맥 `~/.infra-secrets` + Google Drive 암호화 이미지), Q7-5로 **Drive에서 내려받은** 키트 단독 복호화 증명 |
+| 키트 이미지 비밀번호 분실 → 키트 무용 | 사용자 기억 + 종이 사본(맥과 다른 장소). 맥·Google에 저장 금지. Q9-2에서 종이 사본으로 실제 열기 |
+| 맥 손실 후 Google 로그인 불가 → 키트 접근 불가 | 맥이 아닌 2단계 수단 + 백업 코드 종이(맥 밖). Q1-3 확인 |
+| Drive 사본 삭제·변조·접근 불능(계정 정지 등) | 삭제·접근 불능: 맥에 원본·로컬 이미지가 남아 있는 동안은 다시 올리면 됨(맥과 동시 손실일 때만 문제, 확률 낮음 수용). USB 생기면 사본 추가. **변조: 잔여 위험(수용)** — 원본이 있을 때는 `verify` 기본 모드의 이미지·파일 비교로 드러나지만, 원본이 없는 재난 때(`--disaster`)는 R2 복호화 성공이 `backup.env`만 증명할 뿐 `sealed-secrets-key.yaml`·서비스 `.env`·`RECOVERY.md`의 무결성은 보장하지 않는다(MANIFEST는 이름만). 비밀번호 없이 의미 있는 변조는 어렵지만 탐지 보장은 없음 |
+| Drive 이미지 유출(Google 계정 탈취) — **암호문만** | AES-256 + 무작위 긴 비밀번호로 오프라인 대입 방어, Google 2단계 인증. 이미지 비밀번호가 함께 유출된 증거가 없으면 이미지 비밀번호 교체(새 이미지 `write`)·Drive 예전 버전 삭제 |
+| 이미지 **복호화 가능 유출**(이미지 비밀번호도 노출 의심) | 키트의 모든 값이 노출된 것으로 본다: Sealed Secrets 키 갱신·전체 재봉인, R2·Garage·DB·healthchecks·deploy-bot 등 전부 교체. crypt 비밀번호는 바꾸면 기존 백업을 못 여므로 새 crypt 설정·새 R2 경로로 새 백업 시작 후 예전 세트는 보존 기간 뒤 삭제. 별도 계획 + Codex |
 | R2 토큰 유출 | 버킷 전용. 유출 시 폐기·재발급·재봉인. 내용은 crypt로 암호화 |
 | 맥 잠자기로 며칠 백업 없음 | G4(깨어나면 실행), G5(그날 23:00 알림). RPO = 약 24시간 + 잠든 시간(수용). 03:00~23:00 내내 잠든 날 오탐(수용) |
 | 무신호 실패(파드 미기동·SIGKILL·노드 정지) | 일정형 체크가 그날 23:00에 알림, 시작 후 미완료는 Grace 20시간(같은 원리를 시험 체크로 Q8-4·5에서 확인) |
@@ -259,6 +308,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE <db>_owner IN SCHEMA <s> GRANT SELECT ON SEQUE
 ## 7. Codex 검수 요청 항목
 1. 4차 필수 3개·권장 3개 반영(§8-4)이 충분한지.
 2. 시퀀스 유효 조건(전후 값 같음)으로 동등성 판정이 성립하는지.
+3. (6~8차, v0.6) 복구 키트를 USB 대신 암호화 이미지 + Google Drive로 바꾼 것(3-8, §8-5)이 §12-3 목적(맥+서버 동시 손실 대비)을 채우는지, 비밀값 규칙(Claude 비노출, 키체인 저장 금지)과 맞는지, 검증(`verify`·Q7-5)이 충분한지.
 
 ## 8. Codex 1차 반영표
 
@@ -312,6 +362,48 @@ ALTER DEFAULT PRIVILEGES FOR ROLE <db>_owner IN SCHEMA <s> GRANT SELECT ON SEQUE
 | 권장 | — | 운영 체크 설정·알림 경로 | Q9-1 일정·시간대·Grace·수신처 확인 + 테스트 알림 |
 | 권장 | — | 시험 번호 참조 | 위험표 Q8-6 |
 - Codex 5차 **승인**(필수 없음). 권장 3(시퀀스 단조성 확인·판정 범위, 동시 실행 시험을 잠금 유지 후크로 재현, G4 시험 번호) 반영.
+
+### 8-5. v0.6 변경: 복구 키트 USB → 암호화 이미지 + Google Drive (2026-12-18)
+
+| 항목 | v0.5 | v0.6 |
+|---|---|---|
+| 이유 | — | 사용자에게 USB가 없음. 사용자 선택: Google Drive(A안: 이미지+클라우드 / B: 비밀번호 관리자 / C: 키트만 연기 중 A) |
+| 보관 | 암호화 USB(APFS 암호화) | 로컬 `~/u-server-kit.dmg`(AES-256) + Google Drive 사본 |
+| 열쇠 | USB 비밀번호(키체인 저장 안 함) | 이미지 비밀번호: 사용자 기억 + 종이 사본(맥과 다른 장소), 키체인·Google·Drive 저장 금지 |
+| 검증 | USB에 쓴 직후 원본 비교 | `write` 직후 원본 비교 + **Drive에서 새로 내려받은 이미지** 바이트 비교·내용 비교(`verify`) + 그 이미지로 맥 단독 복호화(Q7-5) |
+| 새 위험 | — | 제3자 클라우드 보관(Google 계정 탈취 → 오프라인 대입), 이미지 비밀번호 분실(§6) |
+| 바뀐 곳 | — | §0, G3, 3-1, 3-8, Q1-3, Q7-5, Q9-2, §6 |
+| 승인 후 갱신(Q9-3에 포함) | — | docs/00 §(비밀값 표 "복구 키트" 행·체크리스트 "선택: 암호화 USB"), docs/01 결정 18 문구·결정 40(과거 기록 보존, "v0.6 변경" 덧붙임)·§9-4 손실 표("USB 없음/있음" → "키트 사본 없음/있음(Drive 이미지 또는 USB)")·§12-0·§12-3·§17·§18 USB 문구, docs/README 결정(v0.6 변경 추가, 과거 이력 보존), CLAUDE.md 비밀값(**마운트한 키트·Drive 이미지도 내용 읽기·해시 금지, 사용자 실행 비교만**, 키트 갱신 절차) |
+
+#### Codex 6차(v0.6) 반려 → 반영
+
+| # | 분류 | 지적 | 반영 |
+|---|---|---|---|
+| 1 | 필수 | Google 계정 접근 복구 경로 없음(맥 손실 시) | 3-8 (1): 맥 아닌 2단계 수단·백업 코드 종이(맥 밖), 키트 안에만 두기 금지. Q1-3 확인, §6 행 추가 |
+| 2 | 필수 | 마운트 중 평문 보호·실패 시 정리 | 3-8 (2): 전용 마운트 경로(700), `.metadata_never_index`, Time Machine 확인·제외, trap detach·force 재시도·실패 시 "업로드 금지" |
+| 3 | 필수 | verify가 이미지를 지운 뒤 Q7-5가 다시 엶, 필수 파일·0개 판정 없음 | verify 한 흐름(다운로드 → 이미지 비교 → 읽기 전용 열기 → 키트만으로 MANIFEST·필수 파일 → 원본 비교 → 맥 단독 복호화 → detach → 삭제), `cmp` 오류도 실패 |
+| 4 | 필수 | `rm -P`는 안전 삭제 보장 아님 | 평문 덤프를 디스크에 쓰지 않음(`rclone cat` → 파이프 `pg_restore -l`·해시), 암호문 이미지는 일반 `rm`, `rm -P` 삭제 |
+| 5 | 필수 | 업로드 대상을 닫힌 암호문으로 고정 | detach 성공 뒤에만 업로드, 마운트·평문 폴더 동기화 금지, 업로드 중 수정 금지, 별도 경로로 내려받기 |
+| 6 | 필수 | 문서 갱신 지점 누락 | 위 "승인 후 갱신" 행(docs/00, docs/01 결정 18·§9-4·§12-0·§17·§18, README, CLAUDE.md 키트 읽기 금지) |
+| 권장 | — | 비밀번호 입력 사전 검증 | Q1-3 합성 이미지로 비표시 입력 확인, 인자·환경변수·로그·`set -x` 금지 |
+| 권장 | — | 비밀번호 강도 | 독립 무작위 단어 6개+ 또는 무작위 20자+, 재사용 금지, Q9-2 종이 사본으로 실제 열기 |
+| 권장 | — | 유출 구분·Drive 위험 | §6: 암호문만 유출 / 복호화 가능 유출 / 삭제·변조·접근 불능 구분, Drive 예전 버전 삭제를 갱신 절차에 포함 |
+| 권장 | — | 원자적 작성 | staging → 비교 → `mv` 확정 → `LATEST` → 최근 2개 보존 |
+
+#### Codex 7차(v0.6) 반려 → 반영
+
+| # | 분류 | 지적 | 반영 |
+|---|---|---|---|
+| 1 | 필수 | 동시 파이프(`tee`)의 전체 소비·종료 상태 | verify 6: 두 번 읽기(해시는 `PIPESTATUS` 모두 0, 형식은 `pg_restore` 0 + `rclone` 0/141만), `tee` 금지 |
+| 2 | 필수 | 원본 없으면 verify가 먼저 실패 | 기본(제작) / `--disaster`(재난) 모드 분리, 비교 생략 출력 |
+| 3 | 필수 | MANIFEST 완전성, LATEST 원자성 | 복사 전 원본 목록 확정(경로 보존) → 복사본 = 목록 정확히 일치, `LATEST.tmp` + `sync` + rename, rename 뒤에만 과거 세대 삭제 |
+| 4 | 필수 | trap이 detach 성공과 작업 성공을 섞음 | RC·정리 결과 분리, 재진입 방지, 자기 장치만 detach, "통과"는 RC 0 + detach 성공일 때만, detach 실패 시 이미지 보존·장치·수동 정리 안내 |
+| 5 | 필수 | §6 변조 탐지 과대 주장 | 원본 없는 재난 때 키트 전체 무결성 탐지 보장 없음 → 잔여 위험(수용)으로 명시 |
+| 권장 | — | Time Machine 단정 | 설정 여부·원본 제외 여부 구분, 마운트 제외를 복사 전 `isexcluded`로 확인 |
+| 권장 | — | 동시 실행·이름 충돌 | `mkdir` 잠금, 실행 ID = 시각 + PID |
+| 권장 | — | 실패 경로 합성 시험 | 3-8 "스크립트 자체 시험" ①~⑦ |
+- Codex 8차 **승인**(필수 없음). 권장 1(verify 기본 모드에서 원본 목록 재수집·MANIFEST 일치) 반영.
+- 참고: 맥 `pg_restore`는 libpq 19.0(`/opt/homebrew/opt/libpq/bin`) → 18.7 덤프 읽기 가능.
 
 ## 9. 진행 기록
 
