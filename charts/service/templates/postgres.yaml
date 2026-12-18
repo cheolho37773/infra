@@ -2,6 +2,7 @@
 {{- $db := include "svc.db" . -}}
 {{- $read := .Values.platform.db.readRole -}}
 {{- $grants := .Values.platform.db.appDefaultGrants -}}
+{{- $backup := .Values.platform.db.backupRole | default false -}}
 {{- $schemas := list "public" -}}
 {{- if ne .Values.platform.db.schema "public" }}{{ $schemas = append $schemas .Values.platform.db.schema }}{{ end -}}
 # PostgreSQL: 계정 owner(migration)·app(runtime)·read(에이전트 조회). docs/01 §11, §8-5
@@ -60,6 +61,28 @@ data:
     {{- if $grants }}
     ALTER DEFAULT PRIVILEGES FOR ROLE {{ $db }}_owner GRANT EXECUTE ON FUNCTIONS TO {{ $db }}_app;
     {{- end }}
+    {{- if $backup }}
+    -- 백업 덤프 계정 (docs/06-4 §3-3). 비밀번호는 \getenv로 env에서 읽고, 이 세션의 활동 조회·로그에 문장이 남지 않게 먼저 설정
+    \set VERBOSITY terse
+    SET track_activities = off;
+    SET log_min_error_statement = panic;
+    SET log_statement = 'none';
+    SET log_min_duration_statement = -1;
+    \getenv backup_pw BACKUP_PASSWORD
+    CREATE ROLE {{ $db }}_backup LOGIN PASSWORD :'backup_pw' CONNECTION LIMIT 1;
+    ALTER ROLE {{ $db }}_backup SET default_transaction_read_only = on;
+    ALTER ROLE {{ $db }}_backup SET statement_timeout = '30min';
+    ALTER ROLE {{ $db }}_backup SET idle_in_transaction_session_timeout = '10min';
+    GRANT CONNECT ON DATABASE {{ $db }} TO {{ $db }}_backup;
+    {{- range $s := $schemas }}
+    {{- $qs := ternary $s (printf "%q" $s) (eq $s "public") }}
+    GRANT USAGE ON SCHEMA {{ $qs }} TO {{ $db }}_backup;
+    GRANT SELECT ON ALL TABLES IN SCHEMA {{ $qs }} TO {{ $db }}_backup;
+    GRANT SELECT ON ALL SEQUENCES IN SCHEMA {{ $qs }} TO {{ $db }}_backup;
+    ALTER DEFAULT PRIVILEGES FOR ROLE {{ $db }}_owner IN SCHEMA {{ $qs }} GRANT SELECT ON TABLES TO {{ $db }}_backup;
+    ALTER DEFAULT PRIVILEGES FOR ROLE {{ $db }}_owner IN SCHEMA {{ $qs }} GRANT SELECT ON SEQUENCES TO {{ $db }}_backup;
+    {{- end }}
+    {{- end }}
     SQL
   pg_hba.conf: |
 {{ include "svc.pgHba" . | indent 4 }}
@@ -114,6 +137,10 @@ spec:
             {{- range (ternary (list "OWNER" "APP" "READ") (list "OWNER" "APP") $read) }}
             - name: {{ . }}_PASSWORD
               valueFrom: { secretKeyRef: { name: {{ $svc }}-db, key: {{ . }}_PASSWORD } }
+            {{- end }}
+            {{- if $backup }}
+            - name: BACKUP_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ $svc }}-db, key: BACKUP_PASSWORD } }
             {{- end }}
           ports: [{ containerPort: 5432, name: pg }]
           securityContext: {{- include "svc.containerSecurity" . | nindent 12 }}

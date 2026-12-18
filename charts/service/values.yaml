@@ -10,6 +10,7 @@ platform:
     schema: public            # public 외: 서비스 전용 스키마 생성 + DATABASE_URL ?schema= (docs/06 C3)
     appDefaultGrants: true    # false: app 계정 기본 권한 없음, 서비스 migration이 GRANT (C7)
     readRole: true            # false: 에이전트 조회 계정(<db>_read) 없음 (C8)
+    backupRole: false         # true: 백업 덤프 계정(<db>_backup) + env BACKUP_PASSWORD + pg_hba (docs/06-4 §3-3)
   ingress:
     backendPaths: [/api]      # backend로 보낼 경로 (C6)
   frontend:

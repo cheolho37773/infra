@@ -56,6 +56,9 @@ host   all          {{ $db }}_read   ::/0                 reject
 host   all          postgres         0.0.0.0/0            reject
 host   all          postgres         ::/0                 reject
 host   {{ $db }}  {{ $db }}_owner,{{ $db }}_app  10.42.0.0/16  scram-sha-256
+{{- if .Values.platform.db.backupRole }}
+host   {{ $db }}  {{ $db }}_backup  10.42.0.0/16         scram-sha-256
+{{- end }}
 {{- end -}}
 
 {{/* log-proxy nginx 설정: tenant 고정, GET 조회 API만 (docs/01 §13-1) */}}

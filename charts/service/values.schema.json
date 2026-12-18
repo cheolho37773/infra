@@ -218,6 +218,9 @@
             },
             "readRole": {
               "type": "boolean"
+            },
+            "backupRole": {
+              "type": "boolean"
             }
           }
         },
