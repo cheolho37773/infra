@@ -507,3 +507,15 @@ USB가 없어 **AES-256 암호화 디스크 이미지(`.dmg`)를 Google Drive에
 - **Q5-4 덤프 동등성 통과**(두 서비스): 운영 postgres 세션이 내보낸 같은 스냅샷으로 postgres 덤프(A)와 `<db>_backup` 덤프(B, backup ns 파드) → `restore-test` 임시 postgres에 역할 선생성(NOLOGIN) 후 각각 `pg_restore --exit-on-error --single-transaction` → ① 스키마(소유자·권한, `\restrict` 등 정규화) diff 0(jblog 832줄·GRANT 88·OWNER 36) ② 테이블별 행 수·`md5(string_agg(t::text))` diff 0(jblog 23, sample 2) ③ 시퀀스 diff 0, 스냅샷 직전 = 덤프 직후(유효), 복원값 = 운영 스냅샷 값 ④ 함수(jblog pg_trgm 31)·트리거(0) 정의 diff 0. 덤프 크기도 A = B. 운영에 스냅샷 세션 잔여 0.
 - 정리: 시험 파드·임시 postgres·Secret 삭제, 로컬 덤프·시험 자료 삭제. `restore-test` ns·NetworkPolicy 유지.
 - 다음: Q6 수동 실행(`HC_MODE=drill`, 시험 체크에만 ping, R2 실제 업로드, cryptcheck, 암호화 확인, 두 번째 실행에서 history 없음).
+
+### 9-11. Q6 완료 (2026-12-18)
+- 수동 Job은 `k -n backup create job <이름> --from=cronjob/backup --dry-run=client -o yaml`에서 tools·upload의 `HC_MODE`만 `drill`로 바꿔 생성(Active 0 확인 후, CronJob suspend 상태). Job은 CronJob ownerReference·`cronjob.kubernetes.io/instantiate: manual`.
+- `backup-manual-20261218-1`(14:15:25Z → Complete 14:15:45Z): SET `2026-12-18T231526-backup-manual-20261218-1`, jblog 덤프 62,919 B·TOC 179, sample 8,328 B·TOC 23, 업로드 10초, 시작·성공 ping drill.
+  - R2: `sets/<SET>/db/{jblog,sample}.dump`·`.sha256`·`backup-set.json`·`COMPLETE`(객체 `.bin`, 경로 평문), `locks/` 없음.
+  - 암호화: `r2:`(복호화 없음) 덤프 앞 바이트 `RCLONE\0\0`, `r2crypt:` 복호화 `PGDMP`.
+  - 복호화 덤프 sha256 다시 계산 = `.sha256` = backup-set.json. backup-set.json 형식 §3-2와 일치(`hc_mode: drill`, 버킷 count·bytes, 이미지 digest, seconds).
+  - `cryptcheck garage:<b> r2crypt:media/current/<b>` 두 버킷 0 differences(현재 객체 0).
+- `backup-manual-20261218-2`(14:16Z): Complete, 새 SET, 두 세트 모두 COMPLETE, `media/history` 0, 잠금 0.
+- healthchecks(사용자 대시보드 확인): `u-server backup drill`에 시작·성공 **두 쌍**, 운영 `u-server backup`은 Paused·Last Ping **Never**.
+- 정리: 수동 Job 2개·조회 파드 삭제, CronJob suspend 유지. 조회는 backup ns 임시 파드(rclone 이미지, upload와 같은 env·라벨)에 upload.sh의 원격 설정 부분을 stdin으로 넣어 실행.
+- 다음: Q7 복원 훈련(DB 전체 복원·미디어 과거 시점·키트 작성/Drive/맥 단독 복호화).
