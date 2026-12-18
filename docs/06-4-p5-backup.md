@@ -519,3 +519,11 @@ USB가 없어 **AES-256 암호화 디스크 이미지(`.dmg`)를 Google Drive에
 - healthchecks(사용자 대시보드 확인): `u-server backup drill`에 시작·성공 **두 쌍**, 운영 `u-server backup`은 Paused·Last Ping **Never**.
 - 정리: 수동 Job 2개·조회 파드 삭제, CronJob suspend 유지. 조회는 backup ns 임시 파드(rclone 이미지, upload와 같은 env·라벨)에 upload.sh의 원격 설정 부분을 stdin으로 넣어 실행.
 - 다음: Q7 복원 훈련(DB 전체 복원·미디어 과거 시점·키트 작성/Drive/맥 단독 복호화).
+
+### 9-12. Q7-2·7-3·7-4 완료 (2026-12-18)
+- 방식: 백업 비밀값을 다른 namespace로 복사하지 않음. R2 읽기는 backup ns 조회 파드(upload와 같은 env·라벨), 복원 대상은 `restore-test` 임시 postgres 18.7, 둘 사이는 관리자 맥 파이프(디스크에 쓰지 않음).
+- **7-2 DB 전체 복원 통과**: 운영 postgres 세션이 서비스마다 스냅샷 내보내기(jblog `00000018-00000011-1`, sample `00000008-0000000F-1`) → 같은 스냅샷으로 기준 자료(스키마 소유자·권한 포함 정규화본, 테이블별 행 수·`md5(string_agg(t::text))`, 함수·트리거 정의, jblog 본문 md5·`_prisma_migrations`) → `DUMP_SNAPSHOT_JBLOG/SAMPLE`을 넣은 수동 Job `backup-manual-20261218-3`(SET `2026-12-18T232428-…-3`, dump 로그 "스냅샷 지정") → 시퀀스 직전 = 직후(유효) → 스냅샷 세션 종료. 복원: 역할 4개 NOLOGIN 선생성 + DB 소유자 owner → `r2crypt` 스트림 sha256 = backup-set.json → `pg_restore --exit-on-error --single-transaction`(소유자·권한 포함) rc 0. 비교: 두 서비스 ① 스키마 diff 0(jblog 980줄) ② 테이블 diff 0(jblog 23·행 21, sample 2·행 4) ③ 시퀀스 diff 0 ④ 정의 diff 0, jblog `md5(content_md)` `8f0bf908…` = 06-3 기준, `_prisma_migrations` 9.
+  - 도구 결함: 맥 bash 3.2에 연관 배열이 없어 첫 실행이 jblog 스냅샷 세션을 연 뒤 멈춤 → 운영에 남은 `pg_sleep` 세션 1개를 `pg_terminate_backend`로 종료 후 파일 방식으로 고쳐 재실행. 이후 잔여 세션 0 확인.
+- **7-3 미디어 과거 시점 복원 통과**: 임시 Garage 키 `p5-drill-rw`(sample-media RW, 값은 600 파일→stdin) → 합성 객체 `p5-drill/e0d7b81c-….txt`(2,768 B, sha256 `e8af86e9…`) 업로드 → S1 `backup-manual-20261218-s1`(sample-media count 1) → 삭제 → S2 `…-s2`(count 0) → R2 `media/current/sample-media` 비어 있음, `media/history/2026-12-18/sample-media/p5-drill/…`에 있음 → §12-2 규칙(current + S1 날짜 이후 history를 `--ignore-existing`으로 합침) → 합성 객체 있음, sha256 일치. 두 버킷 cryptcheck 0 differences.
+- **7-4 정리**: 임시 키 삭제(키 목록 = 기존 4 + backup-ro), 수동 Job 3개·조회 파드·임시 postgres·Secret 삭제, 기준 자료 파일 삭제. 합성 객체 이력은 수명 주기(37일)에 맡김.
+- 다음: 7-5 복구 키트(사용자 `write` → Google Drive 업로드 → 내려받기 → `verify`).
