@@ -475,3 +475,24 @@ USB가 없어 **AES-256 암호화 디스크 이미지(`.dmg`)를 Google Drive에
   - 확인: 3개 앱 Synced/Healthy/Succeeded, 파드 env `BACKUP_PASSWORD` 있음(길이만), pg_hba 줄·`pg_hba_file_rules` 로드 1, `postgres-in` 규칙 2개, backend·frontend 재시작 없음.
   - 기능 확인 F(스크립트 재작성: 파드 직접 port-forward·포트 사용 확인·kubectl 직접 종료, 검색어는 현재 제목 단어 `delta`): 변경 전후 결과 동일(health 200, 검색 포함, frontend healthz·글 페이지 200·제목, md5 `8f0bf908…`, `_prisma_migrations` 9). jblog backend `level 50` 1건 = 13:49:31Z postgres 재시작 중 캐시 갱신 작업자 DB 오류(일시, Ready 뒤 0). sample backend Ready, 재시작 수 그대로.
 - 다음: Q4 기존 DB에 `<db>_backup` 계정 생성(먼저 Q4-0 비노출 검증, `restore-test` ns 생성).
+
+### 9-9. Q4 완료 (2026-12-18)
+- Q4-0 환경: `restore-test` namespace(PSS restricted, default-deny + 같은 ns 5432 + DNS + 인터넷 443, git 비관리 — Q8-8에서 삭제) 13:51Z 생성. 임시 postgres 18.7(운영 digest, 비 root 999, 읽기 전용 루트, 로그 설정 기본값 error/none/-1). 시험 DB는 jblog 축소판(owner 역할·DB·serial 테이블 1).
+- 실행 SQL = **커밋 ③ 렌더의 초기화 ConfigMap에서 뽑은 백업 블록 17줄 그대로**(jblog·sample 각각). 시험과 운영이 같은 SQL.
+- **Q4-0 비노출 검증 통과**: 슈퍼유저 수집기 `pg_stat_activity` 0.1초 간격 45초(82줄). 대조 문자열(`SELECT pg_sleep(2), '<대조>'`) 관측 20건 → 관측 유효. 합성 비밀번호로 ①정상 생성 ②실패(중복 생성, 계속) ③실패(ON_ERROR_STOP, rc 3) ④비밀번호 교체(`ALTER ROLE … PASSWORD`), 각 비밀번호 문장 직후 `pg_sleep(2)` → 합성 값 **수집 0 / 서버 로그 0 / psql 출력 0**. 실패 시 서버 로그에는 `ERROR: role … already exists`만, STATEMENT 줄 없음.
+- **비슈퍼유저 스냅샷 가져오기: 가능** — 슈퍼유저가 `pg_export_snapshot()`으로 내보낸 스냅샷으로 `jblog_backup`의 `pg_dump --snapshot -Fc` 성공(TABLE DATA 1). → Q7-2 대체 경로(연결 제한 2) 불필요. 쓰기 시도는 read-only로 거부.
+- **운영 적용** 13:53Z: `k exec -i <svc>-postgres-0 -- psql -U postgres -d <db> -v ON_ERROR_STOP=1 -f -` + 블록 stdin(비밀번호는 파드 env `BACKUP_PASSWORD`를 `\getenv`). 두 서비스 rc 0, 출력 14줄(SET 4·CREATE ROLE 1·ALTER ROLE 3·GRANT 4·ALTER DEFAULT PRIVILEGES 2), PASSWORD 포함 줄 0, ERROR 0. 이후 postgres 로그 ERROR·STATEMENT·backup 줄 0.
+- Q4-2 확인(두 서비스 같음): 특수 권한 false, 연결 제한 1, LOGIN, 테이블 권한 SELECT만(jblog 23/23, sample 2/2), 시퀀스 SELECT 전부(jblog 8, sample 2)·USAGE 0·UPDATE 0, `pg_default_acl` 2줄.
+- **Q4-4 운영 역할 기준표**(G6 전체 복구 훈련에서 비교):
+
+| 서비스 | 역할 | LOGIN | 연결 제한 | 역할 설정 |
+|---|---|---|---|---|
+| jblog·sample 공통 | `<db>_owner` | t | 5 | lock_timeout=10s, statement_timeout=5min |
+| | `<db>_app` | t | 20 | - |
+| | `<db>_read` | t | 2 | default_transaction_read_only=on, statement_timeout=30s, idle_in_transaction_session_timeout=60s |
+| | `<db>_backup` | t | 1 | default_transaction_read_only=on, statement_timeout=30min, idle_in_transaction_session_timeout=10min |
+
+  - datacl: `<db>_owner=CTc`, `<db>_app=c`, `<db>_read=c`, `<db>_backup=c` (모두 grantor `<db>_owner`, PUBLIC 없음)
+  - default ACL(owner): 함수(전체) `owner=X, app=X` / public 시퀀스 `app=rU, backup=r` / public 테이블 `app=arwd, read=r, backup=r`
+- 정리: 시험 파드·Secret·합성 값 삭제, `restore-test` ns와 NetworkPolicy 3개는 유지(Q5-4·Q7·Q8). 접속 확인은 Q5 네트워크 시험에서.
+- 다음: Q5 백업 앱 설치(정지 상태) — `platform/backup/` 매니페스트(CronJob suspend·스크립트·NetworkPolicy·quota) 작성 + Codex 검수, `garage-s3-in` peer, 커밋 ④.
