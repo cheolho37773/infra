@@ -435,3 +435,10 @@ USB가 없어 **AES-256 암호화 디스크 이미지(`.dmg`)를 Google Drive에
 - Sealed Secrets: 키 Secret 1개(`kube-system/sealed-secrets-keyqwsfk`, 2026-12-09, active), 인증서 SHA256 지문 `23:4E:9B:07:…:E8:ED:0B` = `infra-apps/sealed-secrets-cert.pem`(만료 2036-12-06), 컨트롤러 `--key-renew-period 0`. → 3-8 확인 방법 그대로 사용 가능.
 - 남은 Q0 항목: 비슈퍼유저 스냅샷 가져오기는 계획대로 Q4-0 환경에서 확인.
 - 판정: **Q0 통과**, 계획 변경 없음. 다음 Q1(사용자 준비).
+
+### 9-5. Q1 사용자 준비 (2026-12-18)
+- R2: 구독 추가(무료 범위, 결제 0), 버킷 `u-server-backup`(Automatic 위치 = Asia Pacific, Standard), 수명 주기 `expire-sets-30d`(`sets/`)·`expire-media-history-37d`(`media/history/`) + 기본 `Default Multipart Abort Rule`. API 토큰은 Q2 스크립트 실행 때 발급.
+- healthchecks: `u-server backup`(Cron `0 3 * * *`, Grace 20시간, Pause)·`u-server backup drill`(Cron `0 * * * *`, Grace 10분) 생성. **처음 만든 두 체크의 핑 URL이 채팅 캡처에 노출 → 지우고 다시 만들기로 함**(재생성 확인 대기). 같은 캡처에 기존 `u-server heartbeat` URL도 노출됨 → 사용자 결정: 지금은 교체하지 않음(별도 과제).
+- 키트(3-8 (1)·(2)): 사용자 확인 — Google 계정을 맥 없이 로그인 가능·2단계 수단·백업 코드 확인. Time Machine `No destinations configured`(설정 없음), `~/.infra-secrets`는 `[Included]` → Time Machine을 켜게 되면 제외 여부 재결정(§20-3 후보).
+- 관리자 맥 `rclone v1.76.1`(brew, `/opt/homebrew/bin/rclone`) 설치(결정 45). 맥 `pg_restore` libpq 19.0.
+- 정정: 관리자 맥(MacBook Air)과 서버 호스트 맥은 다른 기계(3-8 첫 문단).
