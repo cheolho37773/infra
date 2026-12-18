@@ -1,4 +1,4 @@
-# P5 백업 (단계 11) 구축 계획 (v0.5, 2026-12-17) — Codex 1차 반려 → v0.2(§8) → 2차 반려 → v0.3(§8-2) → 3차 반려 → v0.4(§8-3) → 4차 반려 → v0.5(§8-4) → **Codex 5차 승인**(권장 3 반영), 사용자 결정 G1~G8 추천안 확정(결정 38~45). **보류(2026-12-17, 사용자: 차후 진행)** — Q0 일부만 실행(§9)
+# P5 백업 (단계 11) 구축 계획 (v0.5, 2026-12-17) — Codex 1차 반려 → v0.2(§8) → 2차 반려 → v0.3(§8-2) → 3차 반려 → v0.4(§8-3) → 4차 반려 → v0.5(§8-4) → **Codex 5차 승인**(권장 3 반영), 사용자 결정 G1~G8 추천안 확정(결정 38~45). 보류(2026-12-17) → **재개(2026-12-18)**, Q0 통과(§9-4)
 
 근거: docs/01 §12(백업 2단계 설계, 결정 7)·§13(감시)·§17 단계 11·§9-4(복구 키트), docs/04 §7(미디어 백업·시점 복원), docs/06 §6 P5("백업 단계 11, 별도 계획 + Codex 검수, 복원 훈련 포함"), 결정 18·25, [06-3](06-3-p4b-jblog-migration-drills.md)(P4 완료).
 
@@ -331,3 +331,15 @@ ALTER DEFAULT PRIVILEGES FOR ROLE <db>_owner IN SCHEMA <s> GRANT SELECT ON SEQUE
 - 초과 요금: Standard 저장 GB-월당 0.0185달러(2027-01-01 이후 새 가입은 처음부터, 기존 계정은 2027-03-15부터. 그 전 기존 계정 0.015달러), Class A 100만 회당 4.50달러, Class B 0.36달러. GB-월 = 일별 최대 사용량의 30일 평균, 단위 올림.
 - 예상 사용량: 수명 주기 규칙으로 오래된 것이 지워져 저장량은 "덤프 크기 × 30일 + 미디어 전체 + 37일 내 삭제 미디어"에서 멈춤. 현재 약 0.06GB-월. 10GB를 넘는 주된 원인은 미디어(쿼터 합 10GiB). 운영 중 5GB 초과 시 보고(보존 기간·쿼터 조정 또는 요금 수용).
 
+
+### 9-4. 재개 (2026-12-18, 사용자 지시) · Q0 전체 재실행 (읽기만, 12:10Z~)
+- 앱 13개 Synced/Healthy, Running·Succeeded가 아닌 파드 0, `k top node` 387m(9%)·2933Mi(25%).
+- DB: §9-2와 같음(jblog 9310kB·테이블 23·시퀀스 8·`_prisma_migrations` 9행, sample 7934kB·테이블 2·시퀀스 2). 스키마 `public`만, 테이블 소유자 owner만, large object 0, RLS 0, 사용자 트리거 0, `shared_preload_libraries` 비어 있음, 로그 `error/none/-1`, 시퀀스 모두 증가·비순환. 확장 jblog `plpgsql=postgres,pg_trgm=jblog_owner`, sample `plpgsql=postgres`. 역할은 서비스마다 owner·app·read 3개(backup 없음).
+- Garage: 버킷 2개 객체 0·크기 0·쿼터 5GiB, 키 4개(`*-media-rw`·`*-media-ro`), 백업 키 없음.
+- 이미지(서버 x86_64 → amd64):
+  - `rclone/rclone:1.76.1`(GitHub 최신 안정판 v1.76.1, 2026-12-09) 인덱스 digest `sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134`(amd64 `sha256:4210019c…7203417`). Alpine 3.25, 바이너리 `/usr/local/bin/rclone` 정적(ldd: not a dynamic program), `wget` = `/usr/bin/wget` → busybox 1.38, 이미지 USER 없음(→ 매니페스트에서 `runAsUser` 지정). 맥 docker에서 `--read-only --user 65532 --cap-drop ALL`로 `rclone version`·hc-ping.com HTTPS 접속 확인, 설정 경로는 `HOME`(예: `/tmp`) 기준.
+  - `postgres:18.7` = 클러스터 실행 중 digest `sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328`. `--read-only --user 999 --cap-drop ALL`로 `pg_dump`·`pg_restore` 18.7 실행 확인.
+- healthchecks(공식 문서 2026-12-18): `https://hc-ping.com/<uuid>`, `/start`, `/fail`, `/<0-255>`, `?rid=<UUID 정규형>`(start·success 짝), HEAD/GET/POST(본문 100kB), 체크당 분당 5회 이하. 일시정지 체크 설정 "Pinging a Paused Check" → **"Ignore the ping, stay in the paused state"**. Cron 체크 = Cron Expression·Server's Time Zone·Grace Time. 계획(§2 G5, Q1-2)과 일치.
+- Sealed Secrets: 키 Secret 1개(`kube-system/sealed-secrets-keyqwsfk`, 2026-12-09, active), 인증서 SHA256 지문 `23:4E:9B:07:…:E8:ED:0B` = `infra-apps/sealed-secrets-cert.pem`(만료 2036-12-06), 컨트롤러 `--key-renew-period 0`. → 3-8 확인 방법 그대로 사용 가능.
+- 남은 Q0 항목: 비슈퍼유저 스냅샷 가져오기는 계획대로 Q4-0 환경에서 확인.
+- 판정: **Q0 통과**, 계획 변경 없음. 다음 Q1(사용자 준비).
