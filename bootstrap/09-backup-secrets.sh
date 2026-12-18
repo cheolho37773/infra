@@ -68,9 +68,10 @@ g_perm_ok() {  # 버킷 → 읽기 전용(R)인지
   garage key info "$GKEY" | awk -v b="$1" '$1=="R" && $NF==b {f=1} END {exit !f}'
 }
 g_extra_perm() {  # 서비스 버킷 외 권한·쓰기 권한이 있으면 그 줄 수
-  local want; want=$(printf '%s-media\n' "${SERVICES[@]}")
+  # 맥 awk는 -v 값에 줄바꿈이 있으면 오류 → 공백으로 구분해 넘김. awk 실패는 빈 출력 → 호출한 쪽에서 실패 처리
+  local want="${SERVICES[*]/%/-media}"
   garage key info "$GKEY" | awk '/^==== BUCKETS/ {b=1; next} b && NF>=3 && $1!="Permissions"' \
-    | awk -v want="$want" 'BEGIN { n=split(want, w, "\n"); for (i=1;i<=n;i++) ok[w[i]]=1 } !($1=="R" && ($NF in ok)) {c++} END {print c+0}'
+    | awk -v want="$want" 'BEGIN { n=split(want, w, " "); for (i=1;i<=n;i++) ok[w[i]]=1 } !($1=="R" && ($NF in ok)) {c++} END {print c+0}'
 }
 
 cmd=${1:-}; shift || true
