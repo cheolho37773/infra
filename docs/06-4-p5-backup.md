@@ -527,3 +527,11 @@ USB가 없어 **AES-256 암호화 디스크 이미지(`.dmg`)를 Google Drive에
 - **7-3 미디어 과거 시점 복원 통과**: 임시 Garage 키 `p5-drill-rw`(sample-media RW, 값은 600 파일→stdin) → 합성 객체 `p5-drill/e0d7b81c-….txt`(2,768 B, sha256 `e8af86e9…`) 업로드 → S1 `backup-manual-20261218-s1`(sample-media count 1) → 삭제 → S2 `…-s2`(count 0) → R2 `media/current/sample-media` 비어 있음, `media/history/2026-12-18/sample-media/p5-drill/…`에 있음 → §12-2 규칙(current + S1 날짜 이후 history를 `--ignore-existing`으로 합침) → 합성 객체 있음, sha256 일치. 두 버킷 cryptcheck 0 differences.
 - **7-4 정리**: 임시 키 삭제(키 목록 = 기존 4 + backup-ro), 수동 Job 3개·조회 파드·임시 postgres·Secret 삭제, 기준 자료 파일 삭제. 합성 객체 이력은 수명 주기(37일)에 맡김.
 - 다음: 7-5 복구 키트(사용자 `write` → Google Drive 업로드 → 내려받기 → `verify`).
+
+### 9-13. Q7-5 키트 작성·Drive·맥 단독 복호화 통과 = Q7 완료 (2026-12-18)
+- 사용자 실행: `10-recovery-kit.sh write`(23:29, 새 이미지 `~/u-server-kit.dmg` 67,231,232 B, AES-256, 600) → Google Drive 웹 업로드 → Drive에서 `~/Downloads/u-server-kit.dmg`로 내려받기 → `verify`.
+- 첫 `verify`는 "이미지 열기 실패". Claude 확인(파일 정보만): 내려받은 파일 = 로컬 원본(cmp 같음), 둘 다 `encrypted: YES`, 마운트·잠금 잔여 없음(실패 정리 정상) → 입력 비밀번호 불일치로 판단. 사용자가 입력 상태를 확인하고 다시 실행해 **통과**. 통과 흔적: 내려받은 사본 삭제됨(RC 0일 때만), 잠금·마운트 없음.
+  - 교훈(CLAUDE.md·RECOVERY 후보): 터미널 한/영 입력 상태·Caps Lock은 비표시 입력에서 알아채기 어렵다. 종이 사본으로 실제 열기 확인(Q9-2)이 필요한 이유.
+- verify 범위(스크립트 3-8 (3)): 제작 검증 모드 — Drive 사본 = 로컬 이미지, 키트 파일 목록 = MANIFEST(누락·남는 파일 0, 필수 파일), 현재 원본 목록·내용 = 키트, **키트의 `backup.env`만으로** R2 최신 COMPLETE 세트(`…-s2`) 덤프 목록 = backup-set.json services·필수 `jblog.dump`·해시 일치·`pg_restore -l` 성공(평문 덤프 파일 없음).
+- **Q7 완료**: 7-2 DB 전체 복원, 7-3 미디어 과거 시점, 7-4 정리, 7-5 키트·맥 단독 복호화. `restore-test`는 Q8-7에서 쓰므로 유지(Q8-8에서 삭제).
+- 다음: Q8 실패 주입(덤프·업로드 실패, SIGTERM, 시작 후 무신호 SIGKILL, 미기동, 동시 실행, CronJob 기한) — 시험 체크 down·메일 확인에 사용자 참여.
