@@ -1,0 +1,51 @@
+# 관리자 전용 실시간 로그 화면 (docs/07 §3, 결정 47). k8s 모드, 서비스 namespace만, 읽기 전용.
+# 접속: bootstrap/logs-ui.sh (관리자 kubeconfig port-forward). 화면은 루프백에만 열려 클러스터 안 다른 파드는 접속 불가.
+# 권한: 서비스 namespace마다 Role/RoleBinding(tenants/<svc>/rbac-dozzle.yaml) + 시작에 필요한 nodes list(ClusterRole, rbac-nodes.yaml)
+# + 연결 확인용 default pods list(rbac-ping.yaml). exec·쓰기·Secret·노드 프록시/통계 권한 없음.
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: dozzle, namespace: dozzle }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: dozzle, namespace: dozzle, labels: { app.kubernetes.io/name: dozzle } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app.kubernetes.io/name: dozzle } }
+  template:
+    metadata: { labels: { app.kubernetes.io/name: dozzle } }
+    spec:
+      serviceAccountName: dozzle
+      automountServiceAccountToken: true       # Kubernetes API로 로그를 읽음
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: dozzle
+          image: amir20/dozzle:v11.6.3@sha256:c72706ef053551396484a067536a9784a1815e80f061c7e57aecdb366932a712
+          command: ["/dozzle"]
+          env:
+            - { name: DOZZLE_MODE, value: k8s }
+            - { name: DOZZLE_NAMESPACE, value: "svc-jblog,svc-sample" }   # 새 서비스: 여기와 tenants/<svc>/rbac-dozzle.yaml
+            - { name: DOZZLE_ADDR, value: "127.0.0.1:8080" }   # 루프백만: port-forward는 파드 안 localhost로 들어오므로 동작, 다른 파드는 접속 불가 (N0 확인)
+            - { name: DOZZLE_NO_ANALYTICS, value: "true" }
+            - { name: DOZZLE_RELEASE_CHECK_MODE, value: manual }
+            - { name: DOZZLE_IMAGE_CHECK_MODE, value: "off" }
+            - { name: DOZZLE_ENABLE_ACTIONS, value: "false" }
+            - { name: DOZZLE_ENABLE_SHELL, value: "false" }
+            - { name: DOZZLE_ENABLE_MCP, value: "false" }
+            - { name: DOZZLE_DISABLE_AVATARS, value: "true" }
+            - { name: DOZZLE_DISABLE_SETUP_WIZARD, value: "true" }
+            - { name: DOZZLE_AUTH_PROVIDER, value: none }
+          readinessProbe: { exec: { command: ["/dozzle", "healthcheck"] }, periodSeconds: 15, timeoutSeconds: 5, failureThreshold: 3 }
+          livenessProbe: { exec: { command: ["/dozzle", "healthcheck"] }, initialDelaySeconds: 20, periodSeconds: 30, timeoutSeconds: 5, failureThreshold: 4 }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          resources:
+            requests: { cpu: 20m, memory: 64Mi, ephemeral-storage: 16Mi }
+            limits: { memory: 256Mi, ephemeral-storage: 128Mi }
+          volumeMounts: [{ name: data, mountPath: /data }, { name: tmp, mountPath: /tmp }]
+      volumes:
+        - { name: data, emptyDir: { sizeLimit: 64Mi } }
+        - { name: tmp, emptyDir: { sizeLimit: 64Mi } }

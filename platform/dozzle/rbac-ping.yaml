@@ -1,0 +1,16 @@
+# Dozzle은 연결 확인(ping)으로 default namespace의 파드 목록을 조회함(없으면 healthcheck 500, 2026-12-19 N0 확인).
+# list만 — 로그 권한 없음. 단 list는 파드 spec·status 전체(이미지·명령·env 등)를 돌려주므로, 서비스 밖 pods 조회의 유일한 예외로
+# 'default namespace에는 워크로드를 두지 않는다'는 운영 조건을 전제로 한다 (docs/07 §3, 완료 기준 ②)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: dozzle-ping, namespace: default }
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: dozzle-ping, namespace: default }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: dozzle-ping }
+subjects: [{ kind: ServiceAccount, name: dozzle, namespace: dozzle }]

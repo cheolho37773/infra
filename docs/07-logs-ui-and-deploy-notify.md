@@ -12,7 +12,7 @@
 | **B. 배포 결과 메일**: ArgoCD Notifications. **배포 = 서비스 backend·frontend Deployment가 실제로 바뀐 반영**(§4-1). 성공·반영 실패·상태 이상. 받는 주소 `deploy@jsnspace.com` 별칭 | GitHub Actions 단계 알림(워크플로 실패는 GitHub가 이미 메일), 다른 채널 |
 
 **완료 기준**
-- A ① 두 서비스 파드 로그가 실시간으로 보임 ② Dozzle SA가 다른 namespace의 파드·로그·지표를 **API로 직접** 조회하면 거부(403) ③ 셸·재시작·Secret 조회 권한 없음 ④ Dozzle 파드의 인터넷 통신 차단(양성 대조군 포함) ⑤ 클러스터 안 다른 파드에서 Dozzle 화면 접속 불가 ⑥ 관리자 브라우저에서도 외부 요청 없음(개발자 도구 Network 탭).
+- A ① 두 서비스 파드 로그가 실시간으로 보임 ② Dozzle SA가 다른 namespace의 파드·로그·지표를 **API로 직접** 조회하면 거부(403). **예외 2개(N0 확정)**: `nodes` list(클러스터 범위), `default` namespace `pods` list(로그 아님 — 단 list는 파드 spec 전체를 돌려주므로 `default`에 워크로드를 두지 않는 운영 조건 전제) ③ 셸·재시작·Secret 조회 권한 없음 ④ Dozzle 파드의 인터넷 통신 차단(양성 대조군 포함) ⑤ 클러스터 안 다른 파드에서 Dozzle 화면 접속 불가 ⑥ 관리자 브라우저에서도 외부 요청 없음(개발자 도구 Network 탭).
 - B ⑦ 시험 메일 수신 ⑧ §4-1 기대 통수 표의 모든 경우가 기대대로(성공·실패·Degraded 실제 수신, **Healthy 상태에서** 무관한 커밋·재동기화·컨트롤러 재시작 0통, Degraded 지속 중 재알림은 표대로) ⑨ 메일 본문은 허용 목록 필드만(§4-2) ⑩ 공개 저장소에 개인 메일 주소·비밀값 없음(`git grep` 0건 + gitleaks) ⑪ 복구 키트 갱신(`write` → Drive → 종이 비밀번호 `verify`).
 
 ## 1. 현재 상태 (2026-12-19 확인)
@@ -42,7 +42,8 @@
 | `platform/dozzle/deployment.yaml` | Deployment 1개, digest 고정, 비 root 65532·읽기 전용 루트·cap drop ALL·seccomp, SA `dozzle`(토큰 자동 마운트), requests 20m/64Mi·limits 256Mi, ephemeral-storage 명시 |
 | env | `DOZZLE_MODE=k8s`, `DOZZLE_NAMESPACE=svc-jblog,svc-sample`, `DOZZLE_ADDR`(루프백만 — N0에서 `127.0.0.1:8080`과 `[::1]:8080` 중 port-forward·healthcheck가 둘 다 되는 값 확정), `DOZZLE_NO_ANALYTICS=true`, `DOZZLE_RELEASE_CHECK_MODE=manual`, `DOZZLE_IMAGE_CHECK_MODE=off`, `DOZZLE_ENABLE_ACTIONS=false`, `DOZZLE_ENABLE_SHELL=false`, `DOZZLE_ENABLE_MCP=false`, `DOZZLE_DISABLE_AVATARS=true`, `DOZZLE_DISABLE_SETUP_WIZARD=true`, `DOZZLE_AUTH_PROVIDER=none` |
 | probe | readiness·liveness 모두 exec `dozzle healthcheck`(루프백 주소, 주기·실패 횟수 명시). N0에서 동작 확인, 안 되면 계획 재검수 |
-| RBAC | SA `dozzle`. **서비스 namespace마다 Role + RoleBinding**(`tenants/<svc>/rbac-dozzle.yaml`): `pods`·`pods/log` get/list/watch, apps `deployments`·`replicasets`·`statefulsets` get/list/watch, batch `jobs`·`cronjobs` get/list/watch, `metrics.k8s.io` `pods` get/list(namespace 한정 — `rbac-agent.yaml`과 같은 방식). **ClusterRole 없음**. `nodes`가 꼭 필요하면 N0에서 확인 후 `nodes` get/list만 별도 ClusterRole(노드 1개, 서비스 데이터 아님)로 재검수. `pods/exec`·`delete`·`patch`·`secrets`는 주지 않음 |
+| RBAC (N0 확정, 2026-12-19) | 아래에 **최소 예외 2개 추가**: ① `ClusterRole dozzle-nodes` — `nodes` **list만**(Dozzle은 시작 때 클러스터 범위 nodes 목록이 없으면 종료. get·watch는 빼도 동작 확인. 노드 1대의 주소·라벨 등 메타데이터, `nodes/proxy`·`nodes/stats` 없음) ② `Role dozzle-ping`(namespace `default`) — `pods` **list만**(연결 확인용, 없으면 healthcheck 500. 로그 권한 없음. list는 파드 spec·status 전체를 돌려주므로 **서비스 밖 pods 조회의 유일한 예외**이고 `default`에 워크로드를 두지 않는 운영 조건 전제) |
+| RBAC | SA `dozzle`. **서비스 namespace마다 Role + RoleBinding**(`tenants/<svc>/rbac-dozzle.yaml`): `pods`·`pods/log` get/list/watch, apps `deployments`·`replicasets`·`statefulsets` get/list/watch, batch `jobs`·`cronjobs` get/list/watch, `metrics.k8s.io` `pods` get/list(namespace 한정). 클러스터 범위는 위 `nodes` list 하나뿐. `pods/exec`·`delete`·`patch`·`secrets`·`nodes/proxy`·`nodes/stats`는 주지 않음 |
 | NetworkPolicy | `dozzle` ns default-deny(ingress·egress) + egress DNS + API 서버 `10.43.0.1:443`·`192.168.64.2:6443`. 인터넷 없음 |
 | 도구 | `bootstrap/logs-ui.sh [--kubeconfig <파일>]`: 기본 관리자 kubeconfig, 06-5 훈련 때는 훈련 kubeconfig(대상 확인 게이트: server 주소·노드 이름). `port-forward --address 127.0.0.1`, 포트 사용 중이면 중단, 종료 시 정리 |
 | 새 서비스 | docs/06 §6-1에 `rbac-dozzle.yaml`·`DOZZLE_NAMESPACE` 추가 |
@@ -57,7 +58,7 @@
 
 | 트리거 | 조건(expr, N0에서 차트 렌더·`argocd admin notifications trigger run`으로 확인) | 중복 억제 `oncePer` |
 |---|---|---|
-| `on-svc-deployed` | `operationState.phase == 'Succeeded'` AND `sync.status == 'Synced'` AND `health.status == 'Healthy'` AND **`operationState.syncResult.revisions == sync.revisions`**(완료 작업의 리비전 = 현재 비교 리비전, 이전 작업의 Succeeded로 오판 방지) AND `any(syncResult.resources, kind == 'Deployment' AND name in [<svc>-backend, <svc>-frontend] AND message가 configured/created로 끝남)` | `operationState.startedAt`(작업당 1회) |
+| `on-svc-deployed` | `operationState.phase == 'Succeeded'` AND `sync.status == 'Synced'` AND `health.status == 'Healthy'` AND **`join(syncResult.revisions) == join(sync.revisions)`**(완료 작업의 리비전 = 현재 비교 리비전, 이전 작업의 Succeeded로 오판 방지) AND `any(syncResult.resources, kind == 'Deployment' AND name in [<svc>-backend, <svc>-frontend] AND message가 ' configured'/' created'로 끝남)`. **`<svc>` = `trimPrefix(spec.destination.namespace, 'svc-')`**(정확한 이름 비교) | `operationState.startedAt`(작업당 1회) |
 | `on-sync-failed` | `operationState.phase in ['Error', 'Failed']` | `operationState.startedAt`(작업당 1회. autosync는 같은 리비전을 다시 시도하지 않음 — retry 없음) |
 | `on-health-degraded` | `health.status == 'Degraded'` | 현재 리비전 조합(같은 리비전에서 Degraded↔Healthy 진동은 1회만, 새 리비전에서 다시 Degraded면 새로 1회) |
 
@@ -155,6 +156,7 @@
 3. N0에서 확인할 것들이 빠짐없는지(특히 Dozzle namespace 한정 동작, notifications Secret 부재 구간).
 
 ## 9. 진행 기록
+- 2026-12-19 **구축 지시 → N0**(로컬 시험 클러스터: 맥 docker k3s v1.37.3 = 운영 버전, metrics-server 포함): Dozzle v11.6.3 ① namespace 한정 Role만으로는 시작 실패(`nodes is forbidden … at the cluster scope`, fatal) → `nodes` ClusterRole, **list만으로 충분**(get·watch 제거 후 Ready·목록 정상) ② 연결 확인이 `default` ns 파드 목록을 조회(없으면 healthcheck 500) → `default` pods list Role ③ Ready·재시작 0, `port-forward --address 127.0.0.1` → 파드 `127.0.0.1:8080` HTTP 200, healthcheck는 `DOZZLE_ADDR`를 따라 `127.0.0.1` 사용(루프백 `127.0.0.1:8080` 확정), 보이는 컨테이너 = `svc-jblog`·`svc-sample`만(대조 `backup` 안 보임) ④ SA 권한: 서비스 ns pods·log yes / backup·kube-system pods, default 로그, secrets, exec, delete, patch, nodes proxy·stats no / default pods list·nodes list yes. 실시간 로그 화면은 운영 적용 후 브라우저 확인(N1-2). ArgoCD 차트 10.20.6: notifications 컨트롤러는 Secret을 마운트하지 않고 `--secret-name`으로 API 조회(Secret 없어도 기동), 차트 NetworkPolicy 없음. 트리거: 운영 Application(다중·단일 소스)에 문법 오류 없이 평가(현재 모두 false = 최근 배포 없음), 시험 클러스터에 운영 svc-jblog 상태를 고친 8가지 경우 → 배포됨만 deployed true, 그대로·log-proxy만·다른 `*-backend`(`cache-backend`)·리비전 불일치·Progressing은 false, Failed만 sync-failed, Degraded만 degraded. 알림 서비스 이름 `service.email`(수신자 `email:deploy@jsnspace.com`), Resend SMTP `smtp.resend.com:465`·사용자 `resend`·비밀번호 = API 키. 도구 `bootstrap/logs-ui.sh`·`notify-secret.sh` 가짜 값 시험 통과(에이전트 kubeconfig 거부, 형식·중복 거부, 클립보드 비움, 봉인 결과 평문 없음, `bash -x` 1줄). Codex 구현 1차 반려(필수 3: default pods list 설명·예외 명시, nodes get/watch 근거, 배포 판정 이름 범위) → 반영.
 - 2026-12-19: 사용자 요청·검토(가능) → 추천안 확정(결정 47·48) → v0.1 → Codex 1차 반려(필수 7) → v0.2 → 2차 반려(필수 1) → v0.3 → 3차 승인. 확인: `status.summary.images` 비어 있음(이미지 기반 판정 불가) → `syncResult.resources` Deployment `configured`로 배포 판정, `dozzle healthcheck`는 `localhost` 사용(루프백 주소 N0 확정).
 
 ## 10-2. Codex 2차 반영표 (반려 → v0.3)

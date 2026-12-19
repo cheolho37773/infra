@@ -2,7 +2,7 @@
 # mode: v0.1.0 반영 확인 후 recovery → normal (docs/06-2 S8, 2026-12-16). recovery = Secret·PostgreSQL·log-proxy만
 apiVersion: argoproj.io/v1alpha1
 kind: Application
-metadata: { name: svc-jblog, namespace: argocd }
+metadata: { name: svc-jblog, namespace: argocd, labels: { notify.u-server/deploy: "true" } }
 spec:
   project: svc-jblog
   destination: { server: https://kubernetes.default.svc, namespace: svc-jblog }

@@ -1,0 +1,23 @@
+# Dozzle(관리자 로그 화면, docs/07 §3)이 svc-sample 로그만 읽도록 하는 namespace 한정 권한. ClusterRole 없음
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: dozzle-read, namespace: svc-sample }
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets, statefulsets]
+    verbs: [get, list, watch]
+  - apiGroups: [batch]
+    resources: [jobs, cronjobs]
+    verbs: [get, list, watch]
+  - apiGroups: [metrics.k8s.io]
+    resources: [pods]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: dozzle-read, namespace: svc-sample }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: dozzle-read }
+subjects: [{ kind: ServiceAccount, name: dozzle, namespace: dozzle }]

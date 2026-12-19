@@ -1,7 +1,7 @@
 # logging: PV·NetworkPolicy(git) + Loki + Alloy (helm). docs/01 §13-1
 apiVersion: argoproj.io/v1alpha1
 kind: Application
-metadata: { name: logging, namespace: argocd }
+metadata: { name: logging, namespace: argocd, labels: { notify.u-server/platform: "true" } }
 spec:
   project: platform
   sources:

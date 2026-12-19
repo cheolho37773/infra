@@ -1,0 +1,14 @@
+# Dozzle은 시작할 때 클러스터 범위로 nodes를 조회해야 함(없으면 종료, 2026-12-19 N0 확인). nodes list만 — 노드 1대의 메타데이터, 서비스 데이터 아님 (docs/07 §3)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: dozzle-nodes }
+rules:
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [list]                  # list만으로 충분(2026-12-19 N0: get·watch 제거 후 Ready·로그 목록 정상)
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: dozzle-nodes }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: dozzle-nodes }
+subjects: [{ kind: ServiceAccount, name: dozzle, namespace: dozzle }]

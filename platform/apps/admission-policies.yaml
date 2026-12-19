@@ -1,6 +1,6 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
-metadata: { name: admission-policies, namespace: argocd }
+metadata: { name: admission-policies, namespace: argocd, labels: { notify.u-server/platform: "true" } }
 spec:
   project: platform
   source:

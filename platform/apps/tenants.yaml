@@ -1,7 +1,7 @@
 # 서비스 온보딩(tenants/*): namespace, 쿼터, NetworkPolicy, RBAC, PV, 관리자 Secret, AppProject, Application
 apiVersion: argoproj.io/v1alpha1
 kind: Application
-metadata: { name: tenants, namespace: argocd }
+metadata: { name: tenants, namespace: argocd, labels: { notify.u-server/platform: "true" } }
 spec:
   project: platform
   source:
