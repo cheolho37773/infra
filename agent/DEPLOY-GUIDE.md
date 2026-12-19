@@ -90,7 +90,7 @@ ls ../infra-apps/apps/<svc>/                     # frontend.yaml backend.yaml ap
 | 내 `env` 값 | 해당 컴포넌트 | `infra-apps/apps/<svc>/<comp>.yaml`의 `env` |
 | 앱 비밀값 | backend / SSR frontend | `app-secret.yaml`의 `appSecret`(backend), `frontendSecret`(SSR frontend) 키가 그대로 환경변수로 |
 
-- `env`·`appSecret.encryptedData`·`frontendSecret.encryptedData` 키 규칙: `^[A-Z][A-Z0-9_]*$`. **예약(금지)**: `DB_`·`S3_`·`PG`로 시작하는 키, `DATABASE_URL`, `NODE_OPTIONS`, `JAVA_TOOL_OPTIONS`. env 값은 문자열(따옴표: `"3"`, `"true"`), 최대 4096자. 정확한 규칙은 `1_infra/charts/service/values.schema.json`
+- `env`·`appSecret.encryptedData`·`frontendSecret.encryptedData` 키 규칙: `^[A-Z][A-Z0-9_]*$`. **예약(금지)**: `DB_`·`S3_`·`PG`로 시작하는 키, `DATABASE_URL`, `NODE_OPTIONS`, `JAVA_TOOL_OPTIONS`. env 값은 문자열(따옴표: `"3"`, `"true"`), 최대 4096자. **infra-apps는 공개 저장소**이므로 env에는 공개돼도 되는 값만 둡니다. 개인을 특정하는 값(관리자 계정 ID, 개인 이메일 등)은 앱 비밀값(`appSecret`)으로 넣습니다. 정확한 규칙은 `1_infra/charts/service/values.schema.json`
 - backend → 인터넷 연결은 **기본 차단**입니다. 외부 API를 호출해야 하면 관리자에게 대상 주소를 알려 허용을 요청합니다 (허용된 것은 플랫폼 값 "인터넷 (backend)"). frontend·migration·log-proxy는 항상 차단
 
 ### 3-5. 외부 공개 후 앱 코드 규칙
