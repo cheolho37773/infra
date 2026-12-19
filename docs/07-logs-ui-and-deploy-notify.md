@@ -1,4 +1,4 @@
-# 07. 로그 화면(Dozzle)과 배포 결과 메일 계획 (v0.3, 2026-12-19) — Codex 1차 반려 → v0.2 → 2차 반려(필수 1) → v0.3(§10-2) → **3차 승인**. 구축은 사용자 지시 후 N0부터
+# 07. 로그 화면(Dozzle)과 배포 결과 메일 계획 (v0.4, 2026-12-19) — Codex 1차 반려 → v0.2 → 2차 반려(필수 1) → v0.3(§10-2) → **3차 승인** → **적용 완료**(N0~N4, §9). v0.4: 구축 결과 반영(발신 주소 표시 이름 없음, 실패 메일 약 5분 지연)
 
 근거: docs/01 §8(RBAC)·§10(NetworkPolicy)·§13(감시)·§13-1(로그)·§18(공개 저장소), docs/00 §1(개인정보), CLAUDE.md "비밀값", [06-5](06-5-full-recovery-drill.md)(전체 복구 훈련). 사용자 요청(2026-12-19): ① 서비스 로그를 바로바로 보고 싶다(Dozzle) ② 서비스가 배포되면 결과를 내 이메일로 받고 싶다. 사용자 결정: **추천안대로**(§2).
 
@@ -59,7 +59,7 @@
 | 트리거 | 조건(expr, N0에서 차트 렌더·`argocd admin notifications trigger run`으로 확인) | 중복 억제 `oncePer` |
 |---|---|---|
 | `on-svc-deployed` | `operationState.phase == 'Succeeded'` AND `sync.status == 'Synced'` AND `health.status == 'Healthy'` AND **`join(syncResult.revisions) == join(sync.revisions)`**(완료 작업의 리비전 = 현재 비교 리비전, 이전 작업의 Succeeded로 오판 방지) AND `any(syncResult.resources, kind == 'Deployment' AND name in [<svc>-backend, <svc>-frontend] AND message가 ' configured'/' created'로 끝남)`. **`<svc>` = `trimPrefix(spec.destination.namespace, 'svc-')`**(정확한 이름 비교) | `operationState.startedAt`(작업당 1회) |
-| `on-sync-failed` | `operationState.phase in ['Error', 'Failed']` | `operationState.startedAt`(작업당 1회. autosync는 같은 리비전을 다시 시도하지 않음 — retry 없음) |
+| `on-sync-failed` | `operationState.phase in ['Error', 'Failed']` | `operationState.startedAt`(작업당 1회. **정정(N3)**: ArgoCD 3.6은 retry 설정이 없어도 apply 실패를 5회 재시도한 뒤 `Failed` → 메일 약 5분 지연. 재시도는 같은 작업이라 1통) |
 | `on-health-degraded` | `health.status == 'Degraded'` | 현재 리비전 조합(같은 리비전에서 Degraded↔Healthy 진동은 1회만, 새 리비전에서 다시 Degraded면 새로 1회) |
 
 | 경우 | 기대 메일 |
@@ -89,7 +89,7 @@
 
 | 위치 | 내용 |
 |---|---|
-| `platform/argocd/values.yaml` | `notifications.enabled: true`, `secret.create: false`, `argocdUrl: ""`, 자원 requests 20m/64Mi·limits 128Mi, `notifiers`(`service.email.resend`: `smtp.resend.com:465`, `username: resend`, `password: $smtp-password`, `from: u-server 배포 <deploy-bot@jsnspace.com>`, TLS 검증 유지), `templates`·`triggers`(§4-1·4-2), `subscriptions`(받는 주소 `deploy@jsnspace.com` — 별칭이라 공개 가능) |
+| `platform/argocd/values.yaml` | `notifications.enabled: true`, `secret.create: false`, `argocdUrl: ""`, 자원 requests 20m/64Mi·limits 128Mi, `notifiers`(`service.email.resend`: `smtp.resend.com:465`, `username: resend`, `password: $smtp-password`, `from: deploy-bot@jsnspace.com`(한글 표시 이름은 gomail 오류, N3), TLS 검증 유지), `templates`·`triggers`(§4-1·4-2), `subscriptions`(받는 주소 `deploy@jsnspace.com` — 별칭이라 공개 가능) |
 | `platform/apps/argocd-notify.yaml` + `platform/argocd-notify/sealed-notifications.yaml` | SealedSecret `argocd/argocd-notifications-secret`(키 `smtp-password`). helm 밖 ArgoCD 앱으로 전달 |
 | `~/.infra-secrets/argocd-notify.env` | `SMTP_PASSWORD` — 클립보드 → 스크립트 → 파일(09 방식) → strict 봉인. 끝나면 **복구 키트 갱신** |
 
@@ -184,3 +184,5 @@
 - 2026-12-19 **N3-4 ②③④**: ② infra 문서 push(`3a8c71b`) → 두 서비스 새 리비전 비교 Synced, 작업 없음, **0통** ③ svc-sample 같은 리비전 수동 sync(`operation` patch) → Deployment 전부 `unchanged`, **0통** ④ #22(v0.6.0) 자연 반영 → 성공 1통, Healthy 상태(조건 참)에서 알림 컨트롤러 재시작 → `already sent` 2회, **0통**, 오류 0. `notified` annotation은 tenants selfHeal 뒤에도 유지(ignoreDifferences 불필요).
 - 2026-12-19 **N3-4 ④-2·⑤~⑦**: ④-2 #23(v0.5.0) 반영 작업 시작 감지 2초 뒤 infra 문서 push(`4fba35f`) → 성공 **1통**(infra 변경은 다음 폴링에 감지, 렌더 변화 없어 작업 없음 → 결과 안 덮임. 덮이는 경우는 ①처럼 같은 순간 다른 작업이 겹칠 때). ⑤~⑦은 infra 임시 브랜치 `notify-test`(main 무관, 끝나고 삭제) + 라벨 단 임시 Application 4개: ⑤ 없는 ns에 ConfigMap(서비스 라벨) → apply 실패 — **ArgoCD 3.6은 retry 설정이 없어도 자동 동기화를 5회 재시도**(약 5분, 그동안 `Running`) 뒤 `Failed` → 실패 **1통**(§4-1 "retry 없음" 정정: 실패 메일은 약 5분 늦게 옴), 없는 경로 → ComparisonError·작업 없음 **0통** ⑥ 없는 이미지 + `progressDeadlineSeconds: 30` → Degraded **1통** ④-3 Degraded 유지 중 시험 브랜치에 무관한 커밋 → 재알림 **1통** ⑦ ⑤를 플랫폼 라벨로 → 실패 **1통**(단일 소스 템플릿 정상). 정리 때 실패 앱이 새 커밋으로 재시도 중(`Running`)이라 finalizer 삭제가 멈춤 → `operationState.phase: Terminating` patch로 종료·삭제(종료가 `Failed`로 끝나 실패 1통 추가 발송, 시험 부산물). 임시 앱·ns·브랜치 삭제, 전체 앱 Synced/Healthy.
 - 2026-12-19 **트리거 nil 보호**: 새 앱 생성 직후 몇 초간 `status`가 없어 평가 오류 로그(`cannot fetch operationState from <nil>`) → 세 트리거에 `app.status != nil`(Degraded는 `health != nil`도) 추가(커밋 `1eeac5e`, helm rev 6). 알림 컨트롤러는 ConfigMap을 재시작 없이 다시 읽음. 확인: 새 임시 앱 생성 → 평가 15회 오류 0·발송 0.
+- 2026-12-19 **N3-6 복구 키트**: 기존 이미지 비밀번호 입력이 계속 실패 → 사용자 결정으로 **비밀번호 교체(B: 기존 이미지 보관 → `write`로 새 AES-256 이미지 생성)** → Drive 교체 → 종이 비밀번호 `verify` 통과(`argocd-notify.env` 포함). 옛 이미지·옛 종이는 통과 뒤 폐기.
+- 2026-12-19 **N4 문서**: docs/01 v4.3(§8-4·§10·§13·§13-1·§15·§20-1·편차 #36~#39·§20-3), docs/06 §6-1 7번(새 서비스 Dozzle·알림 연결), 06-5 R6-2 `NOTIFY=off`·`logs-ui.sh --kubeconfig`·R11-5 알림 확인, `bootstrap/04-argocd.sh` `NOTIFY=off` 옵션, README·CLAUDE.md. 새 최상위 폴더 `platform/argocd-notify`는 `platform/` 아래라 에이전트 deny 목록 변경 없음. 남은 확인: ⑧ 메일 본문(사용자), N3-5 개인 주소 `git grep`(사용자 실행).

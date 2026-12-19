@@ -1,8 +1,8 @@
-# 추천안 A (v4.2) ⭐ 선택됨: GitOps 표준형
+# 추천안 A (v4.3) ⭐ 선택됨: GitOps 표준형
 
 > **k3s + NGINX Ingress Controller + GitHub Actions(CI) + ArgoCD(CD) + Cloudflare Tunnel + Garage(NAS) + Loki(로그)**
 >
-> 상태: **구축 진행 중** (2026-12-09 시작. 단계 0~11 완료 — 단계 6 2026-12-10, 단계 11 백업 2026-12-19) · 구축 기록: §20 · 보안 기준: [00-common-security.md](00-common-security.md) · NAS: [04-nas-storage.md](04-nas-storage.md)
+> 상태: **구축 진행 중** (2026-12-09 시작. 단계 0~11 완료 — 단계 6 2026-12-10, 단계 11 백업 2026-12-19, Dozzle·배포 결과 메일 2026-12-19 [07](07-logs-ui-and-deploy-notify.md)) · 구축 기록: §20 · 보안 기준: [00-common-security.md](00-common-security.md) · NAS: [04-nas-storage.md](04-nas-storage.md)
 
 ## 0. 변경 이력
 
@@ -20,6 +20,7 @@
 | v3.7 | 2026-12-09 | **구축 중 발견 사항 반영** (§20): AppArmor 컨테이너 프로필 보정, 에이전트 조회 계정을 `pg_read_all_data` → **public 스키마 SELECT**로 축소(pg_authid 노출 방지), pg_hba 서비스 DB만, PostgreSQL startupProbe, Loki rules 사이드카 끔, ArgoCD Ingress 상태 판정·차트 NetworkPolicy 끔, 플랫폼 namespace 들어오는 통신 제한, Garage 16GiB, heartbeat 30분, loop sparse 방지 |
 | v3.8 | 2026-12-09 | **결정 11 확정 (사용자)**: 에이전트는 사용자 맥 계정에서 그대로 실행(격리 없음, 위험 감수). 대신 **실수 방지 장치 3개**(① 서비스 저장소 `CLAUDE.md` 규칙 ② `kubectl` 기본 설정 = 에이전트 읽기 전용 kubeconfig ③ Claude Code 거부 규칙) + §8-2 우회 시험을 "실수 방지 확인 시험"으로 교체. fine-grained PAT 생략(격리가 없어 효과 없음) |
 | v4.0 | 2026-12-10 | **도메인 `jsnspace.com` 확보** → 결정 8 해소, 결정 19(외부 공개 방식) 확정. 단계 6 상세 계획 [05](05-stage6-public-exposure.md) (Codex 2회 검토 후 조건부 승인) |
+| v4.3 | 2026-12-19 | **Dozzle·배포 결과 메일 적용**(결정 47·48, [07](07-logs-ui-and-deploy-notify.md)): §8-4 Dozzle SA·알림 컨트롤러, §10 dozzle 통신·argocd SMTP 465, §13 배포 결과 메일, §13-1 관리자 실시간 화면, §15 자원, §20 기록·편차 #36~#39, §20-3 정리 |
 | v4.2 | 2026-12-19 | **결정 46**(전체 복구 훈련을 공개 전 실시, [06-5](06-5-full-recovery-drill.md)). 검토 중 발견한 문서 오류·누락 반영: §12-4 복구 모드 렌더 정정·새 VM 재구성 순서와 bootstrap 밖 단계, §17 단계 1·2·7 보완, 편차 #35 |
 | v4.1 | 2026-12-19 | **단계 11 백업 적용**(P5, [06-4](06-4-p5-backup.md)): §12 "적용됨"(suspend 위치·SET·ping·복원 명령), §12-3 키트 = dmg + Google Drive(결정 40 변경), §13 백업 감시 일정형 체크, §17·§20 단계 11 완료, 편차 #30~#34, §20-3 P5 후속 |
 | v3.9 | 2026-12-10 | 구축 후 관리자 권한 축소 ([00 §2-1-1](00-common-security.md)): NOPASSWD sudo 제거(읽기 전용 점검 3개만 예외), `lxd` 그룹 제외, Garage UID 1000 → 10010 |
@@ -669,6 +670,8 @@ spec:
 | 관리자 (사용자, 구축 중 Claude) | k3s 관리자 kubeconfig | cluster-admin |
 | `agent-<svc>` | `svc-<svc>` ServiceAccount 토큰, **만료 30일** | `agent-viewer` Role (`svc-<svc>`만, 실제: `tenants/<svc>/rbac-agent.yaml`): pods, pods/log, services, endpoints, events, configmaps, persistentvolumeclaims, deployments, replicasets, statefulsets, jobs, cronjobs, ingresses, networkpolicies의 get/list/watch + `metrics.k8s.io` pods의 get/list(`kubectl top`) + **`pods/portforward`의 create·get**(결정 15·16). secrets, exec, attach, 쓰기 동사 없음 |
 | 앱 파드 | 서비스 전용 SA | 권한 없음, `automountServiceAccountToken: false` |
+| `dozzle/dozzle` (결정 47) | 클러스터 내부 SA | 서비스 ns마다 `dozzle-read` Role(`tenants/<svc>/rbac-dozzle.yaml`: pods·pods/log·워크로드·지표 읽기) + **예외 2개**: `nodes` list(ClusterRole, 없으면 시작 실패), `default` ns `pods` list(연결 확인용 — `default`에 워크로드를 두지 않는 조건). exec·쓰기·Secret·노드 프록시 없음 |
+| `argocd-notifications-controller` (결정 48) | 차트 기본 SA | argocd ns Application·ConfigMap·Secret(`argocd-notifications-secret`) 읽기, Application annotation(발송 기록) 쓰기 |
 
 **검증 (동작별)**
 ```bash
@@ -857,7 +860,8 @@ seal_one() {
 | `logging`/alloy | `logging`/loki 3100, 노드 IP 6443 (파드 목록 조회) | |
 | `svc-X`/log-proxy | `logging`/loki | 3100 |
 | `logging`/loki ← | `logging`/alloy, `svc-*`/log-proxy **만** (앱·DB 파드는 Loki에 접근 불가) | 3100 |
-| `argocd` | 인터넷 443 (GitHub), 노드 IP 6443 | |
+| `argocd` | 인터넷 443 (GitHub), **465 SMTP(Resend, 알림 컨트롤러)**, 노드 IP 6443 — 현재 나가는 통신은 열려 있음(편차 #19). 제한할 때 465 허용 필수 | |
+| `dozzle`/dozzle | API(`10.43.0.1:443`, 노드 6443)만. 인터넷·kubelet 10250·서비스 파드 차단. 화면은 관리자 port-forward(`127.0.0.1:8080` 바인드) | |
 | `svc-X`/backend → 인터넷 | **기본 차단**. 필요하면 관리자가 `tenants/`에 추가 | |
 
 ## 11. 데이터 저장 (Codex #9, #10)
@@ -971,6 +975,7 @@ flowchart TB
 | VM 디스크 | **VM의 systemd timer**: `/`, `/srv/db`, `/srv/media` 80% | 실패 ping |
 | 로그 | kubelet `container-log-max-size=10Mi`, `max-files=3`, journald 1G. 장기 조회는 Loki(§13-1) | — |
 | 로그 디스크 | VM의 systemd timer에 `/srv/logs` 80% 추가 | 실패 ping |
+| 배포 결과 (결정 48) | ArgoCD Notifications → Resend SMTP → `deploy@jsnspace.com`(Cloudflare Email Routing → 개인 주소). 서비스 앱(라벨 `notify.u-server/deploy`): 배포 완료(backend·frontend Deployment가 바뀐 반영만)·반영 실패·상태 이상, 플랫폼 앱(라벨 `notify.u-server/platform`): 반영 실패·상태 이상 | 메일(허용 목록 필드만). 반영 실패는 ArgoCD 자동 재시도 5회 뒤라 **약 5분 늦게** 옴. 배포 중 수동 refresh 금지(편차 #39) |
 
 ### 13-1. 로그 수집과 조회 (결정 16)
 
@@ -979,6 +984,7 @@ flowchart TB
 | 수집 | **Grafana Alloy** Deployment 1개가 **Kubernetes API로 파드 로그를 읽음**(`loki.source.kubernetes`, hostPath 불필요 → `logging` namespace PSS baseline. 2026-12-09 구축 시 hostPath 방식에서 변경). `svc-*`는 **tenant = namespace 이름**, 플랫폼 namespace는 tenant `platform` |
 | 저장 | **Loki** 단일 바이너리, `auth_enabled: true`(멀티 tenant), 파일시스템 저장 `/srv/logs/loki`, 보관 **14일**(compactor retention), tenant별 수집 속도 제한(예: 1MB/s)과 조회 범위 제한(최대 14일, 조회 시간 제한 60초) |
 | 에이전트 조회 | 서비스 차트가 `svc-<svc>`에 **log-proxy**를 만듦. nginx 설정(관리자 고정): `GET`만, `/loki/api/v1/{query, query_range, labels, label/*/values, series, index/stats}`만 허용, **`X-Scope-OrgID: svc-<svc>`로 덮어씀**(클라이언트가 보낸 값 무시). 에이전트는 port-forward로 log-proxy에만 접속 |
+| 관리자 실시간 화면 (결정 47) | **Dozzle** v11.6.3(k8s 모드, 서비스 ns만, 셸·재시작 끔, 외부 통신 차단): 관리자 맥 `bash bootstrap/logs-ui.sh` → `http://127.0.0.1:8888`. 새 서비스는 `DOZZLE_NAMESPACE`·`tenants/<svc>/rbac-dozzle.yaml` 추가 |
 | 관리자 조회 | 관리자 kubeconfig로 Loki에 직접 port-forward (모든 tenant). Grafana UI는 **선택**(관리자 전용, 필요해지면 추가, 메모리 ~150Mi) |
 | 로그 내용 규칙 | 앱은 **비밀번호, 토큰, 전체 카드번호 등을 로그에 남기지 않음**. 로그는 에이전트(AI 모델 제공자 포함)가 읽을 수 있음 |
 | 수집 대상 아닌 것 | 노드 journald, 감사 로그 (관리자가 서버에서 직접 확인) |
@@ -1000,7 +1006,8 @@ flowchart TB
 | OS + 여유 | ~1.0GiB |
 | k3s | ~0.7GiB |
 | NGINX Ingress / cloudflared / Sealed Secrets | 256Mi / 128Mi / 128Mi (limits) |
-| ArgoCD (dex, notifications 끔) | ~0.6 / 1.0GiB |
+| ArgoCD (dex 끔, notifications 켬 64Mi / 128Mi) | ~0.7 / 1.1GiB |
+| Dozzle | 64Mi / 256Mi |
 | Garage | 128Mi / 512Mi |
 | Loki / Alloy | 256Mi / 512Mi, 128Mi / 256Mi (limits) |
 | log-proxy | 서비스마다 16Mi / 32Mi |
@@ -1108,6 +1115,7 @@ flowchart LR
 | 8-1 | ✅ | Loki 7.7.0 + Alloy 1.16.0, tenant 강제, 앱 파드 → Loki 차단 |
 | 9 | ✅ (⑩ 일부) | ①~⑨, ⑪~⑬ 통과. ⑩은 deploy-bot 인증 실패 → 워크플로 실패 확인. **GHCR 인증 오류·버전 비교 오류 주입은 보류** (§20-3) |
 | 10 | ✅ | NetworkPolicy 허용·차단 9개 + 플랫폼 namespace 들어오는 통신, RBAC 실제 요청 시험 |
+| 07 | ✅ (2026-12-19) | [07](07-logs-ui-and-deploy-notify.md) Dozzle(권한 경계·네트워크 8/8·브라우저 외부 요청 없음) + 배포 결과 메일(helm rev 6, 트리거 시험 ①~⑦ 기대 통수 일치, 컨트롤러 재시작 중복 0) |
 | 11 | ✅ (2026-12-19) | P5 [06-4](06-4-p5-backup.md): R2 + rclone crypt, `<db>_backup`(비노출 검증), Garage `backup-ro`, 네트워크 16/16, 덤프 동등성, 수동 실행, **복원 훈련**(DB 전체 diff 0·미디어 과거 시점·키트 Drive 사본 종이 비밀번호로 맥 단독 복호화), 실패 주입 7종·알림 메일, CronJob 활성화(첫 운영 실행 09:00 Complete, 운영 체크 up) |
 
 ### 20-2. 계획과 달라진 점 (구축 중 발견)
@@ -1148,6 +1156,10 @@ flowchart LR
 | 32 | (P5) `tmutil addexclusion`은 볼륨 최상위에 불가, `hdiutil attach`는 macOS 27에서 deprecated 경고, `hdiutil isencrypted`는 알고리즘 미표시 | 이미지 안 폴더에 제외 표시, 경고 수용, 생성 시 AES-256 지정 (06-4 §3-8) |
 | 33 | (P5) 업로드 실패(R2 주소 오류) 시 rclone 재시도로 실패 판정까지 약 6분 | 2시간 기한 안이라 수용 (06-4 §9-14) |
 | 35 | (2026-12-19, 전체 복구 훈련 계획 검토) 복구 모드 렌더 문구("Secret + PostgreSQL만")가 실제(log-proxy 렌더, backend·frontend replicas 0)와 다름. bootstrap이 다루지 않는 호스트 준비가 문서 곳곳에만 있음. `02-k3s.sh`의 `/tmp` 설정 경로·`07`의 범위·플랫폼 앱 순서 미보장이 §12-4에 없음. Garage `key import`는 비밀을 인자로만 받음 | §12-4·§17 정정·보완, 결정 46, 06-5에서 `01b-host-extra.sh`·`json-api ImportKey -`(stdin)로 해결 예정 |
+| 36 | (07 N0) Dozzle은 namespace 한정 Role만으로는 시작 실패(클러스터 범위 `nodes` 목록 필요), 연결 확인이 `default` ns 파드 목록 조회 | ClusterRole `nodes` list만 + `default` pods list Role(예외 2개, `default`에 워크로드 두지 않음). Codex 구현 2차 승인 |
+| 37 | (07 N3) 알림 발신 주소의 한글 표시 이름(`u-server 배포 <…>`)을 gomail이 통째로 인코딩 → `invalid address` | 표시 이름 없이 `deploy-bot@jsnspace.com` |
+| 38 | (07 N3) ArgoCD 3.6은 `retry` 설정이 없어도 자동 동기화 apply 실패를 5회 재시도(약 5분, 그동안 `Running`) | 실패 메일 약 5분 지연 수용. 재시도 중인 앱은 finalizer 삭제가 멈춤 → `operationState.phase: Terminating` patch 뒤 삭제. 새 앱 생성 직후 `status` 없음 → 트리거에 nil 보호 |
+| 39 | (07 N3) 배포 반영 중 서비스 앱에 수동 refresh → tenants 재적용과 겹쳐 직후 **자동 부분 동기화**가 결과를 `unchanged`로 덮음 → 성공 메일 누락 | 배포·시험 중 수동 refresh·infra push 금지. 자연 반영(약 3분)은 3회 모두 정상 |
 | 34 | (P5) 수동 Job이 CronJob ownerReference를 가져 CronJob 기록 한도(3/3)가 오래된 수동 Job을 자동 정리 | 시험 기록은 로그 대신 문서에 남김 |
 
 ### 20-3. 남은 일
@@ -1157,8 +1169,10 @@ flowchart LR
 - `media.jsnspace.com`: 첫 미디어 서비스 때 ([04 §6](04-nas-storage.md) WAF·캐시·헤더 + 시험 ⑤⑥)
 - 미디어 정리 CronJob: 실제 미디어를 쓰는 서비스부터 (샘플은 미디어 기능 없음)
 - (P5) **분기 복원 훈련**: 다음 2027-03. 06-4 Q7-2·7-3 방식 + 키트 Drive 사본을 종이 비밀번호로 `verify`
-- (P5) **새 VM 전체 복구 훈련**(결정 46, 공개 전 실시): 계획 [06-5](06-5-full-recovery-drill.md) v0.2 Codex 검수 중. Q4-4 운영 역할 기준표와 비교
+- (P5) **새 VM 전체 복구 훈련**(결정 46, 공개 전 실시): 계획 [06-5](06-5-full-recovery-drill.md) v0.3 Codex 승인, 구축 지시 대기. 훈련 중 배포 메일 끔(`NOTIFY=off bash bootstrap/04-argocd.sh`). Q4-4 운영 역할 기준표와 비교
 - (P5) 기존 초기화 SQL의 `psql -v` 비밀번호 전달(owner·app·read)을 `\getenv` 방식으로 개선 (06-4 §0)
 - (P5) R2 사용량 5GB 넘으면 보고(보존 기간·쿼터 조정 또는 요금 수용). 시험 세트 11개는 수명 주기(30일)로 자연 삭제
 - (P5) R2 버킷 잠금(결정 44 보류): 실사용자 데이터 생기면 재검토
 - (P5) Time Machine을 켜게 되면 `~/.infra-secrets` 제외 여부 결정
+- (07) argocd 나가는 통신 제한(편차 #19): 할 때 GitHub 443 + **SMTP 465(Resend)** 허용. Resend 키는 `bash bootstrap/notify-secret.sh`(값 바꾸면 키트 갱신)
+- (07) 새 서비스 온보딩 때 Dozzle·알림 연결: [06 §6-1](06-onboarding-jblog-space-hub.md) 7번

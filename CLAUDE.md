@@ -86,6 +86,8 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
 - 앱 비밀값을 바꾸면 해당 컴포넌트만 재시작된다(차트 checksum 주석, `docs/06` C5). 복호화에 실패하면 SealedSecret이 Degraded가 되고 Deployment는 적용되지 않는다(P4 T-J7).
 - 루트 앱 `platform`은 자기 자신을 관리하지 않는다. **영구 설정 변경은 `platform/argocd/root-app.yaml` 수정 + `kubectl apply`**, 일시 중지·복원은 06-2 §5의 JSON patch로 한다(UI 토글 금지: 값이 남거나 바뀜, 결정 30).
 - infra-apps PR 브랜치는 롤백도 `change/<svc>/<설명>`이어야 values-check를 통과한다.
+- **배포 반영 중 서비스 앱에 수동 refresh(annotation)를 붙이지 않는다.** tenants 재적용과 겹치면 자동 부분 동기화가 결과를 덮어 배포 메일이 빠진다(편차 #39). 자연 반영(약 3분)을 기다린다. 반영 실패 메일은 ArgoCD 자동 재시도 5회 뒤라 약 5분 늦다.
+- ArgoCD 알림 발신 주소에 한글 표시 이름을 넣지 않는다(gomail 주소 오류, 편차 #37).
 - `~/.infra-secrets` 값은 해시 비교에도 쓰지 않는다(자동 거부). 클러스터 Secret과 비교한다.
 - **백업 수동 실행**: CronJob이 켜진 상태에서 수동 Job을 만들지 않는다. `platform/backup/cronjob.yaml` `suspend: true` 커밋 → Active 0 → `create job --from=cronjob/backup`(시험이면 `HC_MODE=drill`, 운영 체크 오염 주의) → 끝나면 `false` 커밋. yq로 env 값 `off`·`true` 등을 넣으면 YAML 불 값이 되어 거부된다(문자열 고정).
 - 맥 기본 bash는 3.2(연관 배열 없음)·zsh 셸이다. 운영 DB에 세션을 여는 스크립트는 먼저 문법을 확인하고, 실패 시 남은 세션(`pg_sleep`·idle in transaction)을 정리한다(06-4 §9-12).
@@ -108,7 +110,7 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
   - P5 후속: 첫 예약 실행(2026-12-20 03:00) 확인, 분기 복원 훈련(2027-03), 기존 초기화 SQL `-v` 개선
   - **새 VM 전체 복구 훈련**(결정 46, P6 전 필수): 계획 [06-5](docs/06-5-full-recovery-drill.md) v0.3 Codex 승인, 구축 지시 대기. 다음 R0(도구 01b·11·12 작성·검수, R8 복원 계약 docker 사전 확인)
   - UptimeRobot: 첫 실사용자 서비스 공개 때
-  - **Dozzle·배포 결과 메일**(결정 47·48): 계획 [07](docs/07-logs-ui-and-deploy-notify.md) v0.3 Codex 승인, 구축 지시 대기(N0부터)
+  - **Dozzle·배포 결과 메일**(결정 47·48) 적용 완료 [07](docs/07-logs-ui-and-deploy-notify.md): 로그 화면 `bash bootstrap/logs-ui.sh`(관리자 맥, `127.0.0.1:8888`), 배포·실패·상태 이상 메일 → `deploy@jsnspace.com`(Resend 키 `bootstrap/notify-secret.sh`). 새 서비스 연결은 docs/06 §6-1 7번
   - 에이전트 토큰 갱신: 2027-01-09 전, `bootstrap/renew-agent-kubeconfig.sh`
   - argocd egress 제한
 - 진행 중: `docs/06` jblog 온보딩. P3b·P4·**P5 완료**. svc-jblog **`v0.1.5` 실행 중**(비공개, 합성 글 1개, Synced/Healthy). jblog 다음 실제 릴리스 `v0.1.6`부터(에이전트 태그 경로). **다음 P6**(jblog 실데이터 반입·공개)은 전체 복구 훈련(06-5) 뒤, 사용자 지시 대기. 호스트 맥 잠자기(결정 12)는 P6 계획에서 결정. 새 서비스를 백업에 연결할 때는 docs/06 §6-1.

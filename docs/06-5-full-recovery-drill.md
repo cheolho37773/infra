@@ -95,7 +95,7 @@
 
 ### R6. 복구 모드 커밋과 ArgoCD (§12-4)
 1. (C) **복구 모드 커밋**(main): `platform/backup/cronjob.yaml` `suspend: true`(R1에서 이미 true), `tenants/{jblog,sample}/application.yaml` `platform.mode: recovery` + `syncPolicy.automated` 제거. 기존 VM은 꺼져 있음. 원격 main SHA 기록.
-2. (C) `KUBECONFIG=~/.kube/u-server-drill.yaml bash bootstrap/04-argocd.sh`(대상 게이트 후).
+2. (C) `KUBECONFIG=~/.kube/u-server-drill.yaml NOTIFY=off bash bootstrap/04-argocd.sh`(대상 게이트 후). **배포 결과 메일은 훈련 내내 끔**(새 클러스터는 발송 기록이 없어 기존 상태로 메일이 다시 가고, 훈련 중 실패가 실제 알림처럼 보임, docs/07 §4-4). 로그 화면이 필요하면 `bash bootstrap/logs-ui.sh --kubeconfig ~/.kube/u-server-drill.yaml`.
 3. (C) **대기 게이트**(각 단계 Healthy를 확인한 뒤 다음): ① sealed-secrets 컨트롤러 Ready, 키 Secret 1개 그대로(새 키 생성 없음) ② **이 시점에 생성된** 플랫폼·tenants SealedSecret 전부 `Synced=True`(앱·frontend Secret은 서비스 차트가 만들므로 R8-1에서 재확인) ③ storage-classes·admission-policies·platform-netpol ④ storage(Garage 파드 Running) ⑤ logging·ops·cloudflared·nginx-ingress·backup ⑥ tenants Synced(서비스 앱은 수동 대기). ⑦ `kubectl get jobs -A`에 백업 Job 0, backup CronJob suspend true.
 
 ### R7. Garage 재구성
@@ -126,7 +126,7 @@
 2. (사) **새 VM 정지** → UTM에서 정지 확인. (C) Tailscale에서 `u-server-drill` 오프라인 확인.
 3. (C) git 되돌림: 복구 모드 커밋 revert + `cronjob.yaml` `suspend: false` → push → `git ls-remote` 원격 main으로 `git diff <R1 infra SHA>..origin/main -- platform tenants charts` = 0(백업 suspend 제외), `infra-apps` main = R1 SHA.
 4. (사) 기존 VM 시작 → `launchctl load <plist>`.
-5. (C) `~/.kube/u-server.yaml`: 노드 Ready, 앱 Synced/Healthy, DB 행 수·Garage 객체 수 = R1, CronJob suspend false, heartbeat.
+5. (C) `~/.kube/u-server.yaml`: 노드 Ready, 앱 Synced/Healthy, DB 행 수·Garage 객체 수 = R1, CronJob suspend false, heartbeat. 알림 컨트롤러 Ready·로그 오류 0(기존 VM은 알림 켜진 그대로), R10 새 VM에서는 `argocd-notifications-secret` 복호화(`Synced=True`)만 확인.
 6. (C) R2 공유 경로 점검: `locks/` 없음, 훈련 기간 새 세트 = SET-B뿐, `media/current` 변화 없음(R1 이후).
 
 ### R12. 정리

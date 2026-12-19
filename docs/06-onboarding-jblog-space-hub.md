@@ -229,6 +229,7 @@ space-hub는 실행 설정뿐 아니라 인증·Google·MFA·사진·bootstrap �
 4. Garage: `backup-ro`에 새 버킷 읽기 권한(`garage bucket allow --read <bucket> --key backup-ro`).
 5. `platform/backup/config.yaml` `SERVICES`·`BUCKETS`, `cronjob.yaml` dump 컨테이너 env에 `<SVC>_BACKUP_PASSWORD`(secretKeyRef). 수동 실행 규칙(suspend true → Active 0 → 수동 Job → false)으로 1회 확인.
 6. 복구 키트 갱신: `10-recovery-kit.sh write` → Drive → 종이 비밀번호로 `verify`.
+7. (2026-12-19, docs/07) **로그 화면·배포 메일 연결**: `tenants/<svc>/rbac-dozzle.yaml`(`tenants/sample` 복사, ns만 변경), `platform/dozzle/deployment.yaml` `DOZZLE_NAMESPACE`에 `svc-<svc>` 추가, `tenants/<svc>/application.yaml` `metadata.labels` `notify.u-server/deploy: "true"`. 확인: `bootstrap/logs-ui.sh`에 새 서비스 보임, 첫 배포 때 메일 1통.
 
 ## 7. 시험
 
