@@ -1,0 +1,10 @@
+# 배포 결과 메일 발송 키 SealedSecret (docs/07 §4-3, 결정 48). 알림 설정 자체는 platform/argocd/values.yaml(helm)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: { name: argocd-notify, namespace: argocd, labels: { notify.u-server/platform: "true" } }
+spec:
+  project: platform
+  source: { repoURL: https://github.com/cheolho37773/infra.git, targetRevision: main, path: platform/argocd-notify }
+  destination: { server: https://kubernetes.default.svc, namespace: argocd }
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }

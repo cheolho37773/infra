@@ -1,0 +1,9 @@
+# 원본: 관리자 맥 ~/.infra-secrets/argocd-notify.env (docs/07 §4-3). ArgoCD Notifications가 --secret-name으로 읽음
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata: { name: argocd-notifications-secret, namespace: argocd }
+spec:
+  encryptedData:
+    smtp-password: AgA9oA29dtpPOd8pLmF8daw1umtaycc/INzRA/ObpbUDlcTh5ePIAJx4rwd5TsTjagf7miq2auGFX5LwRsVMCEMXaTS784INgzYGSAjSs+UxOCIGgiuV6kOUkbG/X2HPdNid3AMGaco+ALxIyD4tv2ucqbcCrR0Ih/9QBeuXhHRv504bG2OEJIVS+BbU9OEWqPKIOn+zPZ2jKwMJekWFVkzdCtQ6fqggGaKjz/UVHsR7h/y2XlZt4mcbxuWji7GhKhISG+xQ/8LqOWs2Ovae7BBQe4vtR/Y89/qFEIWmd/w9fEeaIBtbQsRttHFYHmz+HwmN1QNquqJFnMV2DYUqDRnXBsL3NTcJhI4KDUNWUWyLU4ntvd1dG5HBVPx/v5bYDTsDMTpTMhPUvx3HOjagwfhl+lWynEyL1WRMH+pJks1YBy648tmGZV2DyCiwibboURPHxBvml58SJJery7T1NQRdi3dQqQ+ApgPctBZsbqdE5+WzLW5yGQ7uhIvv/UQiJDB9W1XD3AbMT++fGZS89ZZh3iPZTzjeoUTPallAuHp2xpJlogTutq6LMwmSsTDRpaOm+A2FSKw8C8mQ5MoYIlBWYq0VkVE+49t9pWTDULsjSSXaT7myNRg3xfoqaAZ53J839V7gvQR6p43RxN4iAaWD8Uj7sakUY4AMr9Yy5vyYTB8i6trFDB1JAn45RPn8RrKeJSLjPrJkj4993fU55f5TxirrG7JvIyu40Yt4rJ2EpuMcQTQ=
+  template:
+    metadata: { name: argocd-notifications-secret, namespace: argocd }
