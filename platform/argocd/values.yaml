@@ -17,7 +17,77 @@ configs:
 dex:
   enabled: false
 notifications:
-  enabled: false
+  # 배포 결과 메일 (docs/07 §4, 결정 48). 비밀값은 SealedSecret argocd-notifications-secret(platform/argocd-notify, helm 밖)
+  enabled: true
+  argocdUrl: ""                         # 외부 UI 없음
+  secret:
+    create: false
+  resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { memory: 128Mi } }
+  notifiers:
+    service.email: |
+      host: smtp.resend.com
+      port: 465
+      username: resend
+      password: $smtp-password
+      from: u-server 배포 <deploy-bot@jsnspace.com>
+  # 메일 본문은 허용 목록 필드만: 앱 이름·결과·리비전 앞 7자리·바뀐 Deployment 이름·시각 (오류 원문·로그·값 넣지 않음, §4-2)
+  templates:
+    template.svc-deployed: |
+      email:
+        subject: "[u-server] {{.app.metadata.name}} 배포 완료"
+      message: |
+        앱: {{.app.metadata.name}}
+        결과: 배포 완료 (Synced · Healthy)
+        리비전: {{range .app.status.operationState.syncResult.revisions}}{{printf "%.7s" .}} {{end}}{{with .app.status.operationState.syncResult.revision}}{{printf "%.7s" .}}{{end}}
+        바뀐 Deployment: {{range .app.status.operationState.syncResult.resources}}{{if eq .kind "Deployment"}}{{if or (hasSuffix " configured" .message) (hasSuffix " created" .message)}}{{.name}} {{end}}{{end}}{{end}}
+        작업: {{.app.status.operationState.startedAt}} ~ {{.app.status.operationState.finishedAt}} (UTC)
+        상세: 관리자 맥에서 kubectl -n argocd get app {{.app.metadata.name}} / bootstrap/logs-ui.sh
+    template.sync-failed: |
+      email:
+        subject: "[u-server] {{.app.metadata.name}} 반영 실패"
+      message: |
+        앱: {{.app.metadata.name}}
+        결과: 반영 실패 ({{.app.status.operationState.phase}})
+        리비전: {{if and .app.status.operationState.syncResult (or .app.status.operationState.syncResult.revisions .app.status.operationState.syncResult.revision)}}{{range .app.status.operationState.syncResult.revisions}}{{printf "%.7s" .}} {{end}}{{with .app.status.operationState.syncResult.revision}}{{printf "%.7s" .}}{{end}}{{else}}{{range .app.status.operationState.operation.sync.revisions}}{{printf "%.7s" .}} {{end}}{{with .app.status.operationState.operation.sync.revision}}{{printf "%.7s" .}}{{end}}{{end}}
+        작업 시작: {{.app.status.operationState.startedAt}} (UTC)
+        상세(오류 내용은 메일에 넣지 않음): 관리자 맥에서 kubectl -n argocd get app {{.app.metadata.name}} -o yaml
+    template.health-degraded: |
+      email:
+        subject: "[u-server] {{.app.metadata.name}} 상태 이상"
+      message: |
+        앱: {{.app.metadata.name}}
+        결과: 상태 이상 (Degraded)
+        리비전: {{range .app.status.sync.revisions}}{{printf "%.7s" .}} {{end}}{{with .app.status.sync.revision}}{{printf "%.7s" .}}{{end}}
+        상세: 관리자 맥에서 kubectl -n argocd get app {{.app.metadata.name}} / bootstrap/logs-ui.sh
+  triggers:
+    # 배포 = 반영 성공 + 완료 작업 리비전 = 현재 비교 리비전 + backend·frontend Deployment가 바뀜 (§4-1)
+    trigger.on-svc-deployed: |
+      - when: >-
+          app.status.operationState != nil
+          and app.status.operationState.phase == 'Succeeded'
+          and app.status.sync.status == 'Synced'
+          and app.status.health.status == 'Healthy'
+          and join(app.status.operationState.syncResult.revisions, ',') == join(app.status.sync.revisions, ',')
+          and any(app.status.operationState.syncResult.resources, {.kind == 'Deployment'
+            and .name in [trimPrefix(app.spec.destination.namespace, 'svc-') + '-backend', trimPrefix(app.spec.destination.namespace, 'svc-') + '-frontend']
+            and (.message endsWith ' configured' or .message endsWith ' created')})
+        oncePer: app.status.operationState.startedAt
+        send: [svc-deployed]
+    trigger.on-sync-failed: |
+      - when: app.status.operationState != nil and app.status.operationState.phase in ['Error', 'Failed']
+        oncePer: app.status.operationState.startedAt
+        send: [sync-failed]
+    trigger.on-health-degraded: |
+      - when: app.status.health.status == 'Degraded'
+        oncePer: app.status.sync.revision + join(app.status.sync.revisions ?? [], ',')
+        send: [health-degraded]
+  subscriptions:
+    - recipients: [email:deploy@jsnspace.com]     # 공개 별칭(Cloudflare Email Routing → 개인 주소). 개인 주소는 git에 없음
+      triggers: [on-svc-deployed, on-sync-failed, on-health-degraded]
+      selector: notify.u-server/deploy=true
+    - recipients: [email:deploy@jsnspace.com]
+      triggers: [on-sync-failed, on-health-degraded]
+      selector: notify.u-server/platform=true
 applicationSet:
   replicas: 0                           # ApplicationSet 미사용 (서비스별 정적 Application)
 controller:
