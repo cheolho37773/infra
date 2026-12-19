@@ -29,7 +29,7 @@ notifications:
       port: 465
       username: resend
       password: $smtp-password
-      from: u-server 배포 <deploy-bot@jsnspace.com>
+      from: deploy-bot@jsnspace.com          # 한글 표시 이름은 gomail이 주소를 깨뜨림(N3 시험)
   # 메일 본문은 허용 목록 필드만: 앱 이름·결과·리비전 앞 7자리·바뀐 Deployment 이름·시각 (오류 원문·로그·값 넣지 않음, §4-2)
   templates:
     template.svc-deployed: |
