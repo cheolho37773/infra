@@ -1,4 +1,4 @@
-# 새 VM 전체 복구 훈련 계획 (v0.3, 2026-12-19) — Codex 1차 반려 → v0.2(§8) → **2차 승인**(권장 3 반영 v0.3). 구축은 사용자 지시 후 R0부터
+# 새 VM 전체 복구 훈련 계획 (v0.4, 2026-12-19) — Codex 1차 반려 → v0.2(§8) → **2차 승인**(권장 3 반영 v0.3). 구축 지시(2026-12-19) → R0 진행 중. v0.4: R0 도구 구현에 맞춘 절차 보정(§9)
 
 근거: docs/01 §9-4(복구 시나리오)·§12-4(복구 모드)·§17(구축 순서)·§20, docs/00 §2(서버 보안 기준), [06-4](06-4-p5-backup.md)(P5 백업, 복원 훈련 Q7), 결정 46(결정 43 변경), docs/06 P6(공개) 전제.
 
@@ -79,7 +79,7 @@
 
 ### R3. OS 준비
 1. (C) `bootstrap/` 복사(`scp`, 비밀 없음).
-2. (사) `sudo bash ~/bootstrap/01-os.sh` → `sudo bash ~/bootstrap/01b-host-extra.sh jblog sample`(R5 전이라 healthchecks 설치는 건너뜀, R5 뒤 `--healthchecks`로 다시).
+2. (사) `sudo bash ~/bootstrap/01-os.sh` → `sudo bash ~/bootstrap/01b-host-extra.sh jblog sample`(R5 전이라 healthchecks 설치는 건너뜀, R5 뒤 `--healthchecks`로 다시). sshd 설정이 바뀌면 15분 자동 되돌림 타이머가 걸림 → (사) **다른 터미널에서 새 ssh 접속 확인** 후 `sudo bash ~/bootstrap/01b-host-extra.sh --confirm-ssh`. 공개키(`authorized_keys`)가 없거나 쓸 수 없으면 sshd 전에 중단.
 3. (C) 확인: `findmnt` 3개, sparse 아님, 폴더 소유·권한 = §1 표, `aa-status`, `ufw status verbose` = docs/00 §2-3, `sshd -T`의 하드닝 값, `sudo -n true` 실패(비밀번호 필요)·`sudo -n ufw status` 성공, `groups jason`에 lxd 없음.
 
 ### R4. k3s
@@ -89,7 +89,7 @@
 4. (사) 관리자 kubeconfig: `sudo install -m 600 -o jason /etc/rancher/k3s/k3s.yaml ~/k3s.yaml` → (C) `scp`로 `~/.kube/u-server-drill.yaml`(600) → 서버 쪽 사본 삭제 → server 주소를 새 Tailscale IP로(`kubectl config set-cluster`). 내용은 출력하지 않음. 대상 확인 게이트 통과.
 
 ### R5. Sealed Secrets 키 복원 (키트, D2)
-1. (사) Drive에서 키트 dmg 내려받기 → `bash bootstrap/11-restore-kit-to-cluster.sh <dmg>`(§3-1): 대상 확인 게이트 → 읽기 전용 attach(종이 비밀번호) → 키트 `LATEST`의 Sealed Secrets 키를 훈련 kubeconfig로 apply → `healthchecks.env`를 새 VM `~/.hc.env`(600)로 → detach → 출력은 키 Secret 이름·개수·인증서 지문.
+1. (사) Drive에서 키트 dmg 내려받기 → `bash bootstrap/11-restore-kit-to-cluster.sh <dmg> --server https://<R2-4 새 Tailscale IP>:6443`(§3-1): 대상 확인 게이트 → 읽기 전용 attach(종이 비밀번호) → 키트 키 형식·지문(= infra-apps 공개 인증서)·healthchecks 형식을 **apply 전에** 확인 → 키 apply → healthchecks URL을 정규화해 새 VM `~/.hc.env`(600)로 → detach → 출력은 키 Secret 이름·개수·인증서 지문. healthchecks 전달만 실패하면 `--hc-only`로 다시.
 2. (C) 키 Secret 1개, 지문 = `infra-apps/sealed-secrets-cert.pem`(06-4 §9-4).
 3. (사) `sudo bash ~/bootstrap/01b-host-extra.sh --healthchecks` → `/etc/infra/healthchecks.env` root 600, `~/.hc.env` 삭제 → `sudo bash ~/bootstrap/08-disk-check.sh` → `sudo systemctl start disk-check.service` 성공(80% 미만이라 ping 없음 = 정상).
 
@@ -100,8 +100,8 @@
 
 ### R7. Garage 재구성
 1. (C) `KUBECONFIG=… bash bootstrap/07-garage-init.sh`(layout 16GiB).
-2. (C) 버킷 `jblog-media`·`sample-media` 생성, 쿼터 5GiB(`tenants/<svc>/storage.md`).
-3. (C) `bash bootstrap/12-garage-import-keys.sh`(§3-1): 클러스터 Secret(`svc-<svc>/<svc>-s3`의 RW·RO, `backup/backup-secrets`의 GARAGE_BACKUP_*)에서 키를 읽어 **`garage json-api ImportKey -`에 stdin JSON**으로(인자 노출 없음) → 이름 `<svc>-media-rw`·`-ro`·`backup-ro` → 권한(R0 표와 같게: rw=RW, ro=R, backup-ro=R) → 키 이름·권한 표 = R0.
+2. (C) 버킷 `jblog-media`·`sample-media` 생성, 쿼터 5GiB(`tenants/<svc>/storage.md`) — **12가 함께 수행**(멱등).
+3. (C) `bash bootstrap/12-garage-import-keys.sh --server https://<새 IP>:6443 jblog sample`(§3-1). ※ Garage는 **한 번 지운 키 ID를 다시 가져오지 못함**(KeyAlreadyExists) → 훈련 중 키를 지우지 않는다. 막히면 Garage 데이터를 비우고 R7-1부터: 클러스터 Secret(`svc-<svc>/<svc>-s3`의 RW·RO, `backup/backup-secrets`의 GARAGE_BACKUP_*)에서 키를 읽어 **`garage json-api ImportKey -`에 stdin JSON**으로(인자 노출 없음) → 이름 `<svc>-media-rw`·`-ro`·`backup-ro` → 권한(R0 표와 같게: rw=RW, ro=R, backup-ro=R) → 키 이름·권한 표 = R0.
 
 ### R8. 서비스 DB 기동과 복원 (복구 모드)
 1. (C) svc-jblog·svc-sample **수동 sync**: 렌더 = Secret·PostgreSQL·log-proxy, backend·frontend replicas 0, ingress·migration 없음. postgres Ready → 차트 초기화가 만든 역할 4개·DB ACL·기본 권한 = 역할 기준표(06-4 §9-9). 서비스 SealedSecret(`<svc>-db`·`<svc>-s3`·앱 Secret·jblog frontend Secret) 기대 목록 전부 `Synced=True`.
@@ -137,9 +137,9 @@
 ### 3-1. 새 도구 요구사항 (R0-2에서 작성·Codex 검수·합성 시험)
 | 도구 | 실행 | 요구사항 |
 |---|---|---|
-| `bootstrap/01b-host-extra.sh <svc>… [--healthchecks]` | 서버 root | 멱등. 폴더(§1 표 값), ufw(docs/00 §2-3: default deny in/allow out/routed disabled, 22 tailscale0, 22 enp0s1 from 192.168.64.1, enable), sshd `10-hardening.conf`(docs/00 §2-2) + `sshd -t` 후 reload, sudoers `50-jason-readonly`(`visudo -cf`) + NOPASSWD 파일 없음 확인, `lxd` 그룹 제외·`lxd-installer` 제거, `--healthchecks`: `~/.hc.env` → `/etc/infra/healthchecks.env` root 600 후 원본 삭제. 값 출력 없음 |
-| `bootstrap/11-restore-kit-to-cluster.sh <dmg>` | 관리자 맥(사) | `10-recovery-kit.sh`의 attach·trap·잠금·`set +x`·`umask 077` 재사용, 대상 확인 게이트(훈련 kubeconfig·노드 생성 시각), 키 apply는 stdin, healthchecks는 `scp`(600) 후 원격 권한 확인, 출력은 이름·개수·지문만, 실패·신호 시 detach |
-| `bootstrap/12-garage-import-keys.sh` | 관리자 맥(C) | 대상 게이트, Secret 값은 변수·파이프로만, `garage json-api ImportKey -`(stdin JSON), 이미 있는 키는 건너뜀(같은 ID면 OK, 다르면 중단), 권한 부여 후 표 출력(ID 비출력), `set +x` |
+| `bootstrap/01b-host-extra.sh <svc>… \| --healthchecks \| --confirm-ssh` | 서버 root | 멱등. 폴더(§1 표 값), ufw(docs/00 §2-3: default deny in/allow out, 22 tailscale0, 22 enp0s1 from 192.168.64.1, enable, **예상 밖 허용 규칙 있으면 중단**; routed는 설정 안 함 — k3s가 ip_forward를 켜면 기존 서버처럼 deny로 보임), sshd `10-hardening.conf`(docs/00 §2-2): 공개키 실제 1개 이상·소유·권한 검사 → 백업 → `sshd -t`(실패 시 복원) → 15분 자동 되돌림 타이머 → reload → 새 접속 확인 후 `--confirm-ssh`(대기 중 재변경 차단), sudoers `50-jason-readonly`(`visudo -cf`) + NOPASSWD 파일 없음 확인, `lxd` 그룹 제외·`lxd-installer` 제거, `--healthchecks`: `~/.hc.env`(정확히 1줄 `HC_PING_URL=https://<호스트>/<경로>`만) → 값만 꺼내 `/etc/infra/healthchecks.env` root 600으로 새로 씀(root가 source하는 파일) 후 원본 삭제. 값 출력 없음 |
+| `bootstrap/11-restore-kit-to-cluster.sh <dmg> --server <URL>` | 관리자 맥(사) | `10-recovery-kit.sh`의 attach·trap·잠금·`set +x`·`umask 077` 재사용(`KIT_LIB=1`), 대상 확인 게이트(kubeconfig 주소 = `--server`, 운영 주소 아님, 노드 1개·오늘(KST) 생성, ssh 호스트 machine-id = 노드), apply 전에 키 형식·지문(= 공개 인증서)·**개인키와 인증서 짝**·healthchecks 형식 확인, 키 apply는 stdin(오류 출력 차단), healthchecks는 정규화해 ssh stdin(600) 후 원격 권한 확인, `--hc-only`, 출력은 이름·개수·지문만, 실패·신호 시 detach |
+| `bootstrap/12-garage-import-keys.sh --server <URL> <svc>…` | 관리자 맥(C) | 대상 게이트(11과 같음), 버킷·쿼터 생성(R7-2), Secret 값은 변수·파이프로만, `garage json-api ImportKey -`(stdin JSON), 이미 있는 키는 **ID·비밀 모두 같으면** 건너뜀·아니면 중단(`key info --show-secret` 출력은 변수에만, 키 없음은 `NoSuchAccessKey`만 인정), 권한 부여 후 표 확인(ID 비출력, 남는 권한이면 실패·안내), `set +x` |
 
 ## 4. 중단 규칙과 되돌리기
 
@@ -189,3 +189,7 @@
 
 ## 9. 진행 기록
 - 2026-12-19: 사용자 결정 — 공개 전 전체 복구 훈련 실시(결정 43 보류 → **결정 46**), D1 = 서버 맥에서 기존 VM 정지(RAM 16GB). v0.1 작성 → Codex 1차 반려(필수 7) → v0.2. 기존 서버 폴더 권한 확인(`/srv/db/<svc>` 2770 999, `/srv/logs/loki` 2770 10001, `/srv/media/garage` 700 10010, sudoers `50-jason-readonly`만, sshd `10-hardening.conf`, lxd 없음). Garage CLI `key import`는 비밀을 인자로만 받음 → `json-api ImportKey -`(stdin) 사용.
+- 2026-12-19 **구축 지시 → R0-1 기존 상태 기록**(운영 VM): 노드 `u-server` k3s `v1.37.3+k3s1`·Ubuntu 26.04.1·커널 7.0.0-48·amd64. 앱 16개 Synced/Healthy(admission-policies·argocd-notify·backup·cloudflared·dozzle·logging·nginx-ingress·ops·platform·platform-netpol·sealed-secrets·storage·storage-classes·svc-jblog·svc-sample·tenants). ArgoCD v3.6.4, Sealed Secrets 컨트롤러 0.41.2(차트 2.22.0), Garage v2.6.0(layout dc1 16.0 GiB). PV: db-jblog 5Gi `/srv/db/jblog`, db-sample 10Gi `/srv/db/sample`, garage-media 19Gi `/srv/media/garage`, loki-logs 4Gi `/srv/logs/loki`. CronJob backup `0 3 * * *` suspend false, heartbeat `*/30`. 이미지: jblog-backend·frontend `v0.1.5`, sample-backend `v0.2.1`, sample-frontend `v0.5.0`(digest는 R1에서 기록), log-proxy nginx-unprivileged 1.30.6. **Garage**: 버킷 jblog-media·sample-media(객체 0, 쿼터 5.0 GiB), 키 5개 — 버킷마다 `R <svc>-media-ro`·`R backup-ro`·`RW <svc>-media-rw`. 서버: ufw deny in/allow out/(routed deny), 22 tailscale0(v4·v6)·22 enp0s1 from 192.168.64.1·10.42/10.43, 폴더 `/srv/db/<svc>` 2770 999, `/srv/logs/loki` 2770 10001, `/srv/media/garage` 700 10010, sudoers `50-jason-readonly`만, lxd 없음, sudo-rs 0.2.13, **기존 VM IP는 DHCP**(192.168.64.2, 새 VM은 R2-3 고정 IP). 자동 시작 plist는 UTM VM 이름 `u-server`.
+- 2026-12-19 **R0-2 도구 작성·시험·Codex 검수**(1차 반려 필수 3 → 2차 반려 필수 1 → **3차 승인**): `bootstrap/01b-host-extra.sh`·`11-restore-kit-to-cluster.sh`·`12-garage-import-keys.sh`, `10-recovery-kit.sh` 라이브러리 모드(`KIT_LIB=1`). 합성 시험(로컬 docker k3s v1.37.3 노드 `u-server` + 운영과 같은 Garage, 가짜 키·가짜 dmg·가짜 ssh 호스트, Ubuntu 26.04 특권 컨테이너): 01b 13건·11 13건·12 13건 통과. **시험에서 발견·수정**: ① 11의 yq 식에서 `,`가 `|`보다 약하게 묶여 형식 오류 메시지에 키 파일 전체가 출력됨(가짜 키) → 괄호·이름 형식 가드·apply 오류 출력 차단 ② 12가 없는 키 조회에서 `set -e`로 조용히 종료 ③ `garage key info`는 비밀 키를 출력 → 변수에만 ④ **Garage는 한 번 지운 키 ID를 다시 가져오지 못함**(KeyAlreadyExists) → 훈련 중 키 삭제 금지 ⑤ 미리 넣은 키로 sealed-secrets 2.22.0이 새 키 없이 복호화(R5 → R6 순서 확인). Codex 반영: 대상 게이트(`--server` 필수, 운영 IP·kubeconfig 대조, 노드 1개·오늘 생성), sshd 공개키 실제 검사·15분 자동 되돌림·`--confirm-ssh`, healthchecks 1줄 엄격 검사·정규화(root가 source), 키트 개인키·인증서 짝 확인, Garage 키 없음 판정 한정, ufw 예상 밖 규칙 중단.
+- 2026-12-19 **R0-3 복원 계약 사전 확인 통과**(로컬 docker postgres 18.7): 현재 차트 렌더 초기화 SQL(backupRole 포함, 46줄)로 초기화 → 최신 운영 세트 `2026-12-19T090009-backup-29960280` 덤프를 backup ns 임시 조회 파드(upload와 같은 env·라벨)에서 스트림(디스크에 안 씀) → `postgres` 연결 `pg_restore --exit-on-error --single-transaction` **두 서비스 rc 0**, sha256 = backup-set.json. 운영과 비교: DB 소유·ACL, 역할 4개 속성·설정, `pg_default_acl`, 스키마 소유·ACL, 시퀀스, `pg_dump --schema-only`(jblog 529줄·sample 70줄) **모두 같음**, 테이블 내용은 jblog `job_states` 1행만 다름(예약 발행 작업이 1분마다 `updated_at` 갱신 — 백업 이후 변경, R1은 같은 스냅샷이라 해당 없음). R8 절차 변경 불필요. 조회 파드·컨테이너 삭제.
+- 남은 R0: R0-4(사용자 — 서버 맥 공간 ≥100GB, Ubuntu 26.04 **amd64** ISO, UTM VM 이름 확인, Drive 키트·종이 비밀번호·Google 로그인, Tailscale 관리 화면), R0-5(훈련 날짜가 정해지면 comms 배포 동결 공지).

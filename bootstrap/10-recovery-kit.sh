@@ -76,6 +76,7 @@ cleanup() {
     case "$MODE" in
       write)  say "통과: 키트 작성, detach 성공. 이제 $IMG 를 Google Drive에 올려 주세요(같은 이름 파일은 새 버전으로 교체)." ;;
       verify) say "통과: verify, detach 성공." ;;
+      restore) say "통과: 키트 → 훈련 클러스터 복원, detach 성공." ;;
     esac
     exit 0
   fi
@@ -466,6 +467,9 @@ do_prompt_test() {
   say "확인해 주세요: 입력한 글자가 화면에 보이지 않았나요? 터미널이 아닌 팝업 창으로 묻지 않았나요?"
   RC=0
 }
+
+# 라이브러리 모드: 11-restore-kit-to-cluster.sh가 attach·잠금·정리(trap)를 재사용 (06-5 §3-1)
+if [ "${KIT_LIB:-}" = 1 ]; then return 0; fi
 
 case "${1:-}" in
   prompt-test) do_prompt_test ;;
