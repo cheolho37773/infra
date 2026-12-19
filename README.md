@@ -1,6 +1,6 @@
 # infra
 
-개인 서버 **u-server**에서 여러 웹 서비스를 운영하기 위한 **플랫폼 저장소**입니다.
+개인 홈 서버 한 대에서 여러 웹 서비스를 운영하기 위한 **플랫폼 저장소**입니다.
 k3s(경량 Kubernetes) 위에 GitOps(ArgoCD) 방식으로 플랫폼을 구성하고, 서비스마다 같은 Helm 차트로 백엔드·프론트엔드·DB를 배포합니다.
 
 > 공개 저장소입니다. 비밀값은 커밋하지 않고, 서버에 전달해야 하는 값은 **Sealed Secrets로 암호화한 암호문만** 커밋합니다.
@@ -24,7 +24,7 @@ ArgoCD는 두 저장소(`infra`, `infra-apps`)의 `main`을 감시하며, 바뀐
 | 배포(CD) | **ArgoCD** (app-of-apps, 자동 동기화) |
 | 빌드(CI) | **GitHub Actions** → GitHub Container Registry |
 | 패키징 | **Helm** (서비스 공통 차트 + JSON Schema 값 검증) |
-| 외부 공개 | **Cloudflare Tunnel** (서버에 열린 인바운드 포트 없음) |
+| 외부 공개 | **Cloudflare Tunnel** |
 | 인그레스 | **F5 NGINX Ingress Controller** |
 | 비밀값 | **Sealed Secrets** (git에는 암호문만) |
 | 데이터베이스 | **PostgreSQL** (서비스마다 독립 인스턴스) |
@@ -50,10 +50,11 @@ flowchart TB
         end
         ngx --> fe
         ngx --> be
+        svc -.파드 로그.-> alloy
         be --> garage[(Garage S3<br/>미디어)]
         argocd[ArgoCD] -.동기화.-> svc
         alloy[Alloy] --> loki[(Loki)]
-        lp --> loki
+        lp -.서비스별 조회.-> loki
         backup[백업 CronJob] --> pg
         backup --> garage
       end
@@ -62,6 +63,7 @@ flowchart TB
   cf <==>|아웃바운드 터널| cfd
   backup ==>|암호화 업로드| r2[(클라우드 백업 저장소)]
   argocd -.감시.-> gh[(GitHub<br/>infra · infra-apps)]
+  k3s -.이미지 pull.-> reg[(Container Registry)]
 ```
 
 - 서비스마다 독립 namespace(`svc-<이름>`)를 가지며, 기본 차단 NetworkPolicy 위에 필요한 통신만 허용합니다.
