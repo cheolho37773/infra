@@ -9,8 +9,8 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
 | 위치 | 내용 |
 |---|---|
 | `docs/README.md` | 문서 색인, 결정 기록. **작업 전 먼저 읽기** |
-| `docs/01-plan-a-…md` | 기준 설계(A안, 현재 v4.1). §20 구축 기록, §20-2 계획과 달라진 점(편차 번호), §20-3 남은 일 |
-| `docs/00`, `04`, `05`, `06` | 공통 보안 / NAS(Garage) / 단계 6 외부 공개(Cloudflare) / jblog·space-hub 온보딩(계획, 하위 `06-1`~`06-4`: P3b 시험·P4 온보딩·P4b migration 시험·P5 백업) |
+| `docs/01-plan-a-…md` | 기준 설계(A안, 현재 v4.2). §20 구축 기록, §20-2 계획과 달라진 점(편차 번호), §20-3 남은 일 |
+| `docs/00`, `04`, `05`, `06` | 공통 보안 / NAS(Garage) / 단계 6 외부 공개(Cloudflare) / jblog·space-hub 온보딩(계획, 하위 `06-1`~`06-5`: P3b 시험·P4 온보딩·P4b migration 시험·P5 백업·전체 복구 훈련) |
 | `platform/` | 플랫폼 구성요소. 루트 앱은 `platform/apps/*.yaml`(ArgoCD app-of-apps, 루트 `platform`) |
 | `charts/service/` | 서비스 공통 Helm 차트. `values.schema.json`이 에이전트 값을 강제한다 |
 | `tenants/<svc>/` | 서비스 온보딩 매니페스트(관리자 전용). 예시는 `tenants/sample` |
@@ -105,8 +105,9 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
   - **공개 중인 서비스는 없다.** svc-sample은 재검증용으로 남겨 두었다.
   - **백업(단계 11, P5) 운영 중**(2026-12-19 활성화): 매일 03:00 KST `backup/backup` CronJob → R2 `u-server-backup`(rclone crypt), 감시 healthchecks `u-server backup`(일정형, Grace 20시간). 계획·기록 [06-4](docs/06-4-p5-backup.md). 복구 키트 = 맥 + AES-256 dmg Google Drive(종이 비밀번호는 두 맥 밖).
 - 남은 일: `docs/01` §20-3
-  - P5 후속: 첫 예약 실행(2026-12-20 03:00) 확인, 분기 복원 훈련(2027-03), 새 VM 전체 복구 훈련(첫 실사용자 공개 전), 기존 초기화 SQL `-v` 개선
+  - P5 후속: 첫 예약 실행(2026-12-20 03:00) 확인, 분기 복원 훈련(2027-03), 기존 초기화 SQL `-v` 개선
+  - **새 VM 전체 복구 훈련**(결정 46, P6 전 필수): 계획 [06-5](docs/06-5-full-recovery-drill.md) v0.3 Codex 승인, 구축 지시 대기. 다음 R0(도구 01b·11·12 작성·검수, R8 복원 계약 docker 사전 확인)
   - UptimeRobot: 첫 실사용자 서비스 공개 때
   - 에이전트 토큰 갱신: 2027-01-09 전, `bootstrap/renew-agent-kubeconfig.sh`
   - argocd egress 제한
-- 진행 중: `docs/06` jblog 온보딩. P3b·P4·**P5 완료**. svc-jblog **`v0.1.5` 실행 중**(비공개, 합성 글 1개, Synced/Healthy). jblog 다음 실제 릴리스 `v0.1.6`부터(에이전트 태그 경로). **다음 P6**(jblog 실데이터 반입·공개)은 사용자 지시 대기. 새 서비스를 백업에 연결할 때는 docs/06 §6-1.
+- 진행 중: `docs/06` jblog 온보딩. P3b·P4·**P5 완료**. svc-jblog **`v0.1.5` 실행 중**(비공개, 합성 글 1개, Synced/Healthy). jblog 다음 실제 릴리스 `v0.1.6`부터(에이전트 태그 경로). **다음 P6**(jblog 실데이터 반입·공개)은 전체 복구 훈련(06-5) 뒤, 사용자 지시 대기. 호스트 맥 잠자기(결정 12)는 P6 계획에서 결정. 새 서비스를 백업에 연결할 때는 docs/06 §6-1.

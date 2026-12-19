@@ -1,4 +1,4 @@
-# 추천안 A (v4.1) ⭐ 선택됨: GitOps 표준형
+# 추천안 A (v4.2) ⭐ 선택됨: GitOps 표준형
 
 > **k3s + NGINX Ingress Controller + GitHub Actions(CI) + ArgoCD(CD) + Cloudflare Tunnel + Garage(NAS) + Loki(로그)**
 >
@@ -20,6 +20,7 @@
 | v3.7 | 2026-12-09 | **구축 중 발견 사항 반영** (§20): AppArmor 컨테이너 프로필 보정, 에이전트 조회 계정을 `pg_read_all_data` → **public 스키마 SELECT**로 축소(pg_authid 노출 방지), pg_hba 서비스 DB만, PostgreSQL startupProbe, Loki rules 사이드카 끔, ArgoCD Ingress 상태 판정·차트 NetworkPolicy 끔, 플랫폼 namespace 들어오는 통신 제한, Garage 16GiB, heartbeat 30분, loop sparse 방지 |
 | v3.8 | 2026-12-09 | **결정 11 확정 (사용자)**: 에이전트는 사용자 맥 계정에서 그대로 실행(격리 없음, 위험 감수). 대신 **실수 방지 장치 3개**(① 서비스 저장소 `CLAUDE.md` 규칙 ② `kubectl` 기본 설정 = 에이전트 읽기 전용 kubeconfig ③ Claude Code 거부 규칙) + §8-2 우회 시험을 "실수 방지 확인 시험"으로 교체. fine-grained PAT 생략(격리가 없어 효과 없음) |
 | v4.0 | 2026-12-10 | **도메인 `jsnspace.com` 확보** → 결정 8 해소, 결정 19(외부 공개 방식) 확정. 단계 6 상세 계획 [05](05-stage6-public-exposure.md) (Codex 2회 검토 후 조건부 승인) |
+| v4.2 | 2026-12-19 | **결정 46**(전체 복구 훈련을 공개 전 실시, [06-5](06-5-full-recovery-drill.md)). 검토 중 발견한 문서 오류·누락 반영: §12-4 복구 모드 렌더 정정·새 VM 재구성 순서와 bootstrap 밖 단계, §17 단계 1·2·7 보완, 편차 #35 |
 | v4.1 | 2026-12-19 | **단계 11 백업 적용**(P5, [06-4](06-4-p5-backup.md)): §12 "적용됨"(suspend 위치·SET·ping·복원 명령), §12-3 키트 = dmg + Google Drive(결정 40 변경), §13 백업 감시 일정형 체크, §17·§20 단계 11 완료, 편차 #30~#34, §20-3 P5 후속 |
 | v3.9 | 2026-12-10 | 구축 후 관리자 권한 축소 ([00 §2-1-1](00-common-security.md)): NOPASSWD sudo 제거(읽기 전용 점검 3개만 예외), `lxd` 그룹 제외, Garage UID 1000 → 10010 |
 
@@ -94,9 +95,10 @@
 | **결정 40** | (2026-12-17) 복구 키트 **암호화 USB를 P5에서 준비**(백업 crypt 비밀번호 포함) ([06-4](06-4-p5-backup.md) G3). **변경(2026-12-18, 사용자: USB 없음)**: USB 대신 **AES-256 암호화 디스크 이미지 + Google Drive 사본**, 이미지 비밀번호·Google 백업 코드는 종이로 맥 밖 보관(06-4 v0.6 §3-8, Codex 8차 승인) |
 | **결정 41** | (2026-12-17) 백업 매일 **03:00 KST**, `startingDeadlineSeconds: 82800`(놓친 실행은 23시간 안에 깨어나면 1회) ([06-4](06-4-p5-backup.md) G4) |
 | **결정 42** | (2026-12-17) 백업 감시 = healthchecks **일정형** `0 3 * * *` Asia/Seoul, Grace 20시간, 시작 ping(시험은 별도 시험 체크) ([06-4](06-4-p5-backup.md) G5) |
-| **결정 43** | (2026-12-17) 새 VM **전체 복구 훈련은 보류**(첫 실사용자 공개 전 별도 계획) ([06-4](06-4-p5-backup.md) G6) |
+| **결정 43** | (2026-12-17) 새 VM **전체 복구 훈련은 보류**(첫 실사용자 공개 전 별도 계획) ([06-4](06-4-p5-backup.md) G6). → **결정 46으로 변경**(2026-12-19, 공개 전 실시) |
 | **결정 44** | (2026-12-17) R2 **버킷 잠금 보류** ([06-4](06-4-p5-backup.md) G7) |
 | **결정 45** | (2026-12-17) 관리자 맥에 **`brew install rclone`**(새 설치, 키트 단독 복호화용) ([06-4](06-4-p5-backup.md) G8) |
+| **결정 46** | (2026-12-19) **새 VM 전체 복구 훈련을 jblog 공개(P6) 전에 실시**(결정 43 보류를 변경). 서버 맥(RAM 16GB)에서 기존 VM을 멈추고 같은 사양 새 VM으로 훈련, 끝나면 기존 VM으로 되돌림. 계획 [06-5](06-5-full-recovery-drill.md) |
 | **결정 37** | (2026-12-17) P4b 태그 단계의 시간 기준을 "태그 후 15분"에서 **T1 CI 30분·T2 Sync 시작 10분·T3 operation 15분**으로 분리(모두 관찰 제한, X는 T3만). Codex 7차 반려 → 8차 승인 ([06-3](06-3-p4b-jblog-migration-drills.md) §5) |
 | **결정 30** | (2026-12-16) 루트 앱 `platform` live syncPolicy를 Git(`prune: false`)에 맞춤(편차 #27 해소). 루트가 하위 Application을 자동 삭제하지 않게 함(하위 앱 자체 prune은 그대로). 영구 변경은 `root-app.yaml` 수정 + `kubectl apply`, 일시 중지·복원은 06-2 §5 JSON patch |
 | **결정 29** | (2026-12-16) P4 T-J6 #8b(노드가 아닌 192.168.x:443 차단)는 수신 대상이 없어 미실측 → #7 실측(10.42.x:443 차단, `backend-internet`의 사설 대역 `except` 동작) + 정책의 `192.168.0.0/16` except 정적 확인을 대체 검증으로 승인 |
@@ -938,7 +940,7 @@ seal_one() {
 | 설정 | 복구 모드 값 | 효과 |
 |---|---|---|
 | `platform/backup/cronjob.yaml` | `spec.suspend: true` | 플랫폼 백업 CronJob 정지 |
-| `tenants/*/application.yaml` | `platform.mode: recovery`, `syncPolicy.automated` 제거 | 서비스 차트가 **Secret + PostgreSQL만** 렌더링 (앱, migration, 미디어 정리 CronJob 없음). 수동 sync만 |
+| `tenants/*/application.yaml` | `platform.mode: recovery`, `syncPolicy.automated` 제거 | 서비스 차트가 **Secret·PostgreSQL·log-proxy**를 렌더링, backend·frontend Deployment는 **replicas 0**, Ingress·migration Job은 렌더링 안 함(`charts/service/templates/{backend,frontend}.yaml:25`, `ingress.yaml:2`, `migration.yaml:3`. 2026-12-19 정정: 이전 문구 "Secret + PostgreSQL만"은 실제와 달랐음). 수동 sync만 |
 | 플랫폼 루트 앱 | 자동 동기화 유지 | 위 두 값이 git에 있으므로 그대로 유지됨 |
 
 ```mermaid
@@ -947,13 +949,14 @@ flowchart TB
     R --> B["Sealed Secrets 키 복원<br/>→ 컨트롤러 설치"]
     B --> C["ArgoCD 설치<br/>platform 동기화"]
     C --> K["실행 중인 Job 확인<br/>kubectl get jobs -A<br/>백업·정리 Job 없음 확인"]
-    K --> E["Garage layout 초기화<br/>버킷·쿼터 재생성<br/>기존 키 import (SealedSecret 값 사용)"]
-    E --> F["서비스 Application 수동 sync<br/>Secret + PostgreSQL만 기동"]
+    K --> E["Garage layout 초기화(07: layout만)<br/>버킷·쿼터 재생성<br/>기존 키 import: json-api ImportKey stdin<br/>(SealedSecret이 복호화한 Secret 값)"]
+    E --> F["서비스 Application 수동 sync<br/>Secret·PostgreSQL·log-proxy 기동<br/>(backend·frontend replicas 0)"]
     F --> G["COMPLETE 세트 선택<br/>pg_restore + 미디어 복원 (12-2)"]
     G --> H["데이터 검증<br/>행 수, 샘플 미디어 접근"]
     H --> I["복구 모드 해제 커밋<br/>mode: normal, 자동 동기화, spec.suspend: false"]
     I --> J["스모크 테스트<br/>다음 백업 성공 ping 확인"]
 ```
+- **새 VM 재구성 순서와 bootstrap이 다루지 않는 단계**(2026-12-19 확인, 전체 복구 훈련 [06-5](06-5-full-recovery-drill.md) §1·§3): 호스트 이름 `u-server`(PV nodeAffinity)·내부 IP `192.168.64.2`(node-ip·NetworkPolicy) 고정 → `01-os.sh` → **추가 호스트 준비**(`/srv/db/<svc>` 2770 999:999, `/srv/logs/loki` 2770 10001:10001, `/srv/media/garage` 700 10010:10010, ufw 기본 정책·SSH 예외·활성화, sshd 하드닝, sudoers·lxd — docs/00 §2. 06-5에서 `01b-host-extra.sh`로 묶을 예정) → `02-k3s.sh`(**`/tmp/k3s-config.yaml`을 복사**하므로 새 Tailscale IP를 거기 tls-san에 추가) → Sealed Secrets 키 선복원 → `04-argocd.sh`(**kubeconfig는 `KUBECONFIG`로 명시**, 관리자 맥 기본 kubeconfig는 에이전트용) → 플랫폼 앱은 **sync-wave가 없어** 자동 재시도로 수렴하므로 단계별 Healthy 확인 → `07-garage-init.sh`(layout만) → 버킷·쿼터·키·권한 → 서비스 수동 sync → 복원 → `/etc/infra/healthchecks.env` + `08-disk-check.sh`.
 - **복원 훈련**: 구축 완료 시 1회(2026-12-18 통과, 06-4 §9-12·9-13), 이후 분기 1회(§20-3). `restore-test` namespace(임시)에서 DB 전체와 미디어 과거 시점을 복원해 확인합니다. 키트는 Drive에서 내려받아 **종이 비밀번호로** `verify`.
 
 ## 13. 최소 운영 감시 (필수)
@@ -1044,13 +1047,13 @@ flowchart LR
 | 단계 | 작업 | 통과 기준 |
 |---|---|---|
 | 0 | 호스트 맥: FileVault, VM 자동 시작, 호스트는 서버 전용(결정 13). 잠자기 끄기는 **보류**(결정 12). healthchecks 계정. GitHub 저장소와 deploy-bot App | 맥 재부팅 후 VM 자동 기동. 잠자기 후 깨어나면 VM, Tailscale, k3s가 자동 복귀 |
-| 1 | OS: loop 이미지 생성(`fallocate`)과 마운트, k3s systemd drop-in(`RequiresMountsFor=/srv/db /srv/media /srv/logs` + `ExecStartPre=/usr/bin/mountpoint -q` 로 세 경로 각각 확인), ufw k3s 규칙, journald, unattended-upgrades, Tailscale ACL | ① 이미지 파일 이름을 바꿔 두면(누락 재현) k3s 시작 실패 ② 원복 후 재부팅하면 자동 마운트되고 k3s 정상 기동 ③ `df /`에 예약분 반영 |
-| 2 | k3s (버전 고정, `--disable traefik --disable servicelb --secrets-encryption --write-kubeconfig-mode 600 --tls-san 100.83.162.35 --kubelet-arg=container-log-max-size=10Mi --kubelet-arg=container-log-max-files=3`), local-path default 해제 | 파드 DNS, 파드 → 인터넷, 파드 → Service 정상 |
+| 1 | OS: loop 이미지 생성(`fallocate`)과 마운트, k3s systemd drop-in(`RequiresMountsFor=/srv/db /srv/media /srv/logs` + `ExecStartPre=/usr/bin/mountpoint -q` 로 세 경로 각각 확인), ufw k3s 규칙, journald, unattended-upgrades, Tailscale ACL. ※ `01-os.sh` 밖 수동 단계: ufw 기본 정책·SSH 예외·활성화(docs/00 §2-3), sshd 하드닝(§2-2), sudoers·lxd(§2-1-1), PV 하위 폴더·소유자(§12-4 참고) | ① 이미지 파일 이름을 바꿔 두면(누락 재현) k3s 시작 실패 ② 원복 후 재부팅하면 자동 마운트되고 k3s 정상 기동 ③ `df /`에 예약분 반영 |
+| 2 | k3s (버전 고정, `--disable traefik --disable servicelb --secrets-encryption --write-kubeconfig-mode 600 --tls-san 100.83.162.35 --kubelet-arg=container-log-max-size=10Mi --kubelet-arg=container-log-max-files=3`), local-path default 해제. 설정 파일은 `bootstrap/k3s-config.yaml`을 서버 `/tmp/k3s-config.yaml`로 복사한 뒤 `02-k3s.sh`가 `/etc/rancher/k3s/config.yaml`로 설치 | 파드 DNS, 파드 → 인터넷, 파드 → Service 정상 |
 | 3 | Sealed Secrets (`keyrenewperiod: 0`) → **키를 `~/.infra-secrets/`로 내보내기**(복구 키트에 포함, §12-3) → 공개 인증서를 `infra-apps/sealed-secrets-cert.pem`에 커밋 | ① 내보낸 키 파일 권한 600 ② 공개 인증서로 봉인한 시험 SealedSecret이 서버에서 복호화됨 |
 | 4 | ArgoCD, default project 잠금, platform 루트 앱 | port-forward 접속, 내부 통신 정상 |
 | 5 | admission 정책 + 시험용 `policy-test` namespace(tenant 라벨), NGINX Ingress (ClusterIP) | §5-3 전부 통과, 거부 메시지가 정책 이름과 일치 |
 | 6 | `jsnspace.com`: cloudflared + 원격 관리 터널 + 서비스별 DNS + WAF·Rate Limit + ingress namespace NetworkPolicy ([05](05-stage6-public-exposure.md)). `media.`는 첫 미디어 서비스 때 | [05 §6](05-stage6-public-exposure.md) 시험 전부 |
-| 7 | Garage 초기화 | port-forward(`localhost:3900`)로: 서명 없는 요청 403, 유효 서명 200, 만료 후 거부(400), 다른 버킷 403 ([04 §6](04-nas-storage.md)). WAF·캐시 시험은 단계 6 |
+| 7 | Garage 초기화(`07-garage-init.sh`는 layout만. 버킷·쿼터·키는 서비스 온보딩 `bootstrap/onboard-secrets.sh admin`) | port-forward(`localhost:3900`)로: 서명 없는 요청 403, 유효 서명 200, 만료 후 거부(400), 다른 버킷 403 ([04 §6](04-nas-storage.md)). WAF·캐시 시험은 단계 6 |
 | 8 | heartbeat (백업 Job은 2단계) | ping 수신 |
 | 8-1 | Loki + Alloy (`logging`), `kubectl top` 확인 | ① 플랫폼 로그가 tenant `platform`으로 조회됨 ② `X-Scope-OrgID` 없이 조회하면 거부 ③ 앱 파드에서 Loki 3100 접속 차단 ④ `kubectl top nodes` 동작 |
 | 9 | 서비스 차트 + **샘플 서비스 `sample`** 온보딩 + 태그 ruleset(`v*` 수정·삭제 금지) (§16: `svc-sample`, PV 하위 디렉터리는 마운트 후 생성, 소유자 UID 999(postgres), claimRef `data-sample-postgres-0`) → 에이전트 연결은 **§8-2 실수 방지 확인 시험 통과 후** | ① 태그 없는 push → 배포 안 됨 ② `v0.1.0` 태그 push → 자동 배포 → port-forward로 `/healthz` 200 ③ 역대 최고 이하 버전 태그 → 반영 안 됨 ④ main에 없는 커밋에 태그 → 실패 ⑤ 이미지 push 후 값 반영 전에 실패한 실행을 재실행 → 빌드 생략, 값만 반영 (이미 반영된 같은 버전 재실행은 정상 스킵) ⑥ 두 버전 동시 태그 → 높은 버전만 남음 ⑦ revert 롤백 후 역대 최고 이하 버전 실행 → 반영 안 됨, **역대 최고보다 높은 대기 버전은 배포됨**(의도된 정책) ⑩ 오류 주입: 잘못된 GHCR 인증·버전 비교 실패 → 워크플로가 **실패**로 끝남(정상 스킵 아님) ⑧ 렌더링 결과가 `repository:tag@digest` ⑨ schema 거부 실험 ⑪ **마이그레이션**: 테이블 추가 마이그레이션 포함 태그 → Job 성공 후 앱 배포, 이력 테이블에 기록 / 일부러 실패하는 마이그레이션 → Job 실패, 앱은 이전 버전 유지, Job 로그 조회 가능 / env만 바꾼 sync → 마이그레이션 "적용할 것 없음"으로 통과 ⑫ **DB 읽기**: 에이전트 port-forward + `sample_read`로 SELECT 성공, INSERT·CREATE 거부, 30초 넘는 조회 중단, backend 파드에서 `sample_read` 접속 거부 ⑬ **로그 분석**: log-proxy로 `svc-sample` 로그 조회 성공, `X-Scope-OrgID: platform`을 보내도 `svc-sample` 결과만, POST·삭제 API 거부, 다른 namespace port-forward 거부 |
@@ -1142,6 +1145,7 @@ flowchart LR
 | 31 | (P5) 복구 키트 USB 없음 | 결정 40 변경: AES-256 dmg + Google Drive, 종이 비밀번호·Google 백업 코드는 두 맥 밖 (06-4 §3-8). verify에서 종이 비밀번호 첫 시도 실패 2회(입력 상태) → 비표시 입력 주의, 갱신 때마다 종이로 verify |
 | 32 | (P5) `tmutil addexclusion`은 볼륨 최상위에 불가, `hdiutil attach`는 macOS 27에서 deprecated 경고, `hdiutil isencrypted`는 알고리즘 미표시 | 이미지 안 폴더에 제외 표시, 경고 수용, 생성 시 AES-256 지정 (06-4 §3-8) |
 | 33 | (P5) 업로드 실패(R2 주소 오류) 시 rclone 재시도로 실패 판정까지 약 6분 | 2시간 기한 안이라 수용 (06-4 §9-14) |
+| 35 | (2026-12-19, 전체 복구 훈련 계획 검토) 복구 모드 렌더 문구("Secret + PostgreSQL만")가 실제(log-proxy 렌더, backend·frontend replicas 0)와 다름. bootstrap이 다루지 않는 호스트 준비가 문서 곳곳에만 있음. `02-k3s.sh`의 `/tmp` 설정 경로·`07`의 범위·플랫폼 앱 순서 미보장이 §12-4에 없음. Garage `key import`는 비밀을 인자로만 받음 | §12-4·§17 정정·보완, 결정 46, 06-5에서 `01b-host-extra.sh`·`json-api ImportKey -`(stdin)로 해결 예정 |
 | 34 | (P5) 수동 Job이 CronJob ownerReference를 가져 CronJob 기록 한도(3/3)가 오래된 수동 Job을 자동 정리 | 시험 기록은 로그 대신 문서에 남김 |
 
 ### 20-3. 남은 일
@@ -1151,7 +1155,7 @@ flowchart LR
 - `media.jsnspace.com`: 첫 미디어 서비스 때 ([04 §6](04-nas-storage.md) WAF·캐시·헤더 + 시험 ⑤⑥)
 - 미디어 정리 CronJob: 실제 미디어를 쓰는 서비스부터 (샘플은 미디어 기능 없음)
 - (P5) **분기 복원 훈련**: 다음 2027-03. 06-4 Q7-2·7-3 방식 + 키트 Drive 사본을 종이 비밀번호로 `verify`
-- (P5) **새 VM 전체 복구 훈련**(결정 43 보류): 첫 실사용자 공개 전 별도 계획. Q4-4 운영 역할 기준표와 비교
+- (P5) **새 VM 전체 복구 훈련**(결정 46, 공개 전 실시): 계획 [06-5](06-5-full-recovery-drill.md) v0.2 Codex 검수 중. Q4-4 운영 역할 기준표와 비교
 - (P5) 기존 초기화 SQL의 `psql -v` 비밀번호 전달(owner·app·read)을 `\getenv` 방식으로 개선 (06-4 §0)
 - (P5) R2 사용량 5GB 넘으면 보고(보존 기간·쿼터 조정 또는 요금 수용). 시험 세트 11개는 수명 주기(30일)로 자연 삭제
 - (P5) R2 버킷 잠금(결정 44 보류): 실사용자 데이터 생기면 재검토

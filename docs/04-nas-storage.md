@@ -207,7 +207,7 @@ done
 ### 복구 시 Garage 재구성 (A안 §12-4)
 1. layout 초기화 (§3-2)
 2. `tenants/<svc>/storage.md`의 목록대로 버킷과 쿼터 재생성
-3. SealedSecret에 있는 기존 키 값으로 `garage key import <key-id> <secret>` (앱 설정 변경 없이 그대로 사용) → 권한 다시 부여
+3. SealedSecret이 복호화한 Secret의 기존 키 값으로 가져오기(앱 설정 변경 없이 그대로 사용) → 권한 다시 부여. **`garage key import <id> <secret>`은 비밀을 명령 인자로 받으므로 쓰지 않고**, `garage json-api ImportKey -`에 stdin JSON(`accessKeyId`·`secretAccessKey`·`name`)으로 넘긴다(2026-12-19 확인, docs/06-5 §3-1)
 4. 미디어 복원 → 샘플 객체 접근 확인
 
 ## 8. 보안 요약
