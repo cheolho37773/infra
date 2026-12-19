@@ -1,8 +1,8 @@
-# 추천안 A (v3.9) ⭐ 선택됨: GitOps 표준형
+# 추천안 A (v4.1) ⭐ 선택됨: GitOps 표준형
 
 > **k3s + NGINX Ingress Controller + GitHub Actions(CI) + ArgoCD(CD) + Cloudflare Tunnel + Garage(NAS) + Loki(로그)**
 >
-> 상태: **구축 진행 중** (2026-12-09 시작. 단계 1~5, 7~10 완료, 6·11은 보류) · 구축 기록: §20 · 보안 기준: [00-common-security.md](00-common-security.md) · NAS: [04-nas-storage.md](04-nas-storage.md)
+> 상태: **구축 진행 중** (2026-12-09 시작. 단계 0~11 완료 — 단계 6 2026-12-10, 단계 11 백업 2026-12-19) · 구축 기록: §20 · 보안 기준: [00-common-security.md](00-common-security.md) · NAS: [04-nas-storage.md](04-nas-storage.md)
 
 ## 0. 변경 이력
 
@@ -20,6 +20,7 @@
 | v3.7 | 2026-12-09 | **구축 중 발견 사항 반영** (§20): AppArmor 컨테이너 프로필 보정, 에이전트 조회 계정을 `pg_read_all_data` → **public 스키마 SELECT**로 축소(pg_authid 노출 방지), pg_hba 서비스 DB만, PostgreSQL startupProbe, Loki rules 사이드카 끔, ArgoCD Ingress 상태 판정·차트 NetworkPolicy 끔, 플랫폼 namespace 들어오는 통신 제한, Garage 16GiB, heartbeat 30분, loop sparse 방지 |
 | v3.8 | 2026-12-09 | **결정 11 확정 (사용자)**: 에이전트는 사용자 맥 계정에서 그대로 실행(격리 없음, 위험 감수). 대신 **실수 방지 장치 3개**(① 서비스 저장소 `CLAUDE.md` 규칙 ② `kubectl` 기본 설정 = 에이전트 읽기 전용 kubeconfig ③ Claude Code 거부 규칙) + §8-2 우회 시험을 "실수 방지 확인 시험"으로 교체. fine-grained PAT 생략(격리가 없어 효과 없음) |
 | v4.0 | 2026-12-10 | **도메인 `jsnspace.com` 확보** → 결정 8 해소, 결정 19(외부 공개 방식) 확정. 단계 6 상세 계획 [05](05-stage6-public-exposure.md) (Codex 2회 검토 후 조건부 승인) |
+| v4.1 | 2026-12-19 | **단계 11 백업 적용**(P5, [06-4](06-4-p5-backup.md)): §12 "적용됨"(suspend 위치·SET·ping·복원 명령), §12-3 키트 = dmg + Google Drive(결정 40 변경), §13 백업 감시 일정형 체크, §17·§20 단계 11 완료, 편차 #30~#34, §20-3 P5 후속 |
 | v3.9 | 2026-12-10 | 구축 후 관리자 권한 축소 ([00 §2-1-1](00-common-security.md)): NOPASSWD sudo 제거(읽기 전용 점검 3개만 예외), `lxd` 그룹 제외, Garage UID 1000 → 10010 |
 
 ### Codex 2차 검수 반영표
@@ -71,7 +72,7 @@
 | **결정 15** | **에이전트는 자기 서비스 DB를 읽을 수 있음**: 서비스별 읽기 전용 계정 `<svc>_read` + 자기 namespace에서만 `kubectl port-forward`. 쓰기는 지금처럼 앱 코드와 migration으로만 (§8-5) |
 | **결정 16** | **에이전트는 자기 서비스 로그를 분석할 수 있음**: Loki(보관 14일)에 서비스별 tenant로 수집, 에이전트는 자기 namespace의 조회 전용 log-proxy로만 조회. 파드 CPU·메모리는 `kubectl top` (§8-5, §13-1) |
 | **결정 17** | **에이전트는 DB 마이그레이션을 할 수 있음**: 백엔드 저장소에 마이그레이션 파일을 작성하고 태그를 배포하면, 앱보다 먼저 migration Job이 `<svc>_owner` 계정으로 실행. 에이전트는 Job 상태·로그와 이력 테이블로 결과를 확인. owner 비밀번호는 에이전트에게 주지 않음 (§8-5) |
-| **결정 18** | **비밀값 원본 = `.env` 파일** (GitHub에 올리지 않음). 서버 전달은 `.env` 값을 **kubeseal로 봉인 → SealedSecret을 git에 커밋 → ArgoCD 반영**(현재 방식 유지, 에이전트도 앱 비밀값 추가 가능). **비밀번호 관리자는 쓰지 않음**. 백업은 원본 2곳(관리자 맥, 서버) + 선택: 암호화 USB (§9-4) |
+| **결정 18** | **비밀값 원본 = `.env` 파일** (GitHub에 올리지 않음). 서버 전달은 `.env` 값을 **kubeseal로 봉인 → SealedSecret을 git에 커밋 → ArgoCD 반영**(현재 방식 유지, 에이전트도 앱 비밀값 추가 가능). **비밀번호 관리자는 쓰지 않음**. 백업은 원본 2곳(관리자 맥, 서버) + 복구 키트(2026-12-19부터 AES-256 dmg Google Drive 사본, 결정 40 변경, §12-3) (§9-4) |
 | **결정 13** | 호스트 맥(500GB)은 **서버 전용**으로만 사용 (다른 용도 없음) → 호스트 저장소가 다른 파일로 차는 위험이 없음 |
 | **결정 20** | (2026-12-16) jblog P3b B4(GHCR **읽기** 권한 거부 시 워크플로 실패): 패키지가 첫 push 때 public으로 생성돼 private 전제를 만들 수 없음(공개는 되돌릴 수 없음) → 실환경 시험 **보류**, 로컬 하니스 L2-4(조회 인증 거부·기타 오류 → "레지스트리 조회 실패" exit 1)를 **대체 검증으로 승인**. 공개 이미지라 운영 중 읽기 권한 오류 가능성 낮음 ([06-1](06-1-p3b-test-procedure.md) §8) |
 | **결정 21** | (2026-12-16) jblog P3b T-M6(frontend 빌드 실패 시 값 미반영): main 커밋은 CI docker 잡을 통과해야 deploy가 돌아 진짜 빌드 실패를 만들 수 없음 → **부분 증거로 승인**: B3 실환경(backend 성공 후 frontend 단계 실패 → infra-apps 불변) + 하니스 L4b(frontend digest 없음 → 반영 거부) ([06-1](06-1-p3b-test-procedure.md) §3·§8) |
@@ -793,16 +794,16 @@ seal_one() {
 **규칙**
 - 값을 바꿀 때는 **`.env`를 먼저 고치고** 봉인 → 커밋. 서버의 값과 `.env`가 달라지지 않게 합니다.
 - `.env` 원본은 **관리자 맥 + 서버(복호화된 Secret)** 두 곳에 있습니다. 비밀번호 관리자는 쓰지 않습니다.
-- 선택: **암호화 USB(APFS 암호화)**에 `~/.infra-secrets/`, 서비스 저장소별 `.env`, Sealed Secrets 키 사본을 둡니다. 맥과 서버가 동시에 망가지는 경우에 대비하는 것으로, 토이 단계에서는 선택이지만 **2단계 백업 도입 시 필수**입니다 (§12-3).
+- **복구 키트**: `~/.infra-secrets/`, 서비스 저장소별 `.env`(Sealed Secrets 키 포함)의 사본을 **AES-256 암호화 dmg**로 만들어 Google Drive에 둡니다(USB 대신, 결정 40 변경, §12-3). 맥과 서버가 동시에 망가지는 경우 대비로, 2단계 백업과 함께 필수(2026-12-19 적용).
 - 에이전트는 자기 서비스 저장소의 `.env`를 읽을 수 있습니다 (자기 서비스 비밀값이라 §8-1 범위에서 수용).
 
 **복구 시나리오**
 | 잃은 것 | 복구 방법 |
 |---|---|
-| 서버만 (Sealed Secrets 키 포함) | 관리자 맥 `~/.infra-secrets/`(또는 USB)에 내보낸 **키로 새 클러스터에 복원** → git의 SealedSecret 그대로 사용. 키 사본이 모두 없으면 새 키 생성 → 새 공개 인증서 게시 → **`.env`로 모든 비밀값 재봉인** 후 커밋. (DB·미디어 데이터 자체는 백업이 없으므로 §12-0에 따라 서버 디스크가 손상됐다면 소실) |
+| 서버만 (Sealed Secrets 키 포함) | 관리자 맥 `~/.infra-secrets/`(또는 키트)에 내보낸 **키로 새 클러스터에 복원** → git의 SealedSecret 그대로 사용. 키 사본이 모두 없으면 새 키 생성 → 새 공개 인증서 게시 → **`.env`로 모든 비밀값 재봉인** 후 커밋. DB·미디어는 R2 백업에서 복원(§12-4) |
 | 관리자 맥만 (`.env` 원본) | 서버 콘솔(호스트 맥의 VM 화면)에서 관리자 접근을 먼저 복구(새 SSH 키 등록, 관리자 kubeconfig 재발급) → 서버의 Secret을 읽어 **base64 디코딩** 후 `.env` 재작성 (`kubectl get secret <이름> -o json \| jq -r '.data \| map_values(@base64d)'`) |
-| 맥 + 서버 (USB 없음) | **데이터 소실** (§12-0): 새 DB·Garage를 빈 상태로 초기화 → DB 계정·S3 키를 새로 생성, 외부 API 키는 각 제공자에서 재발급 → `.env` 작성 → 새 키로 재봉인 → 커밋 |
-| 맥 + 서버 (USB 있음) | USB의 키로 새 클러스터 복원 → `.env`도 USB에서 복원. 데이터는 2단계 백업이 없으면 소실 |
+| 맥 + 서버 (키트 사본 없음) | **데이터 소실**: R2 백업이 있어도 crypt 비밀번호가 없어 열 수 없음. 새 DB·Garage를 빈 상태로 초기화 → DB 계정·S3 키를 새로 생성, 외부 API 키는 각 제공자에서 재발급 → `.env` 작성 → 새 키로 재봉인 → 커밋 |
+| 맥 + 서버 (키트 있음: Google Drive dmg + 종이 비밀번호) | 다른 기기에서 Drive 로그인(종이 백업 코드) → dmg를 종이 비밀번호로 열기(`10-recovery-kit.sh verify --disaster`) → 키트의 Sealed Secrets 키로 새 클러스터 복원 → `.env` 복원 → R2 백업에서 DB·미디어 복원(§12-4) |
 
 ### 9-2. schema가 강제하는 것 (병합된 최종 값 기준)
 | 경로 | 규칙 |
@@ -880,19 +881,17 @@ seal_one() {
 | 비밀번호 | 관리자가 온보딩 때 생성해 SealedSecret으로 봉인 (owner, app, read 3개) (`svc-<svc>`용. `backup` 계정과 그 Secret은 2단계) |
 | 튜닝 | `shared_buffers=128MB`, `max_connections=30`, limit 512MiB |
 
-## 12. 백업과 복구: ⏸️ 2단계 (현재 미적용, 결정 7)
+## 12. 백업과 복구: ✅ 2단계 적용 (2026-12-19, 결정 7 해소 · [06-4](06-4-p5-backup.md) P5)
 
 ### 12-0. 현재 상태와 수용 위험
 | 항목 | 내용 |
 |---|---|
-| 현재 | **데이터 백업 없음.** 아래 12-1~12-4는 2단계 설계로 보관만 함 |
-| 수용 위험 | VM 디스크 손상, 호스트 맥 SSD 고장이나 분실, 실수로 PVC/DB를 삭제하면 **DB와 미디어 데이터는 복구할 수 없음**. 플랫폼과 서비스 구성은 git으로 다시 만들 수 있음 |
-| 수용 근거 | 지금은 샘플 서비스만 있고 지켜야 할 실제 데이터가 없음 |
-| **2단계 도입 시점 (권장)** | **실제 사용자 데이터가 생기는 첫 서비스를 온보딩하기 전** |
-| 지금도 하는 것 (비용 거의 없음) | ① Sealed Secrets 개인 키를 설치 직후 1회 관리자 맥 `~/.infra-secrets/`로 내보내기 (선택: 암호화 USB 사본. 키가 없어도 `.env`로 재봉인 가능, §9-4) ② 되돌릴 수 없는 DB 변경 전에는 수동 `pg_dump`를 작업용 맥으로 복사 |
-| 지금은 하지 않는 것 | 백업 Job, R2 버킷, rclone crypt, `backup` namespace·계정·Garage 키, 복구 모드 운영, 복원 훈련 |
+| 현재 | **매일 03:00 KST 백업 실행 중**(2026-12-19 활성화). DB(`<db>_backup` 계정 `pg_dump -Fc`) + 미디어(Garage `backup-ro` → R2 rclone crypt) → Cloudflare R2 `u-server-backup`. 감시 healthchecks 일정형 체크(§13). 복구 키트 = 관리자 맥 + **AES-256 dmg Google Drive 사본**(§12-3). 복원 훈련 통과(DB 전체·미디어 과거 시점·맥 단독 복호화, 06-4 §9-12~9-13) |
+| 남은 위험 | RPO 약 24시간 + 맥이 잠든 시간. 새 VM 전체 복구 훈련은 보류(결정 43, §20-3). 키트 무결성은 원본 없는 재난 때 보장 안 됨(06-4 §6) |
+| 이전 상태(2026-12-17까지) | 데이터 백업 없음(샘플·합성 데이터만이라 수용) |
+| 지금도 하는 것 | 되돌릴 수 없는 DB 변경 전에는 수동 `pg_dump`를 작업용 맥으로 복사(백업과 별개로 유지) |
 
-> 아래는 2단계 설계입니다 (Codex 2·3차 검수에서 승인된 내용).
+> 아래는 2단계 설계이고(Codex 2·3차 승인), 실제 구현은 [06-4](06-4-p5-backup.md) §3·§9가 기준입니다. 차이: suspend는 `platform/backup/cronjob.yaml`의 `spec.suspend`, `backoffLimit: 0`, SET 이름은 `YYYY-MM-DDTHHMMSS-<Job 이름>`(KST), 시작·실패·성공 ping(rid), 미디어 sync `--size-only`, 감시는 일정형 체크(26시간 기간형 아님).
 
 
 ### 12-1. 단일 순차 백업 Job (매일 03:00)
@@ -902,14 +901,14 @@ seal_one() {
 ③ backup-set.json 기록 (날짜, 서비스별 덤프 크기, 객체 수, 소요 시간)
 ④ 완료 표식 COMPLETE 업로드 → healthchecks 성공 ping
 ```
-- `concurrencyPolicy: Forbid`, `backoffLimit: 1`, `activeDeadlineSeconds: 7200`
-- CronJob의 `suspend`는 `platform/backup/values.yaml`의 `suspended` 값으로 제어합니다. **최초 설치는 `suspended: true`**, 2단계 도입 시 **§17 단계 11의 백업·복원 검증을 통과한 뒤** `false`로 커밋합니다 (git이 기준이라 selfHeal이 이 상태를 유지).
+- `concurrencyPolicy: Forbid`, `backoffLimit: 0`, `activeDeadlineSeconds: 7200`, `startingDeadlineSeconds: 82800`(23시간 안에 깨어나면 놓친 실행 1회)
+- CronJob의 `suspend`는 **`platform/backup/cronjob.yaml`의 `spec.suspend`**로 제어합니다(평문 매니페스트). 최초 설치는 `true`, 단계 11 검증 통과 뒤 `false`(2026-12-19). **수동 실행은 `true` 커밋 → Active 0 → 수동 Job → `false` 커밋** 순서로만(06-4 §3-2).
 - **COMPLETE 표식이 없는 세트는 복구에 쓰지 않습니다.**
 - 저장: R2 `u-server-backup/` (rclone crypt, 파일명은 평문 → 수명 주기 규칙 동작)
 
 | 경로 | 보존 |
 |---|---|
-| `sets/YYYY-MM-DD/db/<svc>.dump`, `backup-set.json`, `COMPLETE` | **30일** |
+| `sets/<SET>/db/<svc>.dump`(+`.sha256`), `backup-set.json`, `COMPLETE` (SET = `YYYY-MM-DDTHHMMSS-<Job 이름>`) | **30일** |
 | `media/current/<bucket>/` | 최신 상태 |
 | `media/history/YYYY-MM-DD/<bucket>/` (삭제·변경된 객체) | **37일** (DB 보존 30일 + 앱 삭제 유예 7일) |
 
@@ -918,16 +917,16 @@ seal_one() {
 
 ### 12-2. 시점 복원 규칙
 날짜 D의 세트로 복원할 때:
-1. `sets/D/db/<svc>.dump` → `pg_restore`
+1. 날짜 D의 COMPLETE 세트 `sets/<SET>/db/<svc>.dump` → 역할 4개(owner·app·read·backup) 먼저 만들고 `pg_restore --exit-on-error --single-transaction`(소유자·권한 포함). 데이터만 볼 때는 `--no-owner --no-acl`
 2. 미디어 = `media/current/` + **D 당일을 포함한 D 이후 날짜의 `media/history/*/`** (D의 DB 덤프 이후에 삭제·이동된 객체. 같은 날 이동분도 포함)
 3. 객체가 불변(UUID 키, 덮어쓰기 없음)이므로 여분 객체가 섞여도 무해합니다 (고아 정리 Job이 나중에 정리).
 
-### 12-3. 복구 키트 (서버 밖: 관리자 맥 `~/.infra-secrets/` + 암호화 USB, 결정 18)
-> 2단계 백업을 도입하면 **암호화 USB 사본이 필수**입니다. 백업을 여는 열쇠(rclone 비밀번호)가 관리자 맥에만 있으면, 맥과 서버가 함께 망가졌을 때 백업을 열 수 없기 때문입니다. 비밀번호 관리자는 쓰지 않습니다.
+### 12-3. 복구 키트 (서버 밖: 관리자 맥 `~/.infra-secrets/` + **AES-256 dmg의 Google Drive 사본**, 결정 18·40)
+> 2단계 백업에는 **서버 밖 사본이 필수**입니다. 백업을 여는 열쇠(rclone crypt 비밀번호)가 관리자 맥에만 있으면, 맥과 서버가 함께 망가졌을 때 백업을 열 수 없기 때문입니다. 비밀번호 관리자는 쓰지 않습니다. USB가 없어 **암호화 dmg + Google Drive**로 대체(결정 40 변경, [06-4](06-4-p5-backup.md) §3-8). dmg 비밀번호·Google 백업 코드는 **종이로 두 맥이 있는 장소 밖**에 보관. 작성·검증은 `bootstrap/10-recovery-kit.sh write` / `verify [--disaster]`(사용자 실행).
 
 | 항목 | 비고 |
 |---|---|
-| `.env` 원본: 관리자 비밀값 `~/.infra-secrets/*.env` + **서비스 저장소마다 `.env`** (`~/IdeaProjects/toy_project/<서비스 저장소>/.env`) | §9-4. 값이 바뀔 때마다 USB 사본 갱신 |
+| `.env` 원본: 관리자 비밀값 `~/.infra-secrets/*.env` + **서비스 저장소마다 `.env`** (`~/IdeaProjects/toy_project/<서비스 저장소>/.env`) | §9-4. 값이 바뀔 때마다 키트 `write` → Drive 업로드 → `verify`(종이 비밀번호로) |
 | Sealed Secrets 개인 키 전체 | **자동 갱신 끔**(`keyrenewperiod: "0"`). 키는 정기 점검 때 수동으로 갱신 → **복구 키트에 백업 확인** → 새 공개 인증서 게시 → 그다음에 새 키로 봉인 |
 | rclone crypt password, salt | 없으면 백업을 열 수 없음 |
 | R2 API 토큰 | |
@@ -938,7 +937,7 @@ seal_one() {
 **복구 모드는 git 커밋 하나로 켭니다** (`infra`, 사용자). git이 기준이라 selfHeal이 복구 상태를 되돌리지 않습니다.
 | 설정 | 복구 모드 값 | 효과 |
 |---|---|---|
-| `platform/backup/values.yaml` | `suspended: true` | 플랫폼 백업 CronJob 정지 |
+| `platform/backup/cronjob.yaml` | `spec.suspend: true` | 플랫폼 백업 CronJob 정지 |
 | `tenants/*/application.yaml` | `platform.mode: recovery`, `syncPolicy.automated` 제거 | 서비스 차트가 **Secret + PostgreSQL만** 렌더링 (앱, migration, 미디어 정리 CronJob 없음). 수동 sync만 |
 | 플랫폼 루트 앱 | 자동 동기화 유지 | 위 두 값이 git에 있으므로 그대로 유지됨 |
 
@@ -952,10 +951,10 @@ flowchart TB
     E --> F["서비스 Application 수동 sync<br/>Secret + PostgreSQL만 기동"]
     F --> G["COMPLETE 세트 선택<br/>pg_restore + 미디어 복원 (12-2)"]
     G --> H["데이터 검증<br/>행 수, 샘플 미디어 접근"]
-    H --> I["복구 모드 해제 커밋<br/>mode: normal, 자동 동기화, suspended: false"]
+    H --> I["복구 모드 해제 커밋<br/>mode: normal, 자동 동기화, spec.suspend: false"]
     I --> J["스모크 테스트<br/>다음 백업 성공 ping 확인"]
 ```
-- **복원 훈련**: 구축 완료 시 1회, 이후 분기 1회. `restore-test` namespace에서 DB와 미디어 샘플을 복원해 확인합니다.
+- **복원 훈련**: 구축 완료 시 1회(2026-12-18 통과, 06-4 §9-12·9-13), 이후 분기 1회(§20-3). `restore-test` namespace(임시)에서 DB 전체와 미디어 과거 시점을 복원해 확인합니다. 키트는 Drive에서 내려받아 **종이 비밀번호로** `verify`.
 
 ## 13. 최소 운영 감시 (필수)
 
@@ -963,7 +962,7 @@ flowchart TB
 |---|---|---|
 | 서버 생존 | `ops` CronJob **30분마다** healthchecks.io ping (healthchecks 설정: Period 30분, Grace 6시간 → 약 6시간 30분 동안 신호가 없으면 알림) | 잠자기 보류(결정 12)로 맥이 잠들 때마다 알림이 오지 않도록 **유예 시간을 길게(6시간)** 설정. "오래 멈춰 있음"만 감지 |
 | 외부 접속 | UptimeRobot 5분마다 `https://<svc>.jsnspace.com/…` — **보류** (2026-12-10 사용자 결정: 지금은 sample뿐. 실제 사용자가 있는 첫 서비스 공개 때 설정) | 실패 시 메일 |
-| 백업 | 단일 Job 완료 ping (**2단계**) | 26시간 없으면 메일 |
+| 백업 | healthchecks **일정형 체크** `u-server backup`: Cron `0 3 * * *` Asia/Seoul, Grace 20시간. Job이 시작(`/start?rid=`)·성공·실패(`/fail`) ping (결정 42) | 실패는 즉시, 시작 후 20시간 안에 완료 없음·그날 23:00까지 무신호면 메일. 03:00~23:00 내내 맥이 잠든 날은 오탐(수용) |
 | VM 디스크 | **VM의 systemd timer**: `/`, `/srv/db`, `/srv/media` 80% | 실패 ping |
 | 로그 | kubelet `container-log-max-size=10Mi`, `max-files=3`, journald 1G. 장기 조회는 Loki(§13-1) | — |
 | 로그 디스크 | VM의 systemd timer에 `/srv/logs` 80% 추가 | 실패 ping |
@@ -1047,7 +1046,7 @@ flowchart LR
 | 0 | 호스트 맥: FileVault, VM 자동 시작, 호스트는 서버 전용(결정 13). 잠자기 끄기는 **보류**(결정 12). healthchecks 계정. GitHub 저장소와 deploy-bot App | 맥 재부팅 후 VM 자동 기동. 잠자기 후 깨어나면 VM, Tailscale, k3s가 자동 복귀 |
 | 1 | OS: loop 이미지 생성(`fallocate`)과 마운트, k3s systemd drop-in(`RequiresMountsFor=/srv/db /srv/media /srv/logs` + `ExecStartPre=/usr/bin/mountpoint -q` 로 세 경로 각각 확인), ufw k3s 규칙, journald, unattended-upgrades, Tailscale ACL | ① 이미지 파일 이름을 바꿔 두면(누락 재현) k3s 시작 실패 ② 원복 후 재부팅하면 자동 마운트되고 k3s 정상 기동 ③ `df /`에 예약분 반영 |
 | 2 | k3s (버전 고정, `--disable traefik --disable servicelb --secrets-encryption --write-kubeconfig-mode 600 --tls-san 100.83.162.35 --kubelet-arg=container-log-max-size=10Mi --kubelet-arg=container-log-max-files=3`), local-path default 해제 | 파드 DNS, 파드 → 인터넷, 파드 → Service 정상 |
-| 3 | Sealed Secrets (`keyrenewperiod: 0`) → **키를 `~/.infra-secrets/`로 내보내기**(선택: 암호화 USB 복사) → 공개 인증서를 `infra-apps/sealed-secrets-cert.pem`에 커밋 | ① 내보낸 키 파일 권한 600 ② 공개 인증서로 봉인한 시험 SealedSecret이 서버에서 복호화됨 |
+| 3 | Sealed Secrets (`keyrenewperiod: 0`) → **키를 `~/.infra-secrets/`로 내보내기**(복구 키트에 포함, §12-3) → 공개 인증서를 `infra-apps/sealed-secrets-cert.pem`에 커밋 | ① 내보낸 키 파일 권한 600 ② 공개 인증서로 봉인한 시험 SealedSecret이 서버에서 복호화됨 |
 | 4 | ArgoCD, default project 잠금, platform 루트 앱 | port-forward 접속, 내부 통신 정상 |
 | 5 | admission 정책 + 시험용 `policy-test` namespace(tenant 라벨), NGINX Ingress (ClusterIP) | §5-3 전부 통과, 거부 메시지가 정책 이름과 일치 |
 | 6 | `jsnspace.com`: cloudflared + 원격 관리 터널 + 서비스별 DNS + WAF·Rate Limit + ingress namespace NetworkPolicy ([05](05-stage6-public-exposure.md)). `media.`는 첫 미디어 서비스 때 | [05 §6](05-stage6-public-exposure.md) 시험 전부 |
@@ -1056,7 +1055,7 @@ flowchart LR
 | 8-1 | Loki + Alloy (`logging`), `kubectl top` 확인 | ① 플랫폼 로그가 tenant `platform`으로 조회됨 ② `X-Scope-OrgID` 없이 조회하면 거부 ③ 앱 파드에서 Loki 3100 접속 차단 ④ `kubectl top nodes` 동작 |
 | 9 | 서비스 차트 + **샘플 서비스 `sample`** 온보딩 + 태그 ruleset(`v*` 수정·삭제 금지) (§16: `svc-sample`, PV 하위 디렉터리는 마운트 후 생성, 소유자 UID 999(postgres), claimRef `data-sample-postgres-0`) → 에이전트 연결은 **§8-2 실수 방지 확인 시험 통과 후** | ① 태그 없는 push → 배포 안 됨 ② `v0.1.0` 태그 push → 자동 배포 → port-forward로 `/healthz` 200 ③ 역대 최고 이하 버전 태그 → 반영 안 됨 ④ main에 없는 커밋에 태그 → 실패 ⑤ 이미지 push 후 값 반영 전에 실패한 실행을 재실행 → 빌드 생략, 값만 반영 (이미 반영된 같은 버전 재실행은 정상 스킵) ⑥ 두 버전 동시 태그 → 높은 버전만 남음 ⑦ revert 롤백 후 역대 최고 이하 버전 실행 → 반영 안 됨, **역대 최고보다 높은 대기 버전은 배포됨**(의도된 정책) ⑩ 오류 주입: 잘못된 GHCR 인증·버전 비교 실패 → 워크플로가 **실패**로 끝남(정상 스킵 아님) ⑧ 렌더링 결과가 `repository:tag@digest` ⑨ schema 거부 실험 ⑪ **마이그레이션**: 테이블 추가 마이그레이션 포함 태그 → Job 성공 후 앱 배포, 이력 테이블에 기록 / 일부러 실패하는 마이그레이션 → Job 실패, 앱은 이전 버전 유지, Job 로그 조회 가능 / env만 바꾼 sync → 마이그레이션 "적용할 것 없음"으로 통과 ⑫ **DB 읽기**: 에이전트 port-forward + `sample_read`로 SELECT 성공, INSERT·CREATE 거부, 30초 넘는 조회 중단, backend 파드에서 `sample_read` 접속 거부 ⑬ **로그 분석**: log-proxy로 `svc-sample` 로그 조회 성공, `X-Scope-OrgID: platform`을 보내도 `svc-sample` 결과만, POST·삭제 API 거부, 다른 namespace port-forward 거부 |
 | 10 | NetworkPolicy 허용·차단 실험, RBAC 동작별 검증(port-forward·top 포함), schema 거부 실험 | §8-4, §10과 일치 |
-| 11 | ⏸️ 2단계: 백업 Job 도입 + **복원 훈련** (§12-4). 실제 데이터가 있는 첫 서비스 전에 | `restore-test`에 복원 성공 |
+| 11 | ✅ 2단계: 백업 Job 도입 + **복원 훈련** (§12-4, [06-4](06-4-p5-backup.md)). 실제 데이터가 있는 첫 서비스 전에 | `restore-test`에 복원 성공 |
 | 12 | 1주일 실측 → §15 갱신 | — |
 
 ## 18. 공개 저장소 운영 규칙 (결정 6)
@@ -1064,7 +1063,7 @@ flowchart LR
 | 항목 | 규칙 |
 |---|---|
 | 평문 비밀값 | 절대 커밋 금지. **모든 저장소 `.gitignore`에 `.env*`**(`.env.example`만 예외), GitHub **secret scanning + push protection** 켜기(✅ `infra`, `infra-apps` 완료), 로컬 pre-commit에 gitleaks |
-| SealedSecret | 공개해도 됨 (클러스터 키로만 복호화). 공개 인증서(`sealed-secrets-cert.pem`)도 공개해도 됨. 단 `~/.infra-secrets/`와 USB 사본 유출에 주의 |
+| SealedSecret | 공개해도 됨 (클러스터 키로만 복호화). 공개 인증서(`sealed-secrets-cert.pem`)도 공개해도 됨. 단 `~/.infra-secrets/`와 복구 키트(dmg·종이 비밀번호) 유출에 주의 |
 | 이미지 | GHCR 공개. **이미지 안에 비밀값을 넣지 않음** (빌드 인자나 .env 복사 금지, **`.dockerignore`에 `.env*`**) |
 | 외부 PR | 공개 저장소이므로 외부인이 PR을 열 수 있음. 머지와 자동 머지 예약은 쓰기 권한자만 가능. 외부 기여자의 워크플로는 승인 후 실행 |
 | 노출되는 정보 | 아키텍처, 도메인, Tailscale 내부 IP(`100.x`, 외부에서 접근 불가) → 토이 프로젝트에서는 수용. 민감하다고 판단되면 `infra`만 비공개로 전환 가능 (ArgoCD에 읽기 전용 deploy key 추가) |
@@ -1104,7 +1103,7 @@ flowchart LR
 | 8-1 | ✅ | Loki 7.7.0 + Alloy 1.16.0, tenant 강제, 앱 파드 → Loki 차단 |
 | 9 | ✅ (⑩ 일부) | ①~⑨, ⑪~⑬ 통과. ⑩은 deploy-bot 인증 실패 → 워크플로 실패 확인. **GHCR 인증 오류·버전 비교 오류 주입은 보류** (§20-3) |
 | 10 | ✅ | NetworkPolicy 허용·차단 9개 + 플랫폼 namespace 들어오는 통신, RBAC 실제 요청 시험 |
-| 11 | ⏸️ | 2단계 (백업) |
+| 11 | ✅ (2026-12-19) | P5 [06-4](06-4-p5-backup.md): R2 + rclone crypt, `<db>_backup`(비노출 검증), Garage `backup-ro`, 네트워크 16/16, 덤프 동등성, 수동 실행, **복원 훈련**(DB 전체 diff 0·미디어 과거 시점·키트 Drive 사본 종이 비밀번호로 맥 단독 복호화), 실패 주입 7종·알림 메일, CronJob 활성화(첫 운영 실행 09:00 Complete, 운영 체크 up) |
 
 ### 20-2. 계획과 달라진 점 (구축 중 발견)
 | # | 발견 | 조치 |
@@ -1139,9 +1138,21 @@ flowchart LR
 | 28 | (P4 2부 T-J7) 계획은 새 파드 env 값을 원본(`~/.infra-secrets`)과 해시 비교 → 원본 내용 읽기 금지 규칙과 충돌(자동 거부) | 클러스터 Secret 값과 해시 비교로 대체. 원본 → 봉인 → Secret 경로는 SealedSecret `Synced=True`로 확인. 원본에 값을 넣고 빼는 일은 스크립트·`sed`(키 이름 기준, 비출력)로만 ([06-2](06-2-p4-jblog-onboarding.md) §11) |
 | 29 | (P4b) 서비스 Application이 infra 저장소 전체(`[0]`)를 원본으로 써서, hook이 실패한 상태에서 관리자가 **문서만 push해도** 새 리비전 쌍으로 자동 sync가 다시 시작됨(B3 뒤 3회, 모두 P3009, DB 변화 없음) | 시험 중 B4~B6 동안 infra push 보류·로컬 커밋, 다음 operation은 infra-apps 리비전으로 식별. Synced 상태에서는 렌더 결과가 같으면 새 operation이 생기지 않음(2026-12-17 13:41Z `decfa98` push 뒤 Synced 유지, hook 미실행 확인). 서비스 실패 대응 중에는 infra push를 미루는 것을 관리자 규칙으로 둠(CLAUDE.md 함정) ([06-3](06-3-p4b-jblog-migration-drills.md) §9-3) |
 
+| 30 | (P5) 미디어 sync를 수정 시각으로 비교하면 저장소마다 정밀도가 달라 변경 없는 재실행에도 전 파일이 history로 이동(로컬 시험) | `--size-only`(crypt는 해시 비교 불가, 객체 키 불변 전제). 내용은 수동 실행 때 `cryptcheck` ([06-4](06-4-p5-backup.md) §3-2 편차 b) |
+| 31 | (P5) 복구 키트 USB 없음 | 결정 40 변경: AES-256 dmg + Google Drive, 종이 비밀번호·Google 백업 코드는 두 맥 밖 (06-4 §3-8). verify에서 종이 비밀번호 첫 시도 실패 2회(입력 상태) → 비표시 입력 주의, 갱신 때마다 종이로 verify |
+| 32 | (P5) `tmutil addexclusion`은 볼륨 최상위에 불가, `hdiutil attach`는 macOS 27에서 deprecated 경고, `hdiutil isencrypted`는 알고리즘 미표시 | 이미지 안 폴더에 제외 표시, 경고 수용, 생성 시 AES-256 지정 (06-4 §3-8) |
+| 33 | (P5) 업로드 실패(R2 주소 오류) 시 rclone 재시도로 실패 판정까지 약 6분 | 2시간 기한 안이라 수용 (06-4 §9-14) |
+| 34 | (P5) 수동 Job이 CronJob ownerReference를 가져 CronJob 기록 한도(3/3)가 오래된 수동 Job을 자동 정리 | 시험 기록은 로그 대신 문서에 남김 |
+
 ### 20-3. 남은 일
 - ⑩ 오류 주입 나머지 (GHCR 인증 오류, 버전 비교 오류): **보류** (2026-12-10 사용자 결정). 조용한 실패는 에이전트 배포 절차의 반영 커밋·새 파드 확인(`CLAUDE.md` 7~8단계)으로 잡음. 시험은 태그 번호를 소모하므로 **실데이터 서비스 도입 전 또는 배포 워크플로 수정 시** 실시. (참고 2026-12-15: 방식 2 `deploy-mono.yml`에서는 GHCR 쓰기 거부·deploy-bot 키 오류 실환경 확인, 버전 비교 오류는 로컬 하니스로 확인 — [06-1](06-1-p3b-test-procedure.md) §8. sample(방식 1) 보류는 그대로)
 - 에이전트 kubeconfig 토큰 수동 재발급: 다음 **2027-01-09 전** (§8-4, 자동화 A안은 보류)
 - UptimeRobot 외부 감시: **보류** (2026-12-10 사용자 결정: 지금은 sample뿐. 실제 사용자가 있는 첫 서비스 공개 때 설정). 그전까지 서버는 살아 있는데 외부 접속만 안 되는 장애(터널·Cloudflare 설정·NGINX·앱)는 알림 없음 → 수용. 절차 [05 §5](05-stage6-public-exposure.md) 6번
 - `media.jsnspace.com`: 첫 미디어 서비스 때 ([04 §6](04-nas-storage.md) WAF·캐시·헤더 + 시험 ⑤⑥)
 - 미디어 정리 CronJob: 실제 미디어를 쓰는 서비스부터 (샘플은 미디어 기능 없음)
+- (P5) **분기 복원 훈련**: 다음 2027-03. 06-4 Q7-2·7-3 방식 + 키트 Drive 사본을 종이 비밀번호로 `verify`
+- (P5) **새 VM 전체 복구 훈련**(결정 43 보류): 첫 실사용자 공개 전 별도 계획. Q4-4 운영 역할 기준표와 비교
+- (P5) 기존 초기화 SQL의 `psql -v` 비밀번호 전달(owner·app·read)을 `\getenv` 방식으로 개선 (06-4 §0)
+- (P5) R2 사용량 5GB 넘으면 보고(보존 기간·쿼터 조정 또는 요금 수용). 시험 세트 11개는 수명 주기(30일)로 자연 삭제
+- (P5) R2 버킷 잠금(결정 44 보류): 실사용자 데이터 생기면 재검토
+- (P5) Time Machine을 켜게 되면 `~/.infra-secrets` 제외 여부 결정

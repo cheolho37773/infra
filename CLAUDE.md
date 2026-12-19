@@ -9,7 +9,7 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
 | 위치 | 내용 |
 |---|---|
 | `docs/README.md` | 문서 색인, 결정 기록. **작업 전 먼저 읽기** |
-| `docs/01-plan-a-…md` | 기준 설계(A안, 현재 v4.0). §20 구축 기록, §20-2 계획과 달라진 점(편차 번호), §20-3 남은 일 |
+| `docs/01-plan-a-…md` | 기준 설계(A안, 현재 v4.1). §20 구축 기록, §20-2 계획과 달라진 점(편차 번호), §20-3 남은 일 |
 | `docs/00`, `04`, `05`, `06` | 공통 보안 / NAS(Garage) / 단계 6 외부 공개(Cloudflare) / jblog·space-hub 온보딩(계획, 하위 `06-1`~`06-4`: P3b 시험·P4 온보딩·P4b migration 시험·P5 백업) |
 | `platform/` | 플랫폼 구성요소. 루트 앱은 `platform/apps/*.yaml`(ArgoCD app-of-apps, 루트 `platform`) |
 | `charts/service/` | 서비스 공통 Helm 차트. `values.schema.json`이 에이전트 값을 강제한다 |
@@ -43,6 +43,8 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
   - 값은 클립보드 → 스크립트 → 파일 → 파이프로 전달한다(`bootstrap/06-cloudflared-token.sh` 방식).
   - 값을 명령 인자에 넣지 않는다.
 - 봉인: `kubeseal --cert ../infra-apps/sealed-secrets-cert.pem --scope strict`
+- **복구 키트**(`~/u-server-kit.dmg` + Google Drive 사본, docs/06-4 §3-8): 마운트한 키트·Drive 이미지도 내용 읽기·해시 금지(사용자 실행 `bootstrap/10-recovery-kit.sh`의 숫자 출력만 본다). `~/.infra-secrets`나 서비스 `.env` 값이 바뀌면 **`write` → Drive 업로드 → 종이 비밀번호로 `verify`**를 사용자에게 요청한다(비표시 입력이라 한/영·Caps Lock 실수가 잦음).
+- 백업 비밀값은 `bootstrap/09-backup-secrets.sh`(init·clip·garage·check·seal)로만 다룬다.
 - 사용자 이메일 같은 개인정보는 외부 서비스로 보내지 않는다.
 
 ## 서버와 클러스터 접근
@@ -85,6 +87,8 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
 - 루트 앱 `platform`은 자기 자신을 관리하지 않는다. **영구 설정 변경은 `platform/argocd/root-app.yaml` 수정 + `kubectl apply`**, 일시 중지·복원은 06-2 §5의 JSON patch로 한다(UI 토글 금지: 값이 남거나 바뀜, 결정 30).
 - infra-apps PR 브랜치는 롤백도 `change/<svc>/<설명>`이어야 values-check를 통과한다.
 - `~/.infra-secrets` 값은 해시 비교에도 쓰지 않는다(자동 거부). 클러스터 Secret과 비교한다.
+- **백업 수동 실행**: CronJob이 켜진 상태에서 수동 Job을 만들지 않는다. `platform/backup/cronjob.yaml` `suspend: true` 커밋 → Active 0 → `create job --from=cronjob/backup`(시험이면 `HC_MODE=drill`, 운영 체크 오염 주의) → 끝나면 `false` 커밋. yq로 env 값 `off`·`true` 등을 넣으면 YAML 불 값이 되어 거부된다(문자열 고정).
+- 맥 기본 bash는 3.2(연관 배열 없음)·zsh 셸이다. 운영 DB에 세션을 여는 스크립트는 먼저 문법을 확인하고, 실패 시 남은 세션(`pg_sleep`·idle in transaction)을 정리한다(06-4 §9-12).
 - 서비스 Application은 infra 저장소 전체를 원본으로 쓴다. **서비스 hook이 실패한 상태에서는 1_infra push(문서만이라도)가 그 서비스 sync를 다시 일으킨다**(편차 #29). 실패 대응·시험 중에는 로컬 커밋만 하고 끝난 뒤 push한다. comms는 에이전트가 로컬 파일로 읽는다.
 
 ## 하지 않는 것
@@ -94,14 +98,15 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
 - 중첩 Claude 권한 우회 시험을 직접 실행하지 않는다.
 - 공개 중인 서비스에는 `kubectl scale`로 롤백하지 않는다. 먼저 터널 route를 내려 공개를 종료한다(docs/05 §9).
 
-## 현재 상태 (2026-12-17)
+## 현재 상태 (2026-12-19)
 
-- 단계 0~10과 단계 6을 마쳤다(A안 v4.0).
+- 단계 0~11을 모두 마쳤다(A안 v4.1).
   - 도메인 `jsnspace.com`, 원격 관리 터널 `u-server`.
   - **공개 중인 서비스는 없다.** svc-sample은 재검증용으로 남겨 두었다.
+  - **백업(단계 11, P5) 운영 중**(2026-12-19 활성화): 매일 03:00 KST `backup/backup` CronJob → R2 `u-server-backup`(rclone crypt), 감시 healthchecks `u-server backup`(일정형, Grace 20시간). 계획·기록 [06-4](docs/06-4-p5-backup.md). 복구 키트 = 맥 + AES-256 dmg Google Drive(종이 비밀번호는 두 맥 밖).
 - 남은 일: `docs/01` §20-3
-  - 백업 단계 11(P5): 실데이터 서비스 공개 전에 필요. 계획 승인·결정 38~45 확정, 보류(2026-12-17) → **재개(2026-12-18), Q0~Q8 완료(실패 주입·알림 확인), 다음 Q9 활성화**. 복구 키트는 USB 대신 암호화 dmg + Google Drive(결정 40 변경, 06-4 v0.6). 마운트한 키트·Drive 이미지도 내용 읽기·해시 금지
+  - P5 후속: 첫 예약 실행(2026-12-20 03:00) 확인, 분기 복원 훈련(2027-03), 새 VM 전체 복구 훈련(첫 실사용자 공개 전), 기존 초기화 SQL `-v` 개선
   - UptimeRobot: 첫 실사용자 서비스 공개 때
   - 에이전트 토큰 갱신: 2027-01-09 전, `bootstrap/renew-agent-kubeconfig.sh`
   - argocd egress 제한
-- 진행 중: `docs/06` jblog 온보딩. P3b 완료, **P4 완료(2026-12-17)**: P4a(2026-12-16, [06-2](docs/06-2-p4-jblog-onboarding.md) §12-4) + P4b([06-3](docs/06-3-p4b-jblog-migration-drills.md) §9, 결정 31~37, T-M9②·T-M11② 통과). svc-jblog **`v0.1.5` 실행 중**(비공개, 합성 글 1개, Synced/Healthy). jblog 다음 실제 릴리스 `v0.1.6`부터(에이전트 태그 경로). **다음 P5 백업**: 계획 [06-4](docs/06-4-p5-backup.md) Codex 5차 승인, 결정 38~45. 보류(2026-12-17) → **재개(2026-12-18)**, Q0 통과·다음 Q1(06-4 §9-4). P5 전에는 jblog 실데이터·공개 안 함.
+- 진행 중: `docs/06` jblog 온보딩. P3b·P4·**P5 완료**. svc-jblog **`v0.1.5` 실행 중**(비공개, 합성 글 1개, Synced/Healthy). jblog 다음 실제 릴리스 `v0.1.6`부터(에이전트 태그 경로). **다음 P6**(jblog 실데이터 반입·공개)은 사용자 지시 대기. 새 서비스를 백업에 연결할 때는 docs/06 §6-1.

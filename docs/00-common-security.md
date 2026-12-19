@@ -172,7 +172,7 @@ Tailscale은 iptables `ts-input` 체인에서 `-i tailscale0 -j ACCEPT`로 **tai
 | DB 비밀번호, S3 키, 터널 토큰, 앱 비밀값 | `.env` 값을 공개 인증서로 봉인한 **Sealed Secrets** (strict scope: namespace와 이름에 묶임)를 git으로 전달 |
 | CI 비밀값 | GitHub Actions secrets (deploy-bot 개인 키는 서비스 저장소에, `infra-apps`에만 설치된 App) |
 | 에이전트 GitHub 토큰 | (결정 11, v3.8) 별도 토큰 없음 — 사용자 `gh` 로그인 사용. 격리가 없어 PAT로 범위를 좁혀도 실효가 없기 때문. `infra-apps` main은 ruleset으로 관리자 계정도 직접 push 불가 |
-| **복구 키트** | 지금: `.env` 원본 + Sealed Secrets 개인 키 → 관리자 맥 `~/.infra-secrets/`, **선택: 암호화 USB 사본**. 비밀번호 관리자는 쓰지 않음. 2단계: + rclone crypt 비밀번호, R2 토큰, **USB 사본 필수** ([01 §12-3](01-plan-a-k3s-nginx-argocd.md)) |
+| **복구 키트** | `.env` 원본 + Sealed Secrets 개인 키 + (2단계, 2026-12-19 적용) rclone crypt 비밀번호·R2 토큰 → 관리자 맥 `~/.infra-secrets/` + **AES-256 dmg의 Google Drive 사본 필수**(USB 대신, 결정 40 변경). dmg 비밀번호·Google 백업 코드는 종이로 두 맥이 있는 장소 밖. 비밀번호 관리자는 쓰지 않음. 값이 바뀌면 `bootstrap/10-recovery-kit.sh write` → Drive → `verify`(종이 비밀번호로) ([01 §12-3](01-plan-a-k3s-nginx-argocd.md)) |
 
 📝 Sealed Secrets: **자동 키 갱신 끔**(`keyrenewperiod: "0"`). 키 갱신은 정기 점검 때 수동으로 **갱신 → 복구 키트에 백업 확인 → 새 공개 인증서 게시 → 새 키로 봉인** 순서로만 진행
 
@@ -200,7 +200,7 @@ Tailscale은 iptables `ts-input` 체인에서 `-i tailscale0 -j ACCEPT`로 **tai
 - [ ] unattended-upgrades, journald 제한
 - [ ] k3s 설치 옵션 + ufw k3s 규칙 + 통신 검증
 - [ ] 80/443/NodePort 미노출 검증 ([01 §5](01-plan-a-k3s-nginx-argocd.md))
-- [ ] Sealed Secrets + 키를 `~/.infra-secrets/`로 내보내기(선택: 암호화 USB) + 공개 인증서 게시
+- [ ] Sealed Secrets + 키를 `~/.infra-secrets/`로 내보내기(복구 키트에 포함) + 공개 인증서 게시
 - [ ] 모든 저장소 `.gitignore`·`.dockerignore`에 `.env*`
 - [ ] ArgoCD default project 잠금, 서비스별 AppProject + 정적 Application
 - [ ] `infra-apps` 브랜치 보호 + values-check, deploy-bot 우회 설정

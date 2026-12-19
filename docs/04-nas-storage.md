@@ -180,9 +180,9 @@ sequenceDiagram
 - `<img>`, `<video>` 태그는 CORS가 필요 없습니다. `fetch`나 canvas로 다룰 때만 추가합니다.
 - 다운로드는 **집 인터넷 업로드 대역폭**을 씁니다.
 
-## 7. 삭제와 백업 (백업은 ⏸️ 2단계)
+## 7. 삭제와 백업 (백업 ✅ 2026-12-19 적용)
 
-> 현재는 **백업을 하지 않습니다**(A안 결정 7). 아래 표의 "백업·보존·암호화·시점 복원·복구 시 재구성"은 2단계 설계로 보관만 합니다. 삭제와 고아 객체 정리는 지금도 적용합니다.
+> 미디어 백업은 **적용됨**(P5 [06-4](06-4-p5-backup.md), A안 결정 7 해소): 매일 03:00 백업 Job이 Garage 읽기 전용 키 `backup-ro`로 버킷을 읽어 R2에 올린다. 실제 구현은 아래 명령에 **`--size-only`**를 더한다(crypt는 해시 비교 불가, 객체 키 불변 전제. 06-4 §3-2 편차 b). 시점 복원은 2026-12-18 훈련 통과(06-4 §9-12). 정리 CronJob(삭제·고아)은 실제 미디어를 쓰는 서비스부터.
 
 
 | 항목 | 정책 |
@@ -201,7 +201,8 @@ for d in $(rclone lsf r2crypt:media/history/ --dirs-only | sed 's#/##' | awk -v 
   rclone copy "r2crypt:media/history/$d/app1-media" garage-restore:app1-media --ignore-existing
 done
 ```
-- 복원용 쓰기 키는 복구 작업 중에만 발급하고 끝나면 삭제합니다.
+- 복원용 쓰기 키는 복구 작업 중에만 발급하고 끝나면 삭제합니다(훈련 때 `p5-drill-rw` 생성·삭제).
+- 새 버킷을 만들면 `backup-ro`에 읽기 권한을 주고 `platform/backup/config.yaml`의 `BUCKETS`에 추가한다(docs/06 §6-1).
 
 ### 복구 시 Garage 재구성 (A안 §12-4)
 1. layout 초기화 (§3-2)
