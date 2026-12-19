@@ -63,7 +63,7 @@ notifications:
     # 배포 = 반영 성공 + 완료 작업 리비전 = 현재 비교 리비전 + backend·frontend Deployment가 바뀜 (§4-1)
     trigger.on-svc-deployed: |
       - when: >-
-          app.status.operationState != nil
+          app.status != nil and app.status.operationState != nil
           and app.status.operationState.phase == 'Succeeded'
           and app.status.sync.status == 'Synced'
           and app.status.health.status == 'Healthy'
@@ -74,11 +74,11 @@ notifications:
         oncePer: app.status.operationState.startedAt
         send: [svc-deployed]
     trigger.on-sync-failed: |
-      - when: app.status.operationState != nil and app.status.operationState.phase in ['Error', 'Failed']
+      - when: app.status != nil and app.status.operationState != nil and app.status.operationState.phase in ['Error', 'Failed']
         oncePer: app.status.operationState.startedAt
         send: [sync-failed]
     trigger.on-health-degraded: |
-      - when: app.status.health.status == 'Degraded'
+      - when: app.status != nil and app.status.health != nil and app.status.health.status == 'Degraded'   # 새 앱은 status가 잠시 없음(N3 시험)
         oncePer: app.status.sync.revision + join(app.status.sync.revisions ?? [], ',')
         send: [health-degraded]
   subscriptions:
