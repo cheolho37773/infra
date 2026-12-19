@@ -107,7 +107,7 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
   - **공개 중인 서비스는 없다.** svc-sample은 재검증용으로 남겨 두었다.
   - **백업(단계 11, P5) 운영 중**(2026-12-19 활성화): 매일 03:00 KST `backup/backup` CronJob → R2 `u-server-backup`(rclone crypt), 감시 healthchecks `u-server backup`(일정형, Grace 20시간). 계획·기록 [06-4](docs/06-4-p5-backup.md). 복구 키트 = 맥 + AES-256 dmg Google Drive(종이 비밀번호는 두 맥 밖).
 - 남은 일: `docs/01` §20-3
-  - P5 후속: 첫 예약 실행(2026-12-20 03:00) 확인, 분기 복원 훈련(2027-03), 기존 초기화 SQL `-v` 개선
+  - P5 후속: 분기 복원 훈련(2027-03), 기존 초기화 SQL `-v` 개선 (첫 예약 실행 2026-12-20 03:00 정상 확인)
   - **새 VM 전체 복구 훈련**(결정 46, P6 전 필수): 계획 [06-5](docs/06-5-full-recovery-drill.md) v0.3 Codex 승인, 구축 지시 대기. 다음 R0(도구 01b·11·12 작성·검수, R8 복원 계약 docker 사전 확인)
   - UptimeRobot: 첫 실사용자 서비스 공개 때
   - **Dozzle·배포 결과 메일**(결정 47·48) 적용 완료 [07](docs/07-logs-ui-and-deploy-notify.md): 로그 화면 `bash bootstrap/logs-ui.sh`(관리자 맥, `127.0.0.1:8888`), 배포·실패·상태 이상 메일 → `deploy@jsnspace.com`(Resend 키 `bootstrap/notify-secret.sh`). 새 서비스 연결은 docs/06 §6-1 7번
