@@ -1,0 +1,178 @@
+# 07. 로그 화면(Dozzle)과 배포 결과 메일 계획 (v0.3, 2026-12-19) — Codex 1차 반려 → v0.2 → 2차 반려(필수 1) → v0.3(§10-2) → **3차 승인**. 구축은 사용자 지시 후 N0부터
+
+근거: docs/01 §8(RBAC)·§10(NetworkPolicy)·§13(감시)·§13-1(로그)·§18(공개 저장소), docs/00 §1(개인정보), CLAUDE.md "비밀값", [06-5](06-5-full-recovery-drill.md)(전체 복구 훈련). 사용자 요청(2026-12-19): ① 서비스 로그를 바로바로 보고 싶다(Dozzle) ② 서비스가 배포되면 결과를 내 이메일로 받고 싶다. 사용자 결정: **추천안대로**(§2).
+
+관리자 명령은 `kubectl --kubeconfig ~/.kube/u-server.yaml`(아래 `k`).
+
+## 0. 목적과 범위
+
+| 포함 | 제외 |
+|---|---|
+| **A. Dozzle**: 관리자 전용 실시간 로그 화면. 서비스 namespace(`svc-jblog`, `svc-sample`)만, **권한도 그 namespace로만**, 읽기 전용, port-forward로만 접속 | 외부 공개(Cloudflare Access), 에이전트 사용, 컨테이너 셸·재시작 |
+| **B. 배포 결과 메일**: ArgoCD Notifications. **배포 = 서비스 backend·frontend Deployment가 실제로 바뀐 반영**(§4-1). 성공·반영 실패·상태 이상. 받는 주소 `deploy@jsnspace.com` 별칭 | GitHub Actions 단계 알림(워크플로 실패는 GitHub가 이미 메일), 다른 채널 |
+
+**완료 기준**
+- A ① 두 서비스 파드 로그가 실시간으로 보임 ② Dozzle SA가 다른 namespace의 파드·로그·지표를 **API로 직접** 조회하면 거부(403) ③ 셸·재시작·Secret 조회 권한 없음 ④ Dozzle 파드의 인터넷 통신 차단(양성 대조군 포함) ⑤ 클러스터 안 다른 파드에서 Dozzle 화면 접속 불가 ⑥ 관리자 브라우저에서도 외부 요청 없음(개발자 도구 Network 탭).
+- B ⑦ 시험 메일 수신 ⑧ §4-1 기대 통수 표의 모든 경우가 기대대로(성공·실패·Degraded 실제 수신, **Healthy 상태에서** 무관한 커밋·재동기화·컨트롤러 재시작 0통, Degraded 지속 중 재알림은 표대로) ⑨ 메일 본문은 허용 목록 필드만(§4-2) ⑩ 공개 저장소에 개인 메일 주소·비밀값 없음(`git grep` 0건 + gitleaks) ⑪ 복구 키트 갱신(`write` → Drive → 종이 비밀번호 `verify`).
+
+## 1. 현재 상태 (2026-12-19 확인)
+
+- 로그: kubelet 로그 회전 10Mi × 3개/컨테이너(§17 단계 2), Loki 14일(§13-1). 관리자는 Loki port-forward·`kubectl logs`, 에이전트는 log-proxy.
+- ArgoCD: `bootstrap/04-argocd.sh`가 **helm으로 직접 설치**(차트 argo-cd 10.20.6, v3.6.4, release `argocd`, revision 3), `--wait` 뒤 루트 앱 생성. ArgoCD 앱으로 관리되지 않음. `notifications.enabled: false`. 차트 키 `notifications.{enabled, secret.create, notifiers, templates, triggers, subscriptions, argocdUrl, resources}`.
+- 서비스 Application은 소스 2개(infra 전체 + infra-apps), 둘 다 `main`. `syncPolicy`는 `automated {prune, selfHeal}`만(retry 없음). `status.summary.images`는 **비어 있음**(이미지 기반 판정 불가).
+- 반영 작업 결과 `status.operationState.syncResult.resources[].message`에 리소스별 `<kind>/<name> configured|unchanged|created`가 남음(예: 2026-12-18 Q3 커밋 ③ — jblog ConfigMap `configured`, backend·frontend Deployment `unchanged`).
+- argocd namespace: 들어오는 통신만 같은 namespace로 제한, 나가는 통신 열림(편차 #19) → SMTP 가능.
+- Dozzle: `v11.6.3`(2026-12-14), `amir20/dozzle:v11.6.3@sha256:c72706ef053551396484a067536a9784a1815e80f061c7e57aecdb366932a712`(amd64·arm64), USER 없음, `--read-only --user 65532 --cap-drop ALL` 실행 확인. 기본값: 사용 통계 켜짐, 새 버전 확인 `automatic`, 인증 `none`, 셸·액션 `false`. `dozzle healthcheck` 명령은 `http://localhost:<port>/healthcheck`로 접속(`localhost`가 `::1`로 먼저 해석됨 — 바인드 주소와 맞춰야 함).
+
+## 2. 사용자 결정 (2026-12-19 추천안 확정 → 결정 47·48)
+
+| # | 결정 | 확정 |
+|---|---|---|
+| E1 | Dozzle 접속 | 관리자 맥 port-forward만(`--address 127.0.0.1`) |
+| E2 | Dozzle 범위 | 서비스 namespace만, **권한도 namespace 한정**(안 되면 중단·재설계), 셸·재시작 끔 |
+| E3 | 배포 알림 | ArgoCD Notifications |
+| E4 | 받는 주소 | `deploy@jsnspace.com` 별칭(Cloudflare Email Routing → 개인 주소, 개인 주소는 git에 없음) |
+| E5 | 보내는 서버 | 메일 발송 서비스(Resend) + jsnspace.com 발신 인증, 발송 전용 키, TLS 검증 유지 |
+
+## 3. 설계 — A. Dozzle
+
+| 위치 | 내용 |
+|---|---|
+| `platform/apps/dozzle.yaml` | ArgoCD 앱 `dozzle`(namespace `dozzle`, PSS restricted, 라벨 `notify.u-server/platform: "true"`) |
+| `platform/dozzle/deployment.yaml` | Deployment 1개, digest 고정, 비 root 65532·읽기 전용 루트·cap drop ALL·seccomp, SA `dozzle`(토큰 자동 마운트), requests 20m/64Mi·limits 256Mi, ephemeral-storage 명시 |
+| env | `DOZZLE_MODE=k8s`, `DOZZLE_NAMESPACE=svc-jblog,svc-sample`, `DOZZLE_ADDR`(루프백만 — N0에서 `127.0.0.1:8080`과 `[::1]:8080` 중 port-forward·healthcheck가 둘 다 되는 값 확정), `DOZZLE_NO_ANALYTICS=true`, `DOZZLE_RELEASE_CHECK_MODE=manual`, `DOZZLE_IMAGE_CHECK_MODE=off`, `DOZZLE_ENABLE_ACTIONS=false`, `DOZZLE_ENABLE_SHELL=false`, `DOZZLE_ENABLE_MCP=false`, `DOZZLE_DISABLE_AVATARS=true`, `DOZZLE_DISABLE_SETUP_WIZARD=true`, `DOZZLE_AUTH_PROVIDER=none` |
+| probe | readiness·liveness 모두 exec `dozzle healthcheck`(루프백 주소, 주기·실패 횟수 명시). N0에서 동작 확인, 안 되면 계획 재검수 |
+| RBAC | SA `dozzle`. **서비스 namespace마다 Role + RoleBinding**(`tenants/<svc>/rbac-dozzle.yaml`): `pods`·`pods/log` get/list/watch, apps `deployments`·`replicasets`·`statefulsets` get/list/watch, batch `jobs`·`cronjobs` get/list/watch, `metrics.k8s.io` `pods` get/list(namespace 한정 — `rbac-agent.yaml`과 같은 방식). **ClusterRole 없음**. `nodes`가 꼭 필요하면 N0에서 확인 후 `nodes` get/list만 별도 ClusterRole(노드 1개, 서비스 데이터 아님)로 재검수. `pods/exec`·`delete`·`patch`·`secrets`는 주지 않음 |
+| NetworkPolicy | `dozzle` ns default-deny(ingress·egress) + egress DNS + API 서버 `10.43.0.1:443`·`192.168.64.2:6443`. 인터넷 없음 |
+| 도구 | `bootstrap/logs-ui.sh [--kubeconfig <파일>]`: 기본 관리자 kubeconfig, 06-5 훈련 때는 훈련 kubeconfig(대상 확인 게이트: server 주소·노드 이름). `port-forward --address 127.0.0.1`, 포트 사용 중이면 중단, 종료 시 정리 |
+| 새 서비스 | docs/06 §6-1에 `rbac-dozzle.yaml`·`DOZZLE_NAMESPACE` 추가 |
+
+로그 범위: Dozzle은 Kubernetes 로그 API로 받을 수 있는 현재(·직전) 컨테이너 로그와 실시간 출력만 본다. 그 이전과 검색은 Loki.
+
+## 4. 설계 — B. 배포 결과 메일
+
+### 4-1. 배포 정의와 트리거 (기대 통수 계약)
+
+**"서비스 배포" = 서비스 앱의 반영 작업이 성공했고, 그 작업에서 `<svc>-backend` 또는 `<svc>-frontend` Deployment가 `configured`·`created`된 경우.** 이미지 태그 변경·env 변경·롤백이 여기에 들고, 문서 push·다른 서비스 변경·같은 리비전 재동기화는 들지 않는다(Deployment `unchanged`).
+
+| 트리거 | 조건(expr, N0에서 차트 렌더·`argocd admin notifications trigger run`으로 확인) | 중복 억제 `oncePer` |
+|---|---|---|
+| `on-svc-deployed` | `operationState.phase == 'Succeeded'` AND `sync.status == 'Synced'` AND `health.status == 'Healthy'` AND **`operationState.syncResult.revisions == sync.revisions`**(완료 작업의 리비전 = 현재 비교 리비전, 이전 작업의 Succeeded로 오판 방지) AND `any(syncResult.resources, kind == 'Deployment' AND name in [<svc>-backend, <svc>-frontend] AND message가 configured/created로 끝남)` | `operationState.startedAt`(작업당 1회) |
+| `on-sync-failed` | `operationState.phase in ['Error', 'Failed']` | `operationState.startedAt`(작업당 1회. autosync는 같은 리비전을 다시 시도하지 않음 — retry 없음) |
+| `on-health-degraded` | `health.status == 'Degraded'` | 현재 리비전 조합(같은 리비전에서 Degraded↔Healthy 진동은 1회만, 새 리비전에서 다시 Degraded면 새로 1회) |
+
+| 경우 | 기대 메일 |
+|---|---|
+| 서비스 새 버전(태그) 반영 성공 | 성공 1통 |
+| env만 바꾼 반영(infra-apps PR) | 성공 1통 |
+| 롤백 PR | 성공 1통 |
+| infra 문서 push(서비스 렌더 변화 없음) | 0통 |
+| 다른 서비스의 infra-apps 변경 | 0통(이 서비스 Deployment `unchanged`) |
+| 같은 리비전 수동 재동기화 | 0통 |
+| 차트 변경으로 서비스 Deployment가 바뀜(관리자) | 성공 1통(의도된 반영이므로 수용) |
+| migration hook 실패(P3009 등) | 실패 1통 |
+| 반영 성공 뒤 파드 비정상(Degraded) | Degraded 1통 |
+| **이미 Degraded인 동안** 공유 저장소에 무관한 커밋(리비전 조합이 바뀜) | 상태 이상 재알림 1통/커밋 — "아직 고장 상태" 재알림으로 **수용**(무관한 커밋 0통 계약은 Healthy 상태에 한정) |
+| 성공 작업 직후, Healthy가 되기 전에 무관한 커밋으로 다음 작업이 시작됨 | 성공 메일을 놓칠 수 있음(다음 작업이 `unchanged`로 결과를 덮어씀) → **수용**. 배포 중에는 infra push를 피하고(운영 규칙), 놓친 경우는 ArgoCD 상태로 확인. N3에서 실제 동작 기록 |
+| 알림 컨트롤러 재시작 | 0통(이력은 Application annotation `notified.notifications.argoproj.io`에 저장 — tenants 앱 selfHeal이 이 annotation을 지우지 않는지 N0·N3에서 확인, 지우면 `ignoreDifferences` 추가) |
+| **알림 최초 활성화** | 활성화 시점에 조건을 만족하는 마지막 작업에 대해 앱당 최대 1통 가능(수용, 시험 때 기록) |
+| 메일 발송 일시 실패 | 그 알림은 재전송되지 않을 수 있음(로그에 오류) → 수용, 관리자는 ArgoCD·Dozzle로 확인 |
+
+플랫폼 앱(라벨 `notify.u-server/platform: "true"`를 `platform/apps/*.yaml`에 추가): `on-sync-failed`·`on-health-degraded`만. 서비스 앱(라벨 `notify.u-server/deploy: "true"`, `tenants/<svc>/application.yaml`): 세 트리거 모두. 전역 `subscriptions`의 `selector`로 두 라벨을 구분(selector는 Application `metadata.labels`에 적용). 발송량: 하루 수 통 수준, 발송 서비스 무료 한도(구축 시점 확인) 안.
+
+### 4-2. 메일 내용 (허용 목록)
+
+제목 `[u-server] <앱 이름> 배포 완료|반영 실패|상태 이상`. 본문은 **앱 이름, 결과 종류, 완료 작업의 리비전 앞 7자리(소스별, 단일 소스 앱도 오류 없게), 바뀐 Deployment 이름, 작업 시작·종료 시각**만. `operationState.message`·리소스 메시지 원문·로그·값은 넣지 않는다. 상세는 "관리자 맥에서 `k -n argocd get app <앱>` / Dozzle로 확인" 안내 문구.
+
+### 4-3. 구성 위치와 비밀값
+
+| 위치 | 내용 |
+|---|---|
+| `platform/argocd/values.yaml` | `notifications.enabled: true`, `secret.create: false`, `argocdUrl: ""`, 자원 requests 20m/64Mi·limits 128Mi, `notifiers`(`service.email.resend`: `smtp.resend.com:465`, `username: resend`, `password: $smtp-password`, `from: u-server 배포 <deploy-bot@jsnspace.com>`, TLS 검증 유지), `templates`·`triggers`(§4-1·4-2), `subscriptions`(받는 주소 `deploy@jsnspace.com` — 별칭이라 공개 가능) |
+| `platform/apps/argocd-notify.yaml` + `platform/argocd-notify/sealed-notifications.yaml` | SealedSecret `argocd/argocd-notifications-secret`(키 `smtp-password`). helm 밖 ArgoCD 앱으로 전달 |
+| `~/.infra-secrets/argocd-notify.env` | `SMTP_PASSWORD` — 클립보드 → 스크립트 → 파일(09 방식) → strict 봉인. 끝나면 **복구 키트 갱신** |
+
+### 4-4. 설치 순서와 새 VM(06-5)
+
+- 정상 설치(N3): ① SealedSecret 앱 먼저 → Secret 생성 확인 ② 그다음 `helm upgrade`(notifications 켬).
+- 새 VM 재구성(`04-argocd.sh`가 helm `--wait` 뒤 루트 앱 생성): 컨트롤러가 Secret 없이 먼저 뜨는 구간이 생김. N0에서 `helm template`·합성 설치로 ① Secret 없이도 Deployment가 Ready가 되는지(helm `--wait` 통과) ② Secret이 나중에 생기면 재시작 없이 반영되는지 확인. 게이트: SealedSecret CRD Established → sealed-secrets 컨트롤러 Ready → `argocd-notify` 앱 Synced·Secret 존재 → notifications 컨트롤러 Ready·로그 오류 없음. 안 되면 `04-argocd.sh`를 "처음엔 notifications 끔 → 게이트 뒤 `helm upgrade`"로 고친다.
+- **06-5 훈련 중에는 알림을 끈다**(`helm … --set notifications.enabled=false`): 새 클러스터는 알림 이력이 없어 기존 상태로 메일이 다시 갈 수 있고, 훈련 중 반영 실패가 실제 알림처럼 보이기 때문. 06-5 R10에서 Secret 복호화만 확인하고, 되돌린 기존 VM에서는 알림이 그대로 동작하는지 확인.
+
+## 5. 절차
+
+### N0. 사전 확인 (읽기·로컬 시험만)
+1. Dozzle(로컬 kind 등 시험 클러스터 또는 운영 클러스터의 임시 namespace — 후자는 Codex 재확인 후): namespace 한정 Role만으로 동작하는지, `nodes` 필요 여부, 루프백 바인드 주소(`127.0.0.1`/`[::1]`)에서 port-forward·`dozzle healthcheck` 동작, 브라우저 외부 요청 여부.
+2. ArgoCD 차트 10.20.6 `helm template`: notifications Deployment·cm 렌더, `secret.create: false`일 때 Secret 참조 방식, 트리거 expr 문법(`any`, 문자열 함수), 전역 subscriptions selector, 다중·단일 소스 템플릿. 가능하면 `argocd admin notifications trigger run`으로 현재 Application 상태에 조건 평가.
+3. Resend SMTP 값·무료 한도, Cloudflare Email Routing이 기존 DNS(터널 CNAME 등)와 충돌 없는지.
+4. 결과로 §3·§4 값을 확정, 바뀌면 Codex 재검수.
+
+### N1. Dozzle 적용
+1. 커밋: `platform/apps/dozzle.yaml`, `platform/dozzle/*`, `tenants/{jblog,sample}/rbac-dozzle.yaml`. 렌더·서버 dry-run.
+2. 확인: Synced/Healthy, probe 정상, `bootstrap/logs-ui.sh` 접속 → 두 서비스 파드·실시간 로그(backend 요청 1회로 새 줄).
+3. 권한 시험: `k auth can-i --as=system:serviceaccount:dozzle:dozzle` — 서비스 ns pods/log yes, `backup`·`argocd`·`kube-system` pods·pods/log·metrics no, `pods/exec`·`delete pods`·`get secrets`(모든 ns) no. 서비스 ns 밖 목록을 UI가 보여 주지 않음.
+4. 네트워크 시험(새 연결): Dozzle 파드 → 인터넷 443 막힘(같은 시각 다른 허용 파드의 443 성공을 양성 대조군으로, DNS 해석 성공과 TCP 차단을 구분), 다른 ns 시험 파드(egress 허용된 대조 대상에 먼저 성공) → Dozzle 파드 IP:8080 실패.
+5. 브라우저 Network 탭: 외부 도메인 요청 0.
+
+### N2. 배포 메일 — 외부 준비 (사용자)
+1. Cloudflare Email Routing 켜기 → 개인 주소 목적지 등록·인증 → `deploy@jsnspace.com` 규칙.
+2. Resend 가입 → 도메인 jsnspace.com → 안내 DNS 레코드를 Cloudflare DNS에 → 인증 → 도메인 한정 발송 전용 API 키.
+3. `bootstrap/notify-secret.sh clip SMTP_PASSWORD` → `seal`(09 방식, 새 도구는 Codex 검수·합성 시험).
+
+### N3. 배포 메일 — 적용과 시험
+1. 커밋 ①: `platform/apps/argocd-notify.yaml` + SealedSecret → Secret 생성(키 이름만 확인).
+2. 실행 직전 `helm -n argocd history argocd`로 현재 revision 기록 → 커밋 ②: values(notifications) + 서비스·플랫폼 Application 라벨 → (관리자) `KUBECONFIG=~/.kube/u-server.yaml helm upgrade argocd argo/argo-cd --version 10.20.6 -n argocd -f platform/argocd/values.yaml --wait` → 컨트롤러 Ready, 로그 오류 없음. 최초 활성화 메일 수 기록.
+3. 전송 경로: 컨트롤러 파드 안 `argocd admin notifications template notify <템플릿> svc-sample --recipient <N0에서 확인한 표기>` → 수신.
+4. **트리거 시험**(§4-1 표): ① sample 이미지 롤백 PR(`change/sample/…` 브랜치, 기존 이미지 v0.5.0 ↔ v0.6.0) → 성공 1통, 되돌리기 → 1통 ② infra 문서 push → 0통 ③ 같은 리비전 수동 sync → 0통 ④ 알림 컨트롤러 재시작 → 0통 ④-2 배포 직후(Healthy 전) infra 문서 push → 성공 메일 수신 여부 기록(놓쳐도 수용 범위) ④-3 Degraded 유지 중 infra 문서 push → 재알림 1통 ⑤ 반영 실패: 라벨을 단 임시 Application(격리된 시험 ns, `CreateNamespace` 없이 없는 ns에 리소스 → apply 실패로 작업 `Failed`) → 실패 1통, 비교 오류(없는 경로)는 별도로 0통 확인 ⑥ Degraded: 임시 앱에 `progressDeadlineSeconds` 짧은 Deployment + 없는 이미지 → Degraded 1통 ⑦ 플랫폼 앱(단일 소스)도 템플릿 오류 없이 렌더(⑤를 플랫폼 라벨로) ⑧ 메일 본문이 허용 목록 필드만인지 사용자 확인. 임시 앱·ns 삭제.
+5. `git grep -n '<개인 메일 도메인 일부>'` 0건(사용자가 검색어 제공, Claude는 개인 주소를 알지 못함), gitleaks.
+6. 복구 키트 갱신: 사용자 `write` → Drive → 종이 비밀번호 `verify`.
+
+### N4. 마무리
+문서: docs/01 §8(dozzle SA)·§10(dozzle NetworkPolicy)·§13·§13-1(Dozzle·배포 알림)·§20(편차)·§20-3(argocd egress 제한 시 SMTP 465 허용), docs/06 §6-1(rbac-dozzle·라벨·`DOZZLE_NAMESPACE`), 06-5(훈련 중 알림 끔, Dozzle 도구 `--kubeconfig`), docs/README 결정 47·48, CLAUDE.md(사용법 한 줄, 키트 갱신 대상에 argocd-notify.env). 새 최상위 폴더 없음 → 에이전트 deny 목록 변경 없음.
+
+## 6. 중단 규칙과 되돌리기
+
+| 상황 | 조치 |
+|---|---|
+| Dozzle이 namespace 한정 권한으로 동작 안 함 | **구축 중단** → 설계 재검토·Codex 재검수(ClusterRole로 넓히지 않음) |
+| Dozzle 문제 | 앱 제거: 06-4 §5 방식(autosync 중지 → `platform/apps/dozzle.yaml` 삭제 커밋 → 앱·ns 수동 삭제 → 루트 복원), `tenants/*/rbac-dozzle.yaml` 삭제 |
+| 알림 폭주·오작동 | `helm upgrade … --set notifications.enabled=false` 즉시 → 원인 수정 → 재시험 |
+| helm upgrade 실패 | N3-2에서 기록한 revision으로 `helm rollback` → ArgoCD 앱 전부 Synced 확인 |
+
+## 7. 위험과 수용
+
+| 위험 | 대응 |
+|---|---|
+| 로그에 실사용자 개인정보(P6 이후) | 관리자 port-forward만, 권한 namespace 한정, 외부 통신 차단, Dozzle은 로그를 저장하지 않음 |
+| Dozzle 취약점 | 루프백 바인드 + ingress 차단 + 읽기 전용 namespace 권한, digest 고정·정기 갱신 |
+| 메일이 외부 서비스(Resend·Cloudflare)를 거침 | 허용 목록 필드만(§4-2) |
+| 발송 키 유출 | 도메인 한정 발송 전용, 폐기·재봉인 |
+| 알림 누락(발송 실패 무재전송, 맥 잠자기) | 수용. ArgoCD 상태·Dozzle이 기준 |
+| argocd egress 제한(§20-3) 때 메일 끊김 | 그 계획에 SMTP 465 허용 포함(§20-3에 기록) |
+
+## 8. Codex 검수 요청 항목
+1. 1차 필수 7·권장 반영(§10)의 충분성.
+2. §4-1 배포 정의(Deployment `configured`)와 기대 통수 계약이 다중 소스·공유 main에서 성립하는지.
+3. N0에서 확인할 것들이 빠짐없는지(특히 Dozzle namespace 한정 동작, notifications Secret 부재 구간).
+
+## 9. 진행 기록
+- 2026-12-19: 사용자 요청·검토(가능) → 추천안 확정(결정 47·48) → v0.1 → Codex 1차 반려(필수 7) → v0.2 → 2차 반려(필수 1) → v0.3 → 3차 승인. 확인: `status.summary.images` 비어 있음(이미지 기반 판정 불가) → `syncResult.resources` Deployment `configured`로 배포 판정, `dozzle healthcheck`는 `localhost` 사용(루프백 주소 N0 확정).
+
+## 10-2. Codex 2차 반영표 (반려 → v0.3)
+
+| # | 분류 | 지적 | 반영 |
+|---|---|---|---|
+| 1 | 필수 | Degraded `oncePer`(리비전 조합)가 공유 main 무관한 커밋 0통 계약과 충돌 | 재알림으로 명시 수용, 기대 통수 표 행 추가, 완료 기준 ⑧을 Healthy 상태로 한정, N3-4 ④-3 시험 |
+| 권장 | — | 성공 직후 Healthy 전 무관한 커밋으로 성공 메일 누락 가능 | 수용 행 추가(배포 중 infra push 피하기), N3-4 ④-2 시험·기록 |
+
+## 10. Codex 1차 반영표 (반려 → v0.2)
+
+| # | 분류 | 지적 | 반영 |
+|---|---|---|---|
+| 1 | 필수 | 실패 시 ClusterRole 대체안은 namespace 경계 위반, metrics ClusterRole도 넓음 | 권한은 서비스 ns Role만(metrics 포함), ClusterRole 없음, 안 되면 중단·재검수, API 직접 거부 시험(N1-3) |
+| 2 | 필수 | 성공 조건·`oncePer` 미확정, 이전 Succeeded 오판, 공유 main의 무관한 커밋 | 배포 = backend·frontend Deployment `configured`(§4-1), 작업 리비전 = 현재 리비전 조건, `oncePer` 작업 시작 시각, 기대 통수 표 |
+| 3 | 필수 | 플랫폼 구독 selector 미정, 실패·Degraded 억제 기준 | 플랫폼·서비스 라벨 분리, 트리거별 `oncePer`, 최초 활성화·발송 실패 정책 |
+| 4 | 필수 | 작업 메시지를 외부 메일로, 이미지 태그 출처 불명 | 허용 목록 필드만(§4-2), 메시지·로그 제외, 이미지 태그 대신 바뀐 Deployment 이름 |
+| 5 | 필수 | 새 VM에서 Secret 부재 구간·CRD 순서 | §4-4 게이트·N0 합성 확인, 안 되면 04 수정, 06-5 훈련 중 알림 끔 |
+| 6 | 필수 | 없는 경로는 Sync 실패가 아님, 중복·복구 시험 부족 | N3-4 ①~⑧(apply 실패 주입·비교 오류 구분·무관한 커밋·재동기화·재시작·Degraded·단일 소스) |
+| 7 | 필수 | 키트 갱신·06-5 충돌·도구 kubeconfig | 완료 기준 ⑪·N3-6, §4-4 훈련 중 알림 끔, `logs-ui.sh --kubeconfig` + 대상 게이트 |
+| 권장 | — | port-forward `--address`, 양성 대조군, 브라우저 외부 요청, probe, 로그 범위 문구, helm revision 기록, TLS | §3 도구·N1-4·N1-5·probe 확정·§3 로그 범위·N3-2·§4-3 |

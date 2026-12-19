@@ -13,6 +13,7 @@
 | [05-stage6-public-exposure.md](05-stage6-public-exposure.md) | 단계 6: 외부 공개 (Cloudflare Tunnel, `jsnspace.com`) | ✅ 구축 완료 (sample로 검증 후 공개 종료, 현재 공개 서비스 없음). UptimeRobot 보류 |
 | [06-onboarding-jblog-space-hub.md](06-onboarding-jblog-space-hub.md) | **jblog·space-hub 온보딩** (배포 방식 2: 한 저장소형, 차트 관리자 고정값 C1~C8, 앱 작업, 시험) | 🔨 Codex 2차 조건부 승인 → 조건 반영, 구축 중 |
 | [06-5-full-recovery-drill.md](06-5-full-recovery-drill.md) | **새 VM 전체 복구 훈련** (기존 VM 정지 → 같은 사양 새 VM에 git·R2·Drive 키트만으로 재구성 → 되돌림, 결정 46) | ✅ v0.3 Codex 승인, 구축 지시 대기 |
+| [07-logs-ui-and-deploy-notify.md](07-logs-ui-and-deploy-notify.md) | **Dozzle 로그 화면 + 배포 결과 메일** (결정 47·48) | ✅ v0.3 Codex 승인, 구축 지시 대기 |
 | [comms/](comms/README.md) | **관리자 ↔ 서비스 에이전트 소통** (서비스별 파일, 에이전트는 자기 파일만 수정) | 운영 중 |
 | [04-nas-storage.md](04-nas-storage.md) | NAS = 서비스별 미디어 저장소 (Garage) v3.3 | ✅ v3.3 Codex 승인 |
 | [02-plan-b-k3s-traefik-actions.md](02-plan-b-k3s-traefik-actions.md) | B안 (참고용, 미선택) | v1, 갱신하지 않음 |
@@ -82,6 +83,7 @@
 | 2026-12-18 | **결정 40 변경**(사용자: USB 없음 → Google Drive 선택): 복구 키트를 **AES-256 암호화 dmg + Google Drive**로. 맥 없이 열 수 있도록 이미지 비밀번호·Google 백업 코드는 종이로 맥 밖 보관, 제작/재난 두 검증 모드, Drive에서 내려받은 이미지로 맥 단독 복호화(06-4 v0.6 §3-8·§8-5, Codex 6·7차 반려 → 8차 승인). docs/00·01의 USB 문구는 Q9-3에서 갱신 |
 | 2026-12-19 | **P5 백업 단계 11 완료**([06-4](06-4-p5-backup.md) §9): Q2 비밀값(09 스크립트) → Q3 차트 `backupRole`(렌더 차이 0 → postgres 재시작) → Q4 `<db>_backup`(비노출 검증) → Q5 백업 앱 정지 설치(Codex 2차 승인, 네트워크 16/16, 덤프 동등성) → Q6 수동 실행 → Q7 복원 훈련(DB 전체 diff 0·미디어 과거 시점·키트 Drive 사본 맥 단독 복호화) → Q8 실패 주입 7종·알림 메일 → **Q9 활성화**(매일 03:00 KST, 첫 운영 실행 Complete, 운영 체크 up). 결정 7 해소. docs/01 v4.1(§12·§13·§17·§20, 편차 #30~#34) |
 | 2026-12-19 | **결정 46**(사용자: 추천안): 새 VM **전체 복구 훈련을 jblog 공개(P6) 전에 실시**(결정 43 변경). 서버 맥(RAM 16GB)에서 기존 VM 정지 → 같은 사양 새 VM에 git·R2·Drive 키트만으로 재구성 → 기존 VM으로 되돌림. 계획 [06-5](06-5-full-recovery-drill.md)(Codex 1차 반려 → 2차 승인). 검토 중 docs/01 오류·누락 정정(v4.2: 복구 모드 렌더, bootstrap 밖 단계, 편차 #35). 호스트 맥 잠자기(결정 12)는 P6 계획에서 결정 |
+| 2026-12-19 | **결정 47·48**(사용자: 추천안): ① **Dozzle** 관리자 실시간 로그 화면(k8s 모드, 서비스 ns 한정 권한, 셸·재시작·외부 통신 끔, port-forward만) ② **배포 결과 메일**(ArgoCD Notifications, 배포 = backend·frontend Deployment `configured`, `deploy@jsnspace.com` 별칭, Resend). 계획 [07](07-logs-ui-and-deploy-notify.md)(Codex 1·2차 반려 → 3차 승인). 06-5 훈련 중에는 알림 끔 |
 | 2026-12-16 | jblog **P4a 완료**([06-2](06-2-p4-jblog-onboarding.md) §12-4): 설정 병합 PR #199(`dev` `1163536`) 관리자 확인(deny 2개만 추가, 플랫폼 값 표 일치), 에이전트 연결 확인 [jblog-13] 통과. 다음 P4b(T-M9②·T-M11②, 별도 계획) → P5 백업. 공개 서비스는 여전히 없음 |
 | 2026-12-16 | P4 S11 **가이드 방식 2 반영**(사용자 결정: 서비스별 값은 서비스 `CLAUDE.md` "플랫폼 값" 표로, Codex 4차 승인): `agent/DEPLOY-GUIDE.md`·`CLAUDE.service.md` 갱신, jblog에 설정 병합 요청 [A-13](settings deny 2개 추가, `CLAUDE.md` 편집·`~/.claude` 메모리는 jblog 절차대로 허용) |
 | 2026-12-16 | **결정 30**(사용자 A안, Codex 2차 승인): 루트 앱 `platform` live `prune: true` → Git 값 `false`로 정렬, 편차 #27 해소. jblog P4 T-J8 `jblog_read` 확인 통과 |
