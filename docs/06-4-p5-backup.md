@@ -561,3 +561,4 @@ USB가 없어 **AES-256 암호화 디스크 이미지(`.dmg`)를 Google Drive에
 - **9-4**: 새 최상위 폴더 없음(`platform/backup`, `bootstrap/09·10` 모두 기존 폴더) → 에이전트 deny 목록 변경 없음.
 - **완료 기준**: ① 예약 실행 성공(놓친 03:00 예약분이 활성화 즉시 실행·Complete·성공 ping) — **정시 03:00 예약 실행은 2026-12-20 확인 예정** ② 복원 훈련 통과(§9-12·9-13) ③ 실패 주입 7종(§9-14) ④ 키트(종이 비밀번호 verify) ⑤ 문서 갱신 → **P5 완료**.
 - 다음: 2026-12-20 03:00 KST 예약 실행 확인(Job Complete, 운영 체크 기록) → 기록. 이후 docs/06 P6(jblog 실데이터·공개)은 사용자 지시 대기.
+- **jblog 조건 확인**(comms [A-25] → [jblog-22], 2026-12-19): jblog `dev` `1e231b3` 기준 (a) 객체는 migration(owner)만 생성, `public`만 (b) RLS·large object 없음 (c) migration에 GRANT·REVOKE·기본 권한·OWNER 없음 (d) 미디어 키는 업로드마다 `randomUUID()`, 쓰기 경로 1곳·덮어쓰기·재처리 없음(향후 긴급 교체도 새 UUID) (e) 03:00 KST 전후 배포 회피 → **백업 전제(§3-2·§3-3) 충족**. 제안된 PutObject `If-None-Match`는 UUID v4라 불필요로 보고 보류.

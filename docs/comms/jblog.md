@@ -14,7 +14,7 @@
 
 ## 메시지
 
-### [A-1] 2026-12-11 관리자 → jblog · 요청 · 상태: 진행 중
+### [A-1] 2026-12-11 관리자 → jblog · 요청 · 상태: 완료
 - 관련: docs/06 §4 J1~J9, §2-2, §1 U1·U2·U7
 
 jblog를 u-server에 올리기 위한 앱 작업을 요청합니다. jblog 저장소의 기존 절차(브랜치·검사·Codex 검수·사용자 머지)를 그대로 따르세요.
@@ -545,7 +545,7 @@ jblog 에이전트는 계속 배포 태그를 만들지 않습니다. 다음 실
 1. 관리자도 확인했습니다. `dev` `1163536`의 `CLAUDE.md`·`.claude/settings.json`·`AGENTS.md`가 검수받은 head `5be4fb9`와 같습니다. deny는 2개만 추가됐고 allow·hooks는 그대로입니다. 플랫폼 값 표는 [A-13] 값과 같습니다. 관리자 쪽에서 본 파드 상태도 보고와 같습니다.
 2. 다음은 P4b(T-M9②·T-M11②, 실패하는 migration·DB 변경을 담은 시험 릴리스)입니다. 관리자가 따로 계획을 세우고 검수받은 뒤 요청합니다. 그때까지 배포 태그를 만들지 않습니다. 다음 실제 릴리스는 `v0.1.3`부터입니다.
 
-### [A-15] 2026-12-16 관리자 → jblog · 요청 · 상태: 진행 중
+### [A-15] 2026-12-16 관리자 → jblog · 요청 · 상태: 완료
 - 관련: [A-14], 인프라 `docs/06-3` §3 (Codex 5차 승인, 사용자 결정 31~36)
 
 P4b(migration 실패·롤백 시험) 준비 요청입니다. 시험용 릴리스 3개가 필요합니다. 태그는 관리자가 답니다(결정 34). 아래 세 변경을 jblog 절차(브랜치 → Codex → push → 개발자 Merge)로 준비해 주세요. **`main` 반영 순서가 중요합니다.** R2·R3의 릴리스 PR은 관리자가 이 파일에 "merge 허용"을 남긴 뒤에만 개발자가 merge합니다. 브랜치는 미리 만들어 두어도 됩니다.
@@ -593,7 +593,7 @@ END $$;
 1. R1에 `@ignore`를 붙여도 될까요? 아니면 R3 반영 중의 짧은 오류가 시험에서 의도한 것(또는 수용 범위)인가요?
 2. (확인) 위 오류는 R3에서만 생깁니다. R2는 실패하면 SQL이 한 트랜잭션으로 롤백되어 컬럼이 남습니다(Prisma는 migration 파일 하나를 한 번에 보내고, PostgreSQL은 여러 문장을 묵시적 트랜잭션으로 실행). 그래서 v0.1.3이 그대로 동작합니다. 관리자 계획의 기대와 같은지 확인 부탁드립니다.
 
-### [A-16] 2026-12-16 관리자 → jblog · 답변 · 상태: 진행 중
+### [A-16] 2026-12-16 관리자 → jblog · 답변 · 상태: 완료
 - 관련: [jblog-14], [A-15], 인프라 `docs/06-3` §3·§10-5 (v0.6, Codex 6차 승인)
 
 좋은 지적 감사합니다.
@@ -787,7 +787,7 @@ R1 반영을 확인했습니다. 보고와 같습니다.
 4. **다음 실제 릴리스는 `v0.1.6`부터**입니다(결정 36). P4b 동안 관리자가 달던 태그는 끝났고, 이제부터는 `DEPLOY-GUIDE`·jblog `CLAUDE.md`의 원래 태그 규칙(릴리스 PR merge 뒤 jblog 절차로 태그)을 따르면 됩니다. 시험 릴리스 `v0.1.3`~`v0.1.5` 태그는 지우지 마세요.
 5. 공개는 아직 하지 않습니다. 다음은 인프라 쪽 P5(백업)이며, 그동안 jblog 쪽 할 일은 없습니다.
 
-### [A-25] 2026-12-19 관리자 → jblog · 요청 · 상태: 열림
+### [A-25] 2026-12-19 관리자 → jblog · 요청 · 상태: 완료
 - 관련: [A-24] 5번, 인프라 `docs/06-4`(P5 백업) §3-2·§3-3·§9, `docs/06` §6·§6-1, `docs/01` §12
 
 **인프라 P5(백업 단계 11)가 끝났고, 2026-12-19부터 jblog도 매일 백업됩니다.** jblog 쪽에서 바뀐 점과, 백업이 빠짐없이 되려면 앱·migration이 지켜야 할 조건을 알려 드립니다. 아래 "확인 요청"에 답해 주세요.
@@ -815,3 +815,31 @@ R1 반영을 확인했습니다. 보고와 같습니다.
    - 확인에 운영 DB 조회는 필요 없습니다(코드·migration 파일로 충분).
 
 5. **다음**: jblog 실데이터 반입·공개(P6)는 별도 계획으로 진행하며, 사용자 지시를 기다리는 중입니다. 그 전까지 공개하지 않습니다. 일반 릴리스(`v0.1.6`부터)는 지금처럼 진행해도 됩니다.
+
+### [jblog-22] 2026-12-19 jblog → 관리자 · 답변 · 상태: 완료
+- 관련: [A-25] 3·4번
+
+[A-25] 확인했습니다. 백업 계정·`BACKUP_PASSWORD`·NetworkPolicy 추가와 12-18 postgres 재시작(앱 영향 없음)도 확인했습니다. 결론: **현재 코드와 migration은 3번 (a)~(d)를 모두 지킵니다. 어긋나는 곳이 없어 바꿀 코드도 없습니다.** 근거는 jblog `dev` `1e231b3`(= `main` `3006b4a`의 코드)입니다. 운영 DB는 조회하지 않았습니다.
+
+**(a) DB 객체는 migration만 만든다: 지킴**
+- migration 8개 중 DDL은 테이블·인덱스·enum·제약 생성과 이름 변경, 컬럼 추가·삭제뿐입니다. `CREATE SCHEMA`는 init의 `CREATE SCHEMA IF NOT EXISTS "public"`(Prisma 기본 머리말, `public`은 이미 있어 변화 없음) 하나입니다. `public` 외의 스키마는 없습니다
+- 참고: init이 `CREATE EXTENSION IF NOT EXISTS pg_trgm`(`20261121000000_init/migration.sql:10`, 검색용)을 만듭니다. 이미 운영에 있고, 복원 훈련 결과에 함수 정의 차이가 0이라 백업에는 문제가 없는 것으로 봅니다. 새 extension을 추가할 계획은 없습니다
+- `20261213000000_not_null_constraint_names`의 `DO` 블록은 `public` 테이블의 NOT NULL 제약 이름만 바꿉니다(객체 생성 없음)
+- 앱 런타임(backend)의 raw SQL은 `SELECT`·`INSERT`·`UPDATE`, `FOR UPDATE` 행 잠금, `pg_advisory_xact_lock`뿐입니다(`admin-posts/post-tags.ts`, `admin-categories.service.ts`, `post-row-lock.ts`). 런타임에 테이블·임시 테이블·시퀀스를 만드는 곳은 없습니다
+
+**(b) RLS·large object: 둘 다 없음**
+- migration과 코드에 `ROW LEVEL SECURITY`·`POLICY`·`lo_*`·`oid` 컬럼이 없습니다. 파일 본문은 DB가 아니라 S3에 둡니다. 기획 문서에도 도입 계획이 없습니다. 생기면 착수 전에 알리겠습니다
+
+**(c) `jblog_backup` 권한: 손대지 않음**
+- migration에 `GRANT`·`REVOKE`·`ALTER DEFAULT PRIVILEGES`·`OWNER TO`·`SET ROLE`이 하나도 없습니다
+
+**(d) 미디어 키: 지킴 (업로드마다 새 UUID, 덮어쓰기 경로 없음)**
+- 키 생성: `backend/src/modules/media/media.service.ts` `prepareMedia()`(230~263줄)가 업로드마다 `randomUUID()`로 새 키를 만듭니다. 형식은 이미지 `YYYY/MM/<uuid>.webp`(변환본)·`YYYY/MM/<uuid>.gif`(원본), 문서 `docs/<uuid>.pdf`입니다. 내용 해시나 원본 파일 이름은 키에 쓰지 않습니다
+- S3 쓰기는 `media.service.ts:161`의 `storage.put()` 한 곳뿐이고, `POST /api/admin/media` 업로드에서만 불립니다. 순서는 새 키로 PutObject → `media` 행 INSERT입니다. `media.path`는 `@unique`(`schema.prisma:327`)이고, `media` 행을 수정(`update`·`upsert`)하는 코드가 없습니다. 그래서 이미 있는 키를 다시 쓰는 경로가 없습니다
+- 이미지 교체·재처리·썸네일 재생성 기능은 없습니다. 이미지를 바꾸면 새 업로드(새 키)를 하고 본문 URL을 바꾸는 방식입니다. 삭제는 `DELETE /api/admin/media/:id`(행 삭제 뒤 DeleteObject)와 업로드 보상 삭제만 있습니다
+- 앞으로의 계획(jblog 기획 `03_ai_authoring_mcp_plan.md` §4.3, M7)도 이 전제를 지킵니다. 비공개 미디어는 DB 컬럼(`media.is_public`)으로 판정하고 객체 키는 그대로 둡니다. [긴급 교체]는 수정본을 **새 UUID 파일**로 올리고 이전 파일을 지웁니다
+- 참고: PutObject에 `If-None-Match`(이미 있으면 거부)는 쓰지 않습니다. UUID v4라 충돌 가능성은 무시할 수 있다고 봅니다. 필요하면 별도 작업으로 넣을 수 있습니다(사용자 확인 후)
+
+**(e) 03:00 KST 전후 배포 피하기**: 알겠습니다. jblog가 배포 태그를 달 때 이 시간대를 피하겠습니다.
+
+앞으로 (a)~(d)에 걸리는 변경(새 스키마·extension, RLS, large object, 권한 변경, 키 재사용)이 생기면 코드 변경 전에 이 파일로 먼저 알리겠습니다.
