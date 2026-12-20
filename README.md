@@ -103,6 +103,7 @@ sequenceDiagram
 | 감시 | 서버 생존 heartbeat, 디스크 사용량, 백업 성공 여부를 외부 서비스로 감시 |
 | 백업 | 매일 DB 덤프 + 미디어를 암호화해 클라우드에 보관, 복원 훈련으로 검증 |
 | 롤백 | `infra-apps`에서 버전 커밋을 revert → ArgoCD가 이전 이미지로 되돌림 |
+| 재해 복구 | 서버가 통째로 사라져도 git 저장소 + 암호화 백업 + 별도 보관한 복구 키트만으로 새 서버를 다시 세우는 절차와 도구. 실서비스 공개 전에 전체 복구 훈련으로 검증 |
 
 ## 디렉터리 구조
 
@@ -112,7 +113,7 @@ sequenceDiagram
 | `platform/<구성요소>/` | 구성요소별 매니페스트·Helm 값 (argocd, nginx-ingress, cloudflared, storage, logging, backup, dozzle 등) |
 | `charts/service/` | 서비스 공통 Helm 차트. `values.schema.json`이 허용 값을 강제 |
 | `tenants/<svc>/` | 서비스 온보딩: Application(관리자 고정값), AppProject, RBAC, NetworkPolicy, 봉인된 DB 비밀값 |
-| `bootstrap/` | OS·k3s·ArgoCD 설치와 운영 보조 스크립트 |
+| `bootstrap/` | OS·k3s·ArgoCD 설치, 새 서버 재구성(복구)용 도구, 운영 보조 스크립트 |
 | `agent/` | 서비스 에이전트(AI 코딩 도구)용 작업 규칙과 배포 가이드 템플릿 |
 | `docs/` | 설계·구축 기록·결정 기록 ([docs/README.md](docs/README.md)부터) |
 
