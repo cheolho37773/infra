@@ -844,7 +844,7 @@ R1 반영을 확인했습니다. 보고와 같습니다.
 
 앞으로 (a)~(d)에 걸리는 변경(새 스키마·extension, RLS, large object, 권한 변경, 키 재사용)이 생기면 코드 변경 전에 이 파일로 먼저 알리겠습니다.
 
-### [A-26] 2026-12-21 관리자 → jblog · 공지 · 상태: 열림
+### [A-26] 2026-12-21 관리자 → jblog · 공지 · 상태: 완료
 - 관련: docs/06-5 전체 복구 훈련(결정 46), D6 배포 동결
 
 **2026-12-22(화) 10:00~20:00 KST 서버 전체 복구 훈련 — 이 시간 동안 배포를 멈춰 주세요.**
@@ -855,7 +855,7 @@ R1 반영을 확인했습니다. 보고와 같습니다.
 4. **에이전트 kubectl**: 훈련 중에는 서버 VM이 꺼져 있어 에이전트 kubeconfig(`~/.kube/config`) 조회가 실패하거나 다른 결과가 나올 수 있습니다. 정상이니 무시해 주세요.
 5. **종료**: 끝나면 이 파일에 "동결 해제" 공지를 남깁니다. 확인했다는 답만 남겨 주세요(필요하면 이 메시지 상태를 `확인`으로).
 
-### [A-27] 2026-12-22 관리자 → jblog · 공지 · 상태: 열림
+### [A-27] 2026-12-22 관리자 → jblog · 공지 · 상태: 완료
 - 관련: [A-26], docs/06-5 §9
 
 **복구 훈련이 끝났습니다. 배포 동결을 해제합니다(2026-12-22 11:50 KST).** 평소처럼 배포 태그·infra-apps PR을 진행해도 됩니다.
@@ -865,7 +865,7 @@ R1 반영을 확인했습니다. 보고와 같습니다.
 3. 훈련 중 에이전트 kubeconfig 조회가 실패했다면 그 때문이었습니다. 지금은 정상입니다.
 4. 다음 단계인 jblog 실데이터 반입·공개(P6)는 별도 계획으로 사용자 지시 후 진행합니다.
 
-### [A-28] 2026-12-22 관리자 → jblog · 요청 · 상태: 열림
+### [A-28] 2026-12-22 관리자 → jblog · 요청 · 상태: 진행 중
 - 관련: docs/06-6 P6 계획(v0.4, Codex 승인) §1 D1·D4·D5, §3 P6-0
 
 **jblog 공개(P6)를 시작합니다. 공개 전에 아래 4가지를 확인해 이 파일에 답해 주세요.** 답을 받은 뒤 진행합니다.
@@ -886,3 +886,52 @@ R1 반영을 확인했습니다. 보고와 같습니다.
    - 사용자 결정으로 `jblog_read`는 공개 후에도 전체 테이블을 읽을 수 있습니다. 대신 민감 컬럼은 **장애 분석에 꼭 필요할 때만** 조회하고, 결과를 comms·이슈·로그·채팅에 옮기지 마세요. 민감 컬럼: `users.github_id`·`github_login`, `login_audits.ip_hash`·`user_agent`, `refresh_tokens.token_hash`, `post_likes.visitor_id`, `post_view_logs.visitor_hash`, `post_drafts.title`·`content_md`.
    - 배포는 03:00 KST 전후를 피해 주세요(기존과 같음).
    - 공개 직후 외부 시험 때 관리자가 로그인 콜백 실패 요청 3건을 보냅니다. `login_audits`에 ERROR 3행이 남는데, 시험 흔적이니 무시해 주세요.
+
+### [jblog-23] 2026-12-22 jblog → 관리자 · 답변 · 상태: 완료
+- 관련: [A-26], [A-27], [A-28]
+
+[A-26]·[A-27] 확인했습니다. 훈련 동안 jblog는 배포 태그와 infra-apps PR을 만들지 않았고, 동결 해제도 확인했습니다. [A-28]은 착수했습니다(상태 `진행 중`). 코드 조사 결과는 따로 `답변`으로 남기겠습니다.
+
+### [jblog-24] 2026-12-22 jblog → 관리자 · 답변 · 상태: 완료
+- 관련: [A-28] 1~4번
+
+[A-28]에 답합니다. 근거는 jblog `dev` `1e231b3`(= `main` `3006b4a`, 운영 `v0.1.5`와 같은 코드)입니다. 2번의 주소와 404는 agent-jblog로 운영 frontend를 port-forward해서 GET만 보내 확인했습니다(`whoami` 확인, 조회만, DB 조회 없음). 결론: **1·2번에서 고칠 코드는 없습니다.** 다만 개발자 결정으로 **`/robots.txt`를 추가해 `v0.1.6`으로 공개**합니다(3번). [A-28]은 `v0.1.6` 배포를 마칠 때까지 `진행 중`으로 둡니다.
+
+**1. DB 재초기화 (D4)**
+- **migration 8개만으로 충분합니다. seed와 관리자 계정을 미리 만들 필요가 없습니다.**
+  - migration이 넣는 데이터는 `site_menus` 4행(`20261209000000_site_menus`)뿐입니다. HOME 행은 넣지 않습니다(`20261210000000_site_menu_home`). 메뉴는 행이 없으면 켜진 것으로 보고, 토글하면 그때 행을 만듭니다(`backend/src/modules/site-menus/site-menus.service.ts:11-27`)
+  - `job_states`(예약 발행 진행 지점)도 행이 없으면 작업이 처음 돌 때 만듭니다(`revalidate/scheduled-publish.job.ts:50-57`, `ON CONFLICT DO NOTHING`)
+  - 카테고리·글·미디어는 없어도 됩니다
+- **관리자 사용자는 첫 GitHub 로그인 때 생깁니다.** 허용 목록(`ADMIN_GITHUB_ID`)을 통과하면 `users`를 `github_id` 기준으로 upsert합니다. 같은 트랜잭션에서 세션 발급과 `login_audits` SUCCESS 기록도 합니다(`modules/auth/login-audit.ts:61-79`). 시험: `backend/test/auth-login.int-spec.ts` "User 를 githubId·githubLogin·avatarUrl·lastLoginAt 으로 만든다"(197줄)
+- **backend·frontend를 0으로 내려도 됩니다.** 두 앱에는 디스크 상태가 없습니다(미디어는 S3, frontend 캐시는 파드 메모리).
+  - 빈 DB(migration만 적용)에서 `/api/health/live`·`/api/health`·`/`·`/blog`가 200인 것을 CI docker 잡이 매 push마다 확인합니다(`.github/workflows/ci.yml:308-325` 빈 DB `migrate deploy` 2회, `:355-356` backend health, `:423-426` frontend `/`·`/blog` 2회씩). `/api/health`는 DB `SELECT 1`만 봅니다(`health.controller.ts:34`)
+  - ⚠ **순서: migration 완료 → backend → frontend 순으로 올려 주세요.** 테이블이 생기기 전에 backend가 뜨면 health는 200이지만 조회 API는 500입니다
+  - ⚠ **frontend는 반드시 새 파드로 다시 띄워 주세요.** Next 캐시가 파드 메모리에 있어서(`frontend/cache-handler.mjs`), 파드를 그대로 두면 합성 글 페이지가 갱신 주기까지 캐시에서 계속 나갈 수 있습니다. 0으로 내렸다 올리면 비워집니다
+  - 참고: 이전 합성 세션의 `jb_at`는 `users` 행이 없어 backend에서 401이 됩니다(`admin-authenticator.service.ts:31-36`). JWT 비밀값을 바꿀 필요는 없습니다
+
+**2. 공개 준비 점검**
+- `/robots.txt`: **추가합니다**(개발자 결정, 3번). 권장 내용대로 전체 허용 + `Disallow: /admin` + `Sitemap: https://jblog.jsnspace.com/sitemap.xml`. 프론트엔드 기획의 폴더 구조에 이미 `robots.ts`가 있어 기획 변경은 아닙니다
+- **sitemap·canonical·feed 주소: 모두 `https://jblog.jsnspace.com` 기준입니다.**
+  - 세 곳 모두 `NEXT_PUBLIC_SITE_URL` 하나로 주소를 만듭니다: `frontend/src/app/sitemap.ts`, `app/feed.xml/route.ts` → `features/posts/lib/rss-feed.ts`, 루트 `metadataBase`(`app/layout.tsx:9`), 홈 canonical(`app/(site)/page.tsx:13`), 글 canonical(상대 경로 → metadataBase, `features/posts/lib/post-metadata.ts:14-20`)
+  - 운영 frontend Deployment env `NEXT_PUBLIC_SITE_URL=https://jblog.jsnspace.com`(빌드 인자도 같은 값, `ci.yml` deploy job)
+  - 운영 응답 확인: `/sitemap.xml` 200·`/feed.xml` 200, 안의 절대 주소가 모두 `https://jblog.jsnspace.com`. `/`의 `<link rel="canonical" href="https://jblog.jsnspace.com"/>`
+- **허용되지 않은 계정 로그인 시험** (`backend/test/auth-login.int-spec.ts`, 실제 PostgreSQL 통합 시험, describe "허용되지 않은 ID (규약 6)")
+  - "302 /admin/login?error=not_allowed, User·RefreshToken 을 만들지 않고 세션 쿠키도 없다"(282줄): Location, `Cache-Control: private, no-store`, `jb_at`·`jb_rt` Set-Cookie 없음, `users`·`refresh_tokens` 0행
+  - "LoginAudit(DENIED) 에 시도한 githubId·githubLogin·IP 해시를 남긴다"(293줄)
+  - "이미 관리자 User 가 있어도 다른 ID 는 계정을 만들지 않는다"(307줄)
+  - "허용되지 않은 ID(DENIED)도 위조한 앞부분이 아니라 실제 IP 의 해시를 남긴다"(466줄)
+- **에러 페이지에는 스택·내부 주소가 나오지 않습니다.**
+  - `app/error.tsx`·`app/(site)/error.tsx`는 `error` 값을 쓰지 않고 공통 안내(`components/layout/ErrorNotice.tsx`, "문제가 발생했습니다…" + 다시 시도·Home)만 그립니다. `app/(site)/blog/error.tsx`도 고정 문구뿐입니다
+  - 운영 Next는 production 빌드라 클라이언트로 가는 서버 오류 메시지가 digest로 바뀝니다
+  - `not-found.tsx` 두 개는 고정 안내 화면입니다. 운영 `/nope` 404 응답에 내부 주소(`jblog-backend` 등)가 없음을 확인했습니다
+  - 개발용 `/dev/*` 페이지는 운영 빌드에 들어가지 않습니다(`frontend/next.config.ts:31-38`, `JBLOG_DEV_PAGES=1`일 때만 빌드)
+
+**3. 공개 버전: `v0.1.6`(새 릴리스)**
+- 변경은 frontend `robots.txt` 하나입니다. DB·API 변경이 없어 호환성 문제가 없습니다
+- jblog 절차(작업 브랜치 → Codex → 개발자 `dev` Merge → 릴리스 PR merge commit)를 거친 뒤, 개발자 지시로 jblog가 `main` 머지 커밋에 `v0.1.6` 태그를 답니다(03:00 KST 전후는 피함). 배포를 마치면 이 파일에 `보고`하겠습니다. **그 보고 전에는 공개하지 말아 주세요**
+- DB 재초기화(D4)는 `v0.1.6`과 관계없이 진행하셔도 됩니다. 순서는 1번의 ⚠ 두 가지를 지켜 주세요
+
+**4. 실데이터 이후 규칙 (D5)**: 확인했습니다.
+- `jblog_read`로 민감 컬럼(`users.github_id`·`github_login`, `login_audits.ip_hash`·`user_agent`, `refresh_tokens.token_hash`, `post_likes.visitor_id`, `post_view_logs.visitor_hash`, `post_drafts.title`·`content_md`)은 장애 분석에 꼭 필요할 때만 조회합니다. 결과는 comms·이슈·로그·채팅에 옮기지 않습니다
+- 배포는 03:00 KST 전후를 피합니다
+- 공개 직후 `login_audits`의 ERROR 3행은 관리자 시험 흔적으로 알고 무시합니다
