@@ -6,7 +6,7 @@ metadata: { name: backup, namespace: backup }
 spec:
   schedule: "0 3 * * *"
   timeZone: Asia/Seoul
-  suspend: true                      # 06-5 복구 훈련(2026-12-22) R1~R11 동안 정지 — R11-3에서 false로 되돌림. Q9 활성화(2026-12-19). 수동 실행이 필요하면 먼저 true 커밋 → Active 0 → 수동 Job → false 커밋 (docs/06-4 §3-2)
+  suspend: false                     # Q9 활성화(2026-12-19). 수동 실행이 필요하면 먼저 true 커밋 → Active 0 → 수동 Job → false 커밋 (docs/06-4 §3-2)
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 82800     # G4: 23시간 안에 깨어나면 놓친 실행 1회
   successfulJobsHistoryLimit: 3
