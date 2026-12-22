@@ -1,4 +1,4 @@
-# P6: jblog 공개 계획 (v0.4, 2026-12-22) — Codex 1차 반려(필수 6) → v0.2 → 2차 반려(필수 5) → v0.3 → 3차 반려(필수 1) → v0.4 → **4차 승인**(§8). 구축은 사용자 지시 후 P6-0부터
+# P6: jblog 공개 계획 (v0.5, 2026-12-22) — Codex 1차 반려(필수 6) → v0.2 → 2차 반려(필수 5) → v0.3 → 3차 반려(필수 1) → v0.4 → **4차 승인**(§8). 구축 중 바뀐 점·추가한 점은 v0.5(§9-0). **진행: P6-0~P6-5 완료(2026-12-22 15:50 공개), P6-6 대기**
 
 근거: docs/06 §3-4(Cloudflare 순서)·§6(P6 = T-J9~J11, 1주 관찰)·§7(T-J)·§10(롤백), docs/05(단계 6 외부 공개: §3 Cloudflare 설정, §6 시험, §9 되돌리기), docs/01 §12-0(실데이터 전 백업)·§13(감시)·결정 12(잠자기), [06-4](06-4-p5-backup.md)(백업 운영), [06-5](06-5-full-recovery-drill.md)(전체 복구 훈련 통과, 결정 46). 관리자 명령은 `kubectl --kubeconfig ~/.kube/u-server.yaml`(아래 `k`).
 
@@ -33,7 +33,7 @@
 
 | 항목 | 상태 |
 |---|---|
-| svc-jblog | `v0.1.5` Synced/Healthy, 비공개(route 없음), 합성 글 1개(`p4-alpha-…`) + P4 시험 흔적(세션·감사 기록 등 — 범위는 jblog 답변으로 확정) |
+| svc-jblog | `v0.1.5` Synced/Healthy, 비공개(route 없음), 합성 글 1개(`p4-alpha-…`) + P4 시험 흔적(세션·감사 기록 등 — 범위는 jblog 답변으로 확정). **구축 중: 공개 버전은 `v0.1.6`(robots.txt 추가, §9-0-1)** |
 | 설정 | `GITHUB_CALLBACK_URL`·`NEXT_PUBLIC_SITE_URL` = `https://jblog.jsnspace.com…`, 관리자 GitHub ID(결정 49), Ingress host `jblog.jsnspace.com`, backend 경로 `/api`·`/uploads` |
 | Cloudflare | 터널 `u-server` HEALTHY, route 없음(sample 공개 종료 뒤), 관리형 규칙·`api-rate-limit`(`/api` 10초 100회, zone 공유)·Always HTTPS·TLS 1.2·DNSSEC |
 | 백업·복구 | 매일 03:00 백업 정상(06-4), 전체 복구 훈련 통과(06-5), 복구 키트 최신(12-20 이후 비밀값 변경 없음) |
@@ -71,10 +71,18 @@
 4. (사) Caching → Cache Rules·Configuration 확인: **사용자 캐시 규칙 없음**(관리자·인증·API를 강제 캐시하는 규칙 없음), 기본 캐시 동작(Cloudflare는 HTML·API를 기본 캐시하지 않고, 정적 확장자·`Cache-Control: public` 응답만). SSL/TLS → Edge Certificates의 **HSTS 설정 상태**를 기록(켜지 않음이 현재 기준이면 그대로 수용, 결정 기록).
 
 ### P6-3. route 추가 = 공개 시작
-1. (사) Zero Trust → Networks → Tunnels → `u-server` → Published application routes → Add: `jblog.jsnspace.com` → `http://nginx-ingress-controller.ingress.svc.cluster.local:80`(Additional settings 기본값).
+0. (C) 전제: jblog `v0.1.6` 배포 보고(comms) + 관리자 확인(이미지 digest·파드·migration Job) + 배포 메일(§9-0-1).
+1. (사) Zero Trust → Networks → Tunnels → `u-server` → **Routes** 탭 → Add route → **Published application**: `jblog.jsnspace.com` → `http://nginx-ingress-controller.ingress.svc.cluster.local:80`(추가 설정 기본값). 2026-12 대시보드는 탭이 `Overview`·`Routes`·`Live logs`뿐(옛 이름 Published application routes·Public Hostname, §9-0-2).
 2. (C) `dig jblog.jsnspace.com` → Cloudflare IP, `https://jblog.jsnspace.com/` 200.
 
 ### P6-4. 외부 시험 (공개 직후, 실패하면 §5 즉시 비공개)
+**시험 공통(v0.5 추가, §9-0-3)**
+- port-forward 전에 `lsof -nP -iTCP:<포트> -sTCP:LISTEN`으로 로컬 포트가 비었는지 확인한다(에이전트가 남긴 port-forward가 같은 포트를 잡고 있으면 NGINX가 아닌 다른 서비스를 시험하게 됨). NGINX 시험은 `28080` 사용.
+- NGINX 로그를 라벨 셀렉터(`-l`)로 볼 때는 `--tail=-1`을 붙인다(기본 10줄이라 개수 판정이 틀어짐).
+- 로그를 화면에 낼 때는 IP를 가린다(`sed`로 치환). 관리자 공인 IP는 변수로만 다룬다.
+- E8의 관리자 공인 IP는 외부 IP 조회 서비스를 쓰지 않고, 표식 UA를 붙인 요청 1회를 보내 NGINX 로그의 `$remote_addr`(real_ip 적용 값)에서 변수로 얻는다(scratchpad `e8.sh`). DB 조회는 `psql -f -`(stdin)로 해시를 넘겨 명령 인자에 남기지 않는다.
+- docs/05 ④ NXDOMAIN은 **권한 NS**(`dig @<zone NS>`)로 판정한다. 1.1.1.1 경유는 Cloudflare DNSSEC 최소 응답 때문에 `NOERROR`(답 없음)로 보일 수 있다.
+
 | # | 시험 | 기대 |
 |---|---|---|
 | E1 | `curl -sI` + `curl -s`(GET) `https://jblog.jsnspace.com/`·`/api/health`·없는 경로(`/no-such-page`, `/api/no-such`) | 200 / 존재하지 않는 경로는 앱 404, **헤더와 오류 본문 모두** `nginx/<버전>`·스택 추적·내부 주소 없음 |
@@ -107,8 +115,8 @@
 | ⑪ 토큰 미노출 | 재시험(`grep -c`: git 기록·cloudflared 로그) | 값은 보지 않음 |
 
 ### P6-5. UptimeRobot (D3)
-1. (사) uptimerobot.com 무료 가입(2FA 권장) → 모니터 2개: ① HTTP(s) `https://jblog.jsnspace.com/` 5분 ② HTTP(s) `https://jblog.jsnspace.com/api/health` 5분(`/api` rate limit 카운터에 5분 1회 추가 — 무시 가능). 알림 = 가입 메일.
-2. (사) 시험 알림: 모니터 하나를 잠시 존재하지 않는 경로로 바꿔 Down 메일 수신 → 원복 → Up 메일.
+1. (사) uptimerobot.com 무료 가입(2FA 권장) → 모니터 2개: ① HTTP(s) `jblog` `https://jblog.jsnspace.com/` 5분 ② HTTP(s) `jblog-api` `https://jblog.jsnspace.com/api/health` 5분(`/api` rate limit 카운터에 5분 1회 추가 — 무시 가능). 알림 = 가입 메일.
+2. (사) 시험 알림: 모니터 ①을 잠시 `https://jblog.jsnspace.com/uptimerobot-test`(404)로 바꿔 Down 메일 수신 → 원복 → Up 메일. (C) NGINX 로그에서 UptimeRobot UA 요청(`/uptimerobot-test` 404·`/` 200)으로 교차 확인.
 3. 잠자기(D2)로 인한 Down 알림은 수용. 알림이 너무 잦으면 1주 관찰 뒤 조정(모니터 간격·알림 조건, 결정 12 재검토).
 4. Bot Fight Mode는 계속 끔(docs/05 §3-2, UptimeRobot 차단 방지).
 
@@ -128,6 +136,8 @@
 - `jblog_read` 조회 결과(실데이터)를 comms·이슈·로그·채팅에 옮기지 않는다. 관리자(Claude)도 운영 DB 조회는 행 수·구조만.
 - 배포는 기존 태그 경로(`v0.1.6`부터), 03:00 전후 피함, 배포 결과 메일로 확인.
 - 실데이터 이후 DB를 바꾸는 관리자 작업(SQL)은 **직전 수동 백업** 후에만.
+- (v0.5 추가) 응답 헤더 후속: frontend `X-Powered-By: Next.js`(버전 없음) → jblog에 `poweredByHeader: false` 제안(다음 릴리스, 필수 아님). HSTS는 backend `/api/*`만(`max-age=31536000; includeSubDomains`), frontend 응답에는 없음 — Cloudflare HSTS는 켜지 않는 결정 유지(P6-2), 필요해지면 별도 결정(§9-0-4).
+- (v0.5 추가) `login_audits`의 공개 시험 흔적 = ERROR 3행(2026-12-22 06:54Z, E8). jblog 보안 화면에서 보이면 이것으로 안다.
 
 ## 5. 중단·되돌리기
 
@@ -148,7 +158,9 @@
 | rate limit을 zone 전체가 공유 | 수용(docs/05). 로그인·업로드 경로 남용이 보이면 규칙 경로 조정 |
 | backend 인터넷 443(U4) | 기존 수용(SSRF 방어 아님) |
 | 에이전트의 운영 DB 읽기(`jblog_read`) | **D5로 수용**(민감 테이블 목록·운용 규칙 §1). 재검토 시점 = P7 또는 민감 테이블 추가 |
-| robots.txt 없음 | P6-0 ② 답변에 따라 추가 또는 수용(`/admin`은 `X-Robots-Tag`로 보호) |
+| robots.txt 없음 | **해소**: jblog `v0.1.6`에서 추가(`Disallow: /admin`, sitemap 주소 포함, §9-0-1) |
+| 프레임워크 노출(`X-Powered-By: Next.js`) | 수용(버전 없음). jblog 다음 릴리스에서 끄기 제안(§4) |
+| frontend 응답에 HSTS 없음 | 수용(Always HTTPS 301로 http 접속은 넘어감, 첫 접속 http 구간만 남음). Cloudflare HSTS는 되돌리기 어려워 켜지 않음(P6-2) |
 | 미디어 Cloudflare 캐시 잔존 | 수용(docs/06 §3-3), 필요 시 purge |
 | 공개 후 첫 배포 실패 | 기존 migration 실패 절차(docs/06 §2-3), 배포 메일로 감지 |
 
@@ -187,6 +199,21 @@
 - **Codex 4차 승인**(필수 0). 권장 1(E8 집계를 시험 구간·`ERROR`·전후 차이로, 302 Location 확인·429 재시험) 반영.
 
 ## 9. 진행 기록
+
+### 9-0. 구축 중 변경·추가 (v0.5, 2026-12-22)
+
+계획(v0.4 승인본)과 실제 진행이 달라진 점. 보안 기준·완료 기준은 바뀌지 않았다.
+
+| # | 구분 | 계획(v0.4) | 실제 / 반영 |
+|---|---|---|---|
+| 9-0-1 | 변경 | 공개 버전 = P6-0 ③ 답변에 따름 | jblog 답변([jblog-24])으로 **`v0.1.6`**(robots.txt만 추가, migration·API 변경 없음)을 배포한 뒤 공개. jblog 요청 "배포 보고 전 공개 금지"에 따라 P6-3 전제에 배포 보고·관리자 확인 추가(P6-3 0번). 재초기화(05:01Z) 뒤 frontend 새 파드(06:23Z) 조건도 이 배포로 충족 |
+| 9-0-2 | 변경 | 대시보드: Tunnels → `u-server` → Published application routes → Add | 2026-12 대시보드는 **Routes 탭 → Add route → Published application**(P6-3 1번 갱신) |
+| 9-0-3 | 추가 | — | 시험 공통 규칙(P6-4 앞): 로컬 포트 점유 확인(에이전트 port-forward 18080과 충돌한 사례), NGINX 로그 `--tail=-1`, 로그 IP 가림, E8 공인 IP 획득 방법(외부 서비스 미사용), NXDOMAIN은 권한 NS로 판정 |
+| 9-0-4 | 추가 | E10ⓐ "실제 값을 기록" | 실측: backend `/api/*` HSTS `max-age=31536000; includeSubDomains`, frontend 없음, `/robots.txt`는 Cloudflare 캐시 대상(`cf-cache-status: MISS`, `public, max-age=14400`, 문제 없음). frontend `X-Powered-By: Next.js` 발견 → §4·§6에 후속·수용 추가 |
+| 9-0-5 | 추가 | E6 결과 확인 | 사용자 확인에 더해 DB 행 수로 교차 확인(`login_audits` 결과별 수, `users`·`refresh_tokens` 수 — 내용 비조회) |
+| 9-0-6 | 추가 | P6-5 시험 경로 미지정 | `/uptimerobot-test`(404)로 Down 유도, NGINX 로그로 교차 확인 |
+
+### 9-1. 날짜별 기록
 - 2026-12-22: 06-5 완료 후 사용자 "다음 진행" → P6 계획 착수. 사용자 결정 D1(반입 없음)·D2(잠자기 유지, 결정 12 확정)·D3(UptimeRobot). v0.1 → Codex 1차 반려(필수 6) → 사용자 결정 D4(DB 재초기화)·D5(`jblog_read` 전체 허용 수용) → v0.2 → 2차 반려(필수 5) → v0.3 → 3차 반려(필수 1) → v0.4 → **4차 승인**. 구축 지시 대기.
 - 2026-12-22 **구축 지시 → P6-0**: 공개 직전 점검(앱 16개 정상, 10:02 백업 성공, 노드 available 8Gi·디스크 ≤21%·jblog quota 여유, jblog-media 객체 0, 12-10 이후 관련 정책 변경은 P5 tenants 백업 peer뿐 — 06-5 R10-3 재확인). comms [A-28] → jblog [jblog-24]: 재초기화 가능(migration 8개로 충분, 관리자 계정은 첫 로그인 때 upsert, 순서 migration → backend → frontend·frontend 새 파드), robots.txt 추가해 **`v0.1.6`으로 공개**(배포 보고 전 공개 금지), sitemap·canonical·feed = `https://jblog.jsnspace.com`, 관리자 외 로그인 거부 시험 = `backend/test/auth-login.int-spec.ts` "허용되지 않은 ID (규약 6)" 282·293·307·466줄, 에러 페이지 내부 정보 없음, D5 규칙 확인. 사용자: GitHub OAuth 콜백 URL = `GITHUB_CALLBACK_URL` **같음**.
 - 2026-12-22 **P6-1 DB 재초기화 완료**: 커밋 ①(`8b57f65`, recovery·자동 동기화 끔) → 게이트(tenants 반영, automated 없음, 작업 없음) → 수동 sync(backend·frontend 0) → postgres 0(20초 뒤에도 0 유지) → 사용자 `find /srv/db/jblog -mindepth 1 -delete` → postgres 1, **새 initdb**(`init process complete`), 역할·DB ACL·기본 권한·스키마 = 기준표 → 커밋 ②(`070613f`) → **빈 DB에 migration 8개 적용**(이름 = `v0.1.5` 태그, 성공 8·전체 8) → backend·frontend 새 파드 Ready(14:08). 행 수: posts·users·login_audits·refresh_tokens·media·post_drafts·revalidate_events 0, site_menus 4. health 200·healthz 200·오류 로그 0. 백업 계정: dump 컨테이너와 같은 env 임시 파드에서 `jblog_backup` TCP 접속·`pg_dump --schema-only` 성공(1,472줄).

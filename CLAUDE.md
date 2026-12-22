@@ -79,7 +79,7 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
   - XFF 맨 앞은 클라이언트가 보낸 값이므로 믿지 않는다.
   - 텔레메트리는 끈다.
 - Cloudflare 대시보드는 메뉴 이름이 바뀌었다.
-  - Public hostname → **Published application**, WAF → **Security rules**
+  - Public hostname → **Published application**(2026-12: 터널 → `Routes` 탭 → Add route → Published application), WAF → **Security rules**
   - 규칙은 **Deploy**해야 적용된다.
   - 1033 오류는 CNAME의 터널 ID가 잘못된 경우다.
 - `kubectl logs deploy/X`는 같은 라벨을 가진 시험 파드를 고를 수 있다. 셀렉터로 대상을 좁힌다.
