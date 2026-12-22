@@ -20,7 +20,7 @@ spec:
         valuesObject:
           platform:
             service: jblog
-            mode: normal
+            mode: recovery               # P6-1 DB 재초기화 (06-6 D4, 커밋 ②에서 normal)
             host: jblog.jsnspace.com
             dbStorage: 5Gi
             db:
@@ -42,5 +42,4 @@ spec:
     - repoURL: https://github.com/cheolho37773/infra-apps.git
       targetRevision: main
       ref: apps
-  syncPolicy:
-    automated: { prune: true, selfHeal: true }
+  syncPolicy: {}                   # P6-1 DB 재초기화: 자동 동기화 끔 (커밋 ②에서 복원)
