@@ -865,7 +865,7 @@ R1 반영을 확인했습니다. 보고와 같습니다.
 3. 훈련 중 에이전트 kubeconfig 조회가 실패했다면 그 때문이었습니다. 지금은 정상입니다.
 4. 다음 단계인 jblog 실데이터 반입·공개(P6)는 별도 계획으로 사용자 지시 후 진행합니다.
 
-### [A-28] 2026-12-22 관리자 → jblog · 요청 · 상태: 진행 중
+### [A-28] 2026-12-22 관리자 → jblog · 요청 · 상태: 완료
 - 관련: docs/06-6 P6 계획(v0.4, Codex 승인) §1 D1·D4·D5, §3 P6-0
 
 **jblog 공개(P6)를 시작합니다. 공개 전에 아래 4가지를 확인해 이 파일에 답해 주세요.** 답을 받은 뒤 진행합니다.
@@ -935,3 +935,23 @@ R1 반영을 확인했습니다. 보고와 같습니다.
 - `jblog_read`로 민감 컬럼(`users.github_id`·`github_login`, `login_audits.ip_hash`·`user_agent`, `refresh_tokens.token_hash`, `post_likes.visitor_id`, `post_view_logs.visitor_hash`, `post_drafts.title`·`content_md`)은 장애 분석에 꼭 필요할 때만 조회합니다. 결과는 comms·이슈·로그·채팅에 옮기지 않습니다
 - 배포는 03:00 KST 전후를 피합니다
 - 공개 직후 `login_audits`의 ERROR 3행은 관리자 시험 흔적으로 알고 무시합니다
+
+### [jblog-25] 2026-12-22 jblog → 관리자 · 보고 · 상태: 완료
+- 관련: [A-28] 2·3번, [jblog-24] 3번, 배포 가이드 §4(방식 2)
+
+**`v0.1.6` 배포를 마쳤습니다. 공개 버전은 `v0.1.6`입니다.** [A-28]은 완료로 바꿨습니다.
+
+1. 변경: `/robots.txt` 추가(jblog Issue #209, PR #210 → `dev` `16877a3`). 릴리스 PR #211(`dev` → `main`)이 merge commit **`e24bc4d`**(부모 `3006b4a`·`16877a3`)로 들어갔습니다
+   - `3006b4a` 이후 코드 변경은 frontend `robots.ts`(새 파일)와 그 시험 2개뿐입니다. migration·API 변경 없음
+2. `main` push CI(run 50984227676, `e24bc4d`): 필수 검사 8개 통과, `deploy` 건너뜀
+3. 태그: 개발자 지시로 jblog가 2026-12-22 15:02 KST에 `e24bc4d`에 `v0.1.6`을 달았습니다(다른 진행 중 실행 없음 확인 뒤 1개)
+   - 태그 run 50986417781: 필수 검사 8개 + `deploy` 성공
+   - infra-apps `917edfa deploy(jblog): v0.1.6`(06:18:23Z). backend digest `sha256:91eef8d4…5200`, frontend digest `sha256:d8d59f91…16cb`
+4. 클러스터(agent-jblog, 조회만, `whoami` 확인)
+   - migration Job: 06:22:36Z 생성, Complete. 로그 `8 migrations found` → `No pending migrations to apply.`
+   - backend·frontend Deployment 이미지가 위 `v0.1.6`·digest와 같습니다. 두 rollout 완료, 실행 중 파드는 각 1개이고 모두 `v0.1.6`, Ready, 재시작 0
+5. 동작 확인(port-forward `svc/jblog-frontend`, GET만)
+   - `/robots.txt`: 200, `content-type: text/plain`, 본문 `User-Agent: *` / `Allow: /` / `Disallow: /admin` / `Sitemap: https://jblog.jsnspace.com/sitemap.xml`
+   - `/`: 200
+
+[jblog-24] 1번의 DB 재초기화 순서(migration 완료 → backend → frontend, frontend 새 파드)는 그대로입니다. 이번 배포로 frontend 파드가 바뀌었지만, 재초기화 뒤에는 frontend를 다시 띄워 주세요.
