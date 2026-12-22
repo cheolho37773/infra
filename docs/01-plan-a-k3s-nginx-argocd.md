@@ -1,4 +1,4 @@
-# 추천안 A (v4.3) ⭐ 선택됨: GitOps 표준형
+# 추천안 A (v4.4) ⭐ 선택됨: GitOps 표준형
 
 > **k3s + NGINX Ingress Controller + GitHub Actions(CI) + ArgoCD(CD) + Cloudflare Tunnel + Garage(NAS) + Loki(로그)**
 >
@@ -20,6 +20,7 @@
 | v3.7 | 2026-12-09 | **구축 중 발견 사항 반영** (§20): AppArmor 컨테이너 프로필 보정, 에이전트 조회 계정을 `pg_read_all_data` → **public 스키마 SELECT**로 축소(pg_authid 노출 방지), pg_hba 서비스 DB만, PostgreSQL startupProbe, Loki rules 사이드카 끔, ArgoCD Ingress 상태 판정·차트 NetworkPolicy 끔, 플랫폼 namespace 들어오는 통신 제한, Garage 16GiB, heartbeat 30분, loop sparse 방지 |
 | v3.8 | 2026-12-09 | **결정 11 확정 (사용자)**: 에이전트는 사용자 맥 계정에서 그대로 실행(격리 없음, 위험 감수). 대신 **실수 방지 장치 3개**(① 서비스 저장소 `CLAUDE.md` 규칙 ② `kubectl` 기본 설정 = 에이전트 읽기 전용 kubeconfig ③ Claude Code 거부 규칙) + §8-2 우회 시험을 "실수 방지 확인 시험"으로 교체. fine-grained PAT 생략(격리가 없어 효과 없음) |
 | v4.0 | 2026-12-10 | **도메인 `jsnspace.com` 확보** → 결정 8 해소, 결정 19(외부 공개 방식) 확정. 단계 6 상세 계획 [05](05-stage6-public-exposure.md) (Codex 2회 검토 후 조건부 승인) |
+| v4.4 | 2026-12-22 | **새 VM 전체 복구 훈련 통과**(결정 46, [06-5](06-5-full-recovery-drill.md) §9): §12 남은 위험·§12-4 실측(약 1시간 45분)·도구 `01b`·`11`·`12`, §20-1 행, 편차 #40~#42, §20-3 정리 |
 | v4.3 | 2026-12-19 | **Dozzle·배포 결과 메일 적용**(결정 47·48, [07](07-logs-ui-and-deploy-notify.md)): §8-4 Dozzle SA·알림 컨트롤러, §10 dozzle 통신·argocd SMTP 465, §13 배포 결과 메일, §13-1 관리자 실시간 화면, §15 자원, §20 기록·편차 #36~#39, §20-3 정리 |
 | v4.2 | 2026-12-19 | **결정 46**(전체 복구 훈련을 공개 전 실시, [06-5](06-5-full-recovery-drill.md)). 검토 중 발견한 문서 오류·누락 반영: §12-4 복구 모드 렌더 정정·새 VM 재구성 순서와 bootstrap 밖 단계, §17 단계 1·2·7 보완, 편차 #35 |
 | v4.1 | 2026-12-19 | **단계 11 백업 적용**(P5, [06-4](06-4-p5-backup.md)): §12 "적용됨"(suspend 위치·SET·ping·복원 명령), §12-3 키트 = dmg + Google Drive(결정 40 변경), §13 백업 감시 일정형 체크, §17·§20 단계 11 완료, 편차 #30~#34, §20-3 P5 후속 |
@@ -896,7 +897,7 @@ seal_one() {
 | 항목 | 내용 |
 |---|---|
 | 현재 | **매일 03:00 KST 백업 실행 중**(2026-12-19 활성화). DB(`<db>_backup` 계정 `pg_dump -Fc`) + 미디어(Garage `backup-ro` → R2 rclone crypt) → Cloudflare R2 `u-server-backup`. 감시 healthchecks 일정형 체크(§13). 복구 키트 = 관리자 맥 + **AES-256 dmg Google Drive 사본**(§12-3). 복원 훈련 통과(DB 전체·미디어 과거 시점·맥 단독 복호화, 06-4 §9-12~9-13) |
-| 남은 위험 | RPO 약 24시간 + 맥이 잠든 시간. 새 VM 전체 복구 훈련은 보류(결정 43, §20-3). 키트 무결성은 원본 없는 재난 때 보장 안 됨(06-4 §6) |
+| 남은 위험 | RPO 약 24시간 + 맥이 잠든 시간. 새 VM 전체 복구는 **2026-12-22 훈련으로 증명**(결정 46, [06-5](06-5-full-recovery-drill.md) — git·R2·Drive 키트만으로 약 1시간 45분). 키트 무결성은 원본 없는 재난 때 보장 안 됨(06-4 §6) |
 | 이전 상태(2026-12-17까지) | 데이터 백업 없음(샘플·합성 데이터만이라 수용) |
 | 지금도 하는 것 | 되돌릴 수 없는 DB 변경 전에는 수동 `pg_dump`를 작업용 맥으로 복사(백업과 별개로 유지) |
 
@@ -964,6 +965,7 @@ flowchart TB
     I --> J["스모크 테스트<br/>다음 백업 성공 ping 확인"]
 ```
 - **새 VM 재구성 순서와 bootstrap이 다루지 않는 단계**(2026-12-19 확인, 전체 복구 훈련 [06-5](06-5-full-recovery-drill.md) §1·§3): 호스트 이름 `u-server`(PV nodeAffinity)·내부 IP `192.168.64.2`(node-ip·NetworkPolicy) 고정 → `01-os.sh` → **추가 호스트 준비**(`/srv/db/<svc>` 2770 999:999, `/srv/logs/loki` 2770 10001:10001, `/srv/media/garage` 700 10010:10010, ufw 기본 정책·SSH 예외·활성화, sshd 하드닝, sudoers·lxd — docs/00 §2. 06-5에서 `01b-host-extra.sh`로 묶을 예정) → `02-k3s.sh`(**`/tmp/k3s-config.yaml`을 복사**하므로 새 Tailscale IP를 거기 tls-san에 추가) → Sealed Secrets 키 선복원 → `04-argocd.sh`(**kubeconfig는 `KUBECONFIG`로 명시**, 관리자 맥 기본 kubeconfig는 에이전트용) → 플랫폼 앱은 **sync-wave가 없어** 자동 재시도로 수렴하므로 단계별 Healthy 확인 → `07-garage-init.sh`(layout만) → 버킷·쿼터·키·권한 → 서비스 수동 sync → 복원 → `/etc/infra/healthchecks.env` + `08-disk-check.sh`.
+- **전체 복구 실측**(2026-12-22 훈련, [06-5](06-5-full-recovery-drill.md) §9): R1(기준·SET-B) 2분 → 새 VM 설치(사용자, Ubuntu 설치·Tailscale·공개키) 약 50분 → OS(`01-os`·`01b`, sshd 15분 자동 되돌림 후 `--confirm-ssh`) → k3s(tls-san에 새 IP) → 키트 키 복원(`11 --server`) → 복구 모드 커밋·`NOTIFY=off 04-argocd.sh`(플랫폼 앱 약 3분 만에 전부 Healthy, SealedSecret 9개 복호화) → `07`·`12`(Garage 버킷·키·권한) → 서비스 수동 sync·SET-B 복원(DB 전부 일치) → 해제 커밋(약 5분 뒤 backend·frontend Ready) → 보안·격리 백업·재부팅 확인 → 기존 VM 복귀. **새 VM 시작부터 서비스 정상까지 약 1시간 15분**, 전체 약 1시간 45분. 서버 쪽 명령은 관리자 맥 `~` 확장을 피해 `/home/jason/bootstrap/…` 절대 경로로.
 - **복원 훈련**: 구축 완료 시 1회(2026-12-18 통과, 06-4 §9-12·9-13), 이후 분기 1회(§20-3). `restore-test` namespace(임시)에서 DB 전체와 미디어 과거 시점을 복원해 확인합니다. 키트는 Drive에서 내려받아 **종이 비밀번호로** `verify`.
 
 ## 13. 최소 운영 감시 (필수)
@@ -1117,6 +1119,7 @@ flowchart LR
 | 9 | ✅ (⑩ 일부) | ①~⑨, ⑪~⑬ 통과. ⑩은 deploy-bot 인증 실패 → 워크플로 실패 확인. **GHCR 인증 오류·버전 비교 오류 주입은 보류** (§20-3) |
 | 10 | ✅ | NetworkPolicy 허용·차단 9개 + 플랫폼 namespace 들어오는 통신, RBAC 실제 요청 시험 |
 | 07 | ✅ (2026-12-19) | [07](07-logs-ui-and-deploy-notify.md) Dozzle(권한 경계·네트워크 8/8·브라우저 외부 요청 없음) + 배포 결과 메일(helm rev 6, 트리거 시험 ①~⑦ 기대 통수 일치, 컨트롤러 재시작 중복 0) |
+| 06-5 | ✅ (2026-12-22) | [06-5](06-5-full-recovery-drill.md) **새 VM 전체 복구 훈련**: git·R2·Drive 키트(종이 비밀번호)만으로 같은 서버 맥의 새 VM에 재구성, 완료 기준 1~8 통과(SealedSecret 15개 복호화, DB 기준 자료 전부 일치, 보안 동작, 격리 백업, 재부팅 복귀, 기존 VM 원상 복귀), 약 1시간 45분 |
 | 11 | ✅ (2026-12-19) | P5 [06-4](06-4-p5-backup.md): R2 + rclone crypt, `<db>_backup`(비노출 검증), Garage `backup-ro`, 네트워크 16/16, 덤프 동등성, 수동 실행, **복원 훈련**(DB 전체 diff 0·미디어 과거 시점·키트 Drive 사본 종이 비밀번호로 맥 단독 복호화), 실패 주입 7종·알림 메일, CronJob 활성화(첫 운영 실행 09:00 Complete, 운영 체크 up) |
 
 ### 20-2. 계획과 달라진 점 (구축 중 발견)
@@ -1161,6 +1164,9 @@ flowchart LR
 | 37 | (07 N3) 알림 발신 주소의 한글 표시 이름(`u-server 배포 <…>`)을 gomail이 통째로 인코딩 → `invalid address` | 표시 이름 없이 `deploy-bot@jsnspace.com` |
 | 38 | (07 N3) ArgoCD 3.6은 `retry` 설정이 없어도 자동 동기화 apply 실패를 5회 재시도(약 5분, 그동안 `Running`) | 실패 메일 약 5분 지연 수용. 재시도 중인 앱은 finalizer 삭제가 멈춤 → `operationState.phase: Terminating` patch 뒤 삭제. 새 앱 생성 직후 `status` 없음 → 트리거에 nil 보호 |
 | 39 | (07 N3) 배포 반영 중 서비스 앱에 수동 refresh → tenants 재적용과 겹쳐 직후 **자동 부분 동기화**가 결과를 `unchanged`로 덮음 → 성공 메일 누락 | 배포·시험 중 수동 refresh·infra push 금지. 자연 반영(약 3분)은 3회 모두 정상 |
+| 40 | (06-5 R0) `garage key info`는 비밀 키를 출력하고, Garage는 **한 번 지운 키 ID를 다시 가져오지 못함**(KeyAlreadyExists) | 12는 key info 출력을 변수에만, 훈련·복구 중 Garage 키 삭제 금지(막히면 Garage 데이터 비우고 07부터) |
+| 41 | (06-5 R3·R5) 관리자 맥에서 `ssh -t host sudo bash ~/…`의 `~`가 맥 홈으로 바뀜, `!` 명령은 1_infra가 아닌 폴더에서 실행될 수 있음 | 서버 경로 `/home/jason/…`, 맥 도구는 절대 경로로 안내(06-5 정정) |
+| 42 | (06-5 R0-1) 기존 VM 내부 IP는 DHCP(192.168.64.2를 계속 받아 옴), 문서는 고정 전제 | 새 VM은 설치 화면에서 고정 IP. 기존 VM은 동작에 문제없어 그대로 둠(호스트 맥 공유 네트워크 DHCP가 같은 주소를 줌) |
 | 34 | (P5) 수동 Job이 CronJob ownerReference를 가져 CronJob 기록 한도(3/3)가 오래된 수동 Job을 자동 정리 | 시험 기록은 로그 대신 문서에 남김 |
 
 ### 20-3. 남은 일
@@ -1170,7 +1176,7 @@ flowchart LR
 - `media.jsnspace.com`: 첫 미디어 서비스 때 ([04 §6](04-nas-storage.md) WAF·캐시·헤더 + 시험 ⑤⑥)
 - 미디어 정리 CronJob: 실제 미디어를 쓰는 서비스부터 (샘플은 미디어 기능 없음)
 - (P5) **분기 복원 훈련**: 다음 2027-03. 06-4 Q7-2·7-3 방식 + 키트 Drive 사본을 종이 비밀번호로 `verify`
-- (P5) **새 VM 전체 복구 훈련**(결정 46, 공개 전 실시): 계획 [06-5](06-5-full-recovery-drill.md) v0.3 Codex 승인, 구축 지시 대기. 훈련 중 배포 메일 끔(`NOTIFY=off bash bootstrap/04-argocd.sh`). Q4-4 운영 역할 기준표와 비교
+- (P5) ~~새 VM 전체 복구 훈련~~ **완료**(2026-12-22, [06-5](06-5-full-recovery-drill.md)). 재훈련은 큰 플랫폼 변경(k3s·ArgoCD 메이저 업그레이드 등) 뒤 또는 연 1회. Q4-4 운영 역할 기준표와 비교
 - (P5) 기존 초기화 SQL의 `psql -v` 비밀번호 전달(owner·app·read)을 `\getenv` 방식으로 개선 (06-4 §0)
 - (P5) R2 사용량 5GB 넘으면 보고(보존 기간·쿼터 조정 또는 요금 수용). 시험 세트 11개는 수명 주기(30일)로 자연 삭제
 - (P5) R2 버킷 잠금(결정 44 보류): 실사용자 데이터 생기면 재검토

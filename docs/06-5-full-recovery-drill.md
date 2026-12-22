@@ -1,4 +1,4 @@
-# 새 VM 전체 복구 훈련 계획 (v0.4, 2026-12-19) — Codex 1차 반려 → v0.2(§8) → **2차 승인**(권장 3 반영 v0.3). 구축 지시(2026-12-19) → R0 진행 중. v0.4: R0 도구 구현에 맞춘 절차 보정(§9)
+# 새 VM 전체 복구 훈련 계획 (v0.5, 2026-12-22) — Codex 1차 반려 → v0.2(§8) → **2차 승인**(권장 3 반영 v0.3). 구축 지시(2026-12-19) → R0 → **2026-12-22 훈련 통과**(§9). v0.4: R0 도구 구현에 맞춘 절차 보정, v0.5: 실행 중 발견한 명령 경로 정정
 
 근거: docs/01 §9-4(복구 시나리오)·§12-4(복구 모드)·§17(구축 순서)·§20, docs/00 §2(서버 보안 기준), [06-4](06-4-p5-backup.md)(P5 백업, 복원 훈련 Q7), 결정 46(결정 43 변경), docs/06 P6(공개) 전제.
 
@@ -79,19 +79,19 @@
 
 ### R3. OS 준비
 1. (C) `bootstrap/` 복사(`scp`, 비밀 없음).
-2. (사) `sudo bash ~/bootstrap/01-os.sh` → `sudo bash ~/bootstrap/01b-host-extra.sh jblog sample`(R5 전이라 healthchecks 설치는 건너뜀, R5 뒤 `--healthchecks`로 다시). sshd 설정이 바뀌면 15분 자동 되돌림 타이머가 걸림 → (사) **다른 터미널에서 새 ssh 접속 확인** 후 `sudo bash ~/bootstrap/01b-host-extra.sh --confirm-ssh`. 공개키(`authorized_keys`)가 없거나 쓸 수 없으면 sshd 전에 중단.
+2. (사) `sudo bash /home/jason/bootstrap/01-os.sh` → `sudo bash /home/jason/bootstrap/01b-host-extra.sh jblog sample`(R5 전이라 healthchecks 설치는 건너뜀, R5 뒤 `--healthchecks`로 다시). sshd 설정이 바뀌면 15분 자동 되돌림 타이머가 걸림 → (사) **다른 터미널에서 새 ssh 접속 확인** 후 `sudo bash /home/jason/bootstrap/01b-host-extra.sh --confirm-ssh`. 공개키(`authorized_keys`)가 없거나 쓸 수 없으면 sshd 전에 중단.
 3. (C) 확인: `findmnt` 3개, sparse 아님, 폴더 소유·권한 = §1 표, `aa-status`, `ufw status verbose` = docs/00 §2-3, `sshd -T`의 하드닝 값, `sudo -n true` 실패(비밀번호 필요)·`sudo -n ufw status` 성공, `groups jason`에 lxd 없음.
 
 ### R4. k3s
 1. (C) `/tmp/k3s-config.yaml` 준비: `bootstrap/k3s-config.yaml` + `tls-san`에 새 Tailscale IP 추가(파일 내용은 비밀 없음) → `scp`.
-2. (사) `sudo bash ~/bootstrap/02-k3s.sh`.
+2. (사) `sudo bash /home/jason/bootstrap/02-k3s.sh`.
 3. (C) 실제 `/etc/rancher/k3s/config.yaml` 확인(SAN 두 개·node-ip·disable·secrets-encryption·kubelet-arg), 노드 Ready·IP 192.168.64.2, 버전 = R0, local-path default 해제, `k3s secrets-encrypt status`(사).
 4. (사) 관리자 kubeconfig: `sudo install -m 600 -o jason /etc/rancher/k3s/k3s.yaml ~/k3s.yaml` → (C) `scp`로 `~/.kube/u-server-drill.yaml`(600) → 서버 쪽 사본 삭제 → server 주소를 새 Tailscale IP로(`kubectl config set-cluster`). 내용은 출력하지 않음. 대상 확인 게이트 통과.
 
 ### R5. Sealed Secrets 키 복원 (키트, D2)
-1. (사) Drive에서 키트 dmg 내려받기 → `bash bootstrap/11-restore-kit-to-cluster.sh <dmg> --server https://<R2-4 새 Tailscale IP>:6443`(§3-1): 대상 확인 게이트 → 읽기 전용 attach(종이 비밀번호) → 키트 키 형식·지문(= infra-apps 공개 인증서)·healthchecks 형식을 **apply 전에** 확인 → 키 apply → healthchecks URL을 정규화해 새 VM `~/.hc.env`(600)로 → detach → 출력은 키 Secret 이름·개수·인증서 지문. healthchecks 전달만 실패하면 `--hc-only`로 다시.
+1. (사) Drive에서 키트 dmg 내려받기 → `bash ~/IdeaProjects/toy_project/1_infra/bootstrap/11-restore-kit-to-cluster.sh <dmg> --server https://<R2-4 새 Tailscale IP>:6443`(§3-1): 대상 확인 게이트 → 읽기 전용 attach(종이 비밀번호) → 키트 키 형식·지문(= infra-apps 공개 인증서)·healthchecks 형식을 **apply 전에** 확인 → 키 apply → healthchecks URL을 정규화해 새 VM `~/.hc.env`(600)로 → detach → 출력은 키 Secret 이름·개수·인증서 지문. healthchecks 전달만 실패하면 `--hc-only`로 다시.
 2. (C) 키 Secret 1개, 지문 = `infra-apps/sealed-secrets-cert.pem`(06-4 §9-4).
-3. (사) `sudo bash ~/bootstrap/01b-host-extra.sh --healthchecks` → `/etc/infra/healthchecks.env` root 600, `~/.hc.env` 삭제 → `sudo bash ~/bootstrap/08-disk-check.sh` → `sudo systemctl start disk-check.service` 성공(80% 미만이라 ping 없음 = 정상).
+3. (사) `sudo bash /home/jason/bootstrap/01b-host-extra.sh --healthchecks` → `/etc/infra/healthchecks.env` root 600, `~/.hc.env` 삭제 → `sudo bash /home/jason/bootstrap/08-disk-check.sh` → `sudo systemctl start disk-check.service` 성공(80% 미만이라 ping 없음 = 정상).
 
 ### R6. 복구 모드 커밋과 ArgoCD (§12-4)
 1. (C) **복구 모드 커밋**(main): `platform/backup/cronjob.yaml` `suspend: true`(R1에서 이미 true), `tenants/{jblog,sample}/application.yaml` `platform.mode: recovery` + `syncPolicy.automated` 제거. 기존 VM은 꺼져 있음. 원격 main SHA 기록.
@@ -193,3 +193,18 @@
 - 2026-12-19 **R0-2 도구 작성·시험·Codex 검수**(1차 반려 필수 3 → 2차 반려 필수 1 → **3차 승인**): `bootstrap/01b-host-extra.sh`·`11-restore-kit-to-cluster.sh`·`12-garage-import-keys.sh`, `10-recovery-kit.sh` 라이브러리 모드(`KIT_LIB=1`). 합성 시험(로컬 docker k3s v1.37.3 노드 `u-server` + 운영과 같은 Garage, 가짜 키·가짜 dmg·가짜 ssh 호스트, Ubuntu 26.04 특권 컨테이너): 01b 13건·11 13건·12 13건 통과. **시험에서 발견·수정**: ① 11의 yq 식에서 `,`가 `|`보다 약하게 묶여 형식 오류 메시지에 키 파일 전체가 출력됨(가짜 키) → 괄호·이름 형식 가드·apply 오류 출력 차단 ② 12가 없는 키 조회에서 `set -e`로 조용히 종료 ③ `garage key info`는 비밀 키를 출력 → 변수에만 ④ **Garage는 한 번 지운 키 ID를 다시 가져오지 못함**(KeyAlreadyExists) → 훈련 중 키 삭제 금지 ⑤ 미리 넣은 키로 sealed-secrets 2.22.0이 새 키 없이 복호화(R5 → R6 순서 확인). Codex 반영: 대상 게이트(`--server` 필수, 운영 IP·kubeconfig 대조, 노드 1개·오늘 생성), sshd 공개키 실제 검사·15분 자동 되돌림·`--confirm-ssh`, healthchecks 1줄 엄격 검사·정규화(root가 source), 키트 개인키·인증서 짝 확인, Garage 키 없음 판정 한정, ufw 예상 밖 규칙 중단.
 - 2026-12-19 **R0-3 복원 계약 사전 확인 통과**(로컬 docker postgres 18.7): 현재 차트 렌더 초기화 SQL(backupRole 포함, 46줄)로 초기화 → 최신 운영 세트 `2026-12-19T090009-backup-29960280` 덤프를 backup ns 임시 조회 파드(upload와 같은 env·라벨)에서 스트림(디스크에 안 씀) → `postgres` 연결 `pg_restore --exit-on-error --single-transaction` **두 서비스 rc 0**, sha256 = backup-set.json. 운영과 비교: DB 소유·ACL, 역할 4개 속성·설정, `pg_default_acl`, 스키마 소유·ACL, 시퀀스, `pg_dump --schema-only`(jblog 529줄·sample 70줄) **모두 같음**, 테이블 내용은 jblog `job_states` 1행만 다름(예약 발행 작업이 1분마다 `updated_at` 갱신 — 백업 이후 변경, R1은 같은 스냅샷이라 해당 없음). R8 절차 변경 불필요. 조회 파드·컨테이너 삭제.
 - 남은 R0: R0-4(사용자 — 서버 맥 공간 ≥100GB, Ubuntu 26.04 **amd64** ISO, UTM VM 이름 확인, Drive 키트·종이 비밀번호·Google 로그인, Tailscale 관리 화면), R0-5(훈련 날짜가 정해지면 comms 배포 동결 공지).
+- 2026-12-21: 사용자 R0-4 준비 완료 → 시작 요청(21:53, 낮 시간 규칙으로 다음 날 10:00로) → R0-5 comms [A-26] 동결 공지(12-22 09:30~).
+- 2026-12-22 **훈련 실행** (시각 KST):
+  - 10:01 R1: 진행 중 CI 0, 백업 suspend true 커밋(`40d3640`) → 같은 스냅샷 기준 자료(스키마 jblog 529·sample 70줄, 테이블 23·2, 역할 4·4, 정의) → **SET-B `2026-12-22T100210-backup-drill-r1-1002`**(HC_MODE=prod, 스냅샷 지정) → 시퀀스 직전 = 직후, 세션 0 → 미디어 0·0. 기준 SHA infra `40d3640`, infra-apps `d81e6d3`. 기존 VM 디스크 300G(LVM 루트 280G)·UTC 기록.
+  - R2(사용자): 자동 시작 unload → 기존 VM poweroff(Tailscale offline) → UTM `u-server-drill`(4C·11264MB·300GB·Shared) → Ubuntu 26.04.1 설치(설치 화면에서 고정 IP 192.168.64.2, LVM 루트 최대 292G, 호스트 이름 `u-server`, 임시 비밀번호 ssh) → Tailscale `u-server-drill` 100.114.30.113(tag:server) → `ssh-copy-id`(GitHub에 공개키 없음). 10:54 공개키 접속.
+  - R3: `01-os.sh`(loop 3개) → `01b jblog sample`(폴더·sshd·ufw·lxd·sudoers, 새 접속 확인 → `--confirm-ssh`), 비밀번호 ssh 거부 확인. ※ `~` 확장 문제로 서버 경로를 `/home/jason/…`로 정정(편차 #41).
+  - 11:01 R4: tls-san에 새 IP를 넣은 `/tmp/k3s-config.yaml` → `02-k3s.sh` → 노드 Ready `v1.37.3+k3s1`·192.168.64.2, 로그 10Mi×3, traefik·servicelb 없음, 새 IP 인증서 검증 접속, `secrets-encrypt` Enabled, kubeconfig `~/.kube/u-server-drill.yaml`(서버 사본 삭제).
+  - R5: 사용자 `11 … --server`(Drive 키트, 종이 비밀번호 1회 통과) → 키 1개·지문 일치·개인키 짝 → `01b --healthchecks` → `08-disk-check.sh` → disk-check 성공.
+  - 11:07 R6: 복구 모드 커밋(`ef68d8f`) → `NOTIFY=off 04-argocd.sh`(알림 컨트롤러 없음) → 약 3분 만에 플랫폼 앱 13개 + tenants Healthy, 키 1개 그대로(새 키 없음), SealedSecret 9개 Synced=True, 백업 Job 0.
+  - 11:11 R7: `07`(layout 16GiB) → `12 --server … jblog sample` 키 5개 가져옴·권한 표·쿼터 = R0.
+  - 11:12 R8: 수동 sync(복구 모드 렌더: backend·frontend 0, log-proxy·postgres) → 서비스 SealedSecret 6개 Synced → 초기화 직후 역할·DB ACL·기본 권한·스키마 = 기준 → **SET-B 복원 rc 0, sha256 = backup-set.json, 비교 전 항목 같음**(DB·역할·기본 권한·스키마·정의·테이블 내용·schema 덤프·시퀀스).
+  - R9: R2 `media/current` 0, SET-B 이후 history 없음 → 복원 대상 0(R1 0과 일치). `backup-ro` 가져온 키로 Garage 조회 성공.
+  - 11:14 R10: 해제 커밋(`980f4b0`, tenants = R1과 차이 0) → 11:19 migration "No pending"·backend·frontend Ready → jblog 기능 F = 이전 결과와 같음(오류 로그 0), sample backend `/healthz` 200, cloudflared 연결 4개, **11:30 heartbeat 새 VM에서 성공·사용자 대시보드 확인**. 보안: NodePort 거부, agent-jblog RBAC 7개 기대대로, 백업 파드 → postgres·Garage 열림·API·backend 막힘, Loki tenant 없음 401·platform 200. 격리 백업 `drill/sets/2026-12-22T112053-backup-drill-r10` COMPLETE(공유 sets·locks 변화 없음). 재부팅 → 약 1분 만에 마운트·AppArmor·k3s·앱 16개 복귀, jblog F 다시 같음.
+  - 11:36 R11: 새 VM Job 0 → 사용자 poweroff(Tailscale offline) → 백업 suspend false 커밋 → 원격 main vs 훈련 전 차이 0, infra-apps = R1 → 사용자 기존 VM 시작·자동 시작 load → 앱 16개 Synced/Healthy, suspend false, DB 행 수 = R1(내용 차이는 1분마다 갱신되는 jblog `job_states` 1행), Garage 0 = R1, 알림 컨트롤러 오류 0·발송 0, R2 locks 0·훈련 중 공유 세트 = SET-B뿐·미디어 변화 없음.
+  - R12: R2 `drill/` purge, 관리자 맥 ssh 설정·훈련 kubeconfig·known_hosts 정리, comms [A-27] 동결 해제. 남은 사용자 정리: UTM `u-server-drill` 삭제, Tailscale 기기 제거, 서버 맥 `ssh-keygen -R 192.168.64.2`.
+  - **완료 기준 1~8 통과**(9는 이 기록과 docs/01 v4.4). 걸린 시간: 10:01 시작 → 11:46 기존 VM 복귀(약 1시간 45분), 새 VM 설치 약 50분이 가장 큼. 막힌 곳: `~` 확장·`!` 실행 폴더(명령 정정만), 그 외 없음.

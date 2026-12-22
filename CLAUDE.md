@@ -9,7 +9,7 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
 | 위치 | 내용 |
 |---|---|
 | `docs/README.md` | 문서 색인, 결정 기록. **작업 전 먼저 읽기** |
-| `docs/01-plan-a-…md` | 기준 설계(A안, 현재 v4.2). §20 구축 기록, §20-2 계획과 달라진 점(편차 번호), §20-3 남은 일 |
+| `docs/01-plan-a-…md` | 기준 설계(A안, 현재 v4.4). §20 구축 기록, §20-2 계획과 달라진 점(편차 번호), §20-3 남은 일 |
 | `docs/00`, `04`, `05`, `06`, `07` | 공통 보안 / NAS(Garage) / 단계 6 외부 공개(Cloudflare) / jblog·space-hub 온보딩(계획, 하위 `06-1`~`06-5`: P3b 시험·P4 온보딩·P4b migration 시험·P5 백업·전체 복구 훈련) / Dozzle 로그 화면·배포 결과 메일(07) |
 | `platform/` | 플랫폼 구성요소. 루트 앱은 `platform/apps/*.yaml`(ArgoCD app-of-apps, 루트 `platform`) |
 | `charts/service/` | 서비스 공통 Helm 차트. `values.schema.json`이 에이전트 값을 강제한다 |
@@ -100,7 +100,7 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
 - 중첩 Claude 권한 우회 시험을 직접 실행하지 않는다.
 - 공개 중인 서비스에는 `kubectl scale`로 롤백하지 않는다. 먼저 터널 route를 내려 공개를 종료한다(docs/05 §9).
 
-## 현재 상태 (2026-12-19)
+## 현재 상태 (2026-12-22)
 
 - 단계 0~11을 모두 마쳤다(A안 v4.1).
   - 도메인 `jsnspace.com`, 원격 관리 터널 `u-server`.
@@ -108,9 +108,9 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
   - **백업(단계 11, P5) 운영 중**(2026-12-19 활성화): 매일 03:00 KST `backup/backup` CronJob → R2 `u-server-backup`(rclone crypt), 감시 healthchecks `u-server backup`(일정형, Grace 20시간). 계획·기록 [06-4](docs/06-4-p5-backup.md). 복구 키트 = 맥 + AES-256 dmg Google Drive(종이 비밀번호는 두 맥 밖).
 - 남은 일: `docs/01` §20-3
   - P5 후속: 분기 복원 훈련(2027-03), 기존 초기화 SQL `-v` 개선 (첫 예약 실행 2026-12-20 03:00 정상 확인)
-  - **새 VM 전체 복구 훈련**(결정 46, P6 전 필수): 계획 [06-5](docs/06-5-full-recovery-drill.md) v0.3 Codex 승인, 구축 지시 대기. 다음 R0(도구 01b·11·12 작성·검수, R8 복원 계약 docker 사전 확인)
+  - **새 VM 전체 복구 훈련 완료**(2026-12-22, 결정 46, [06-5](docs/06-5-full-recovery-drill.md)): git·R2·Drive 키트만으로 약 1시간 45분. 도구 `bootstrap/01b-host-extra.sh`·`11-restore-kit-to-cluster.sh`·`12-garage-import-keys.sh`. Garage 키는 지우면 같은 ID로 다시 못 가져옴
   - UptimeRobot: 첫 실사용자 서비스 공개 때
   - **Dozzle·배포 결과 메일**(결정 47·48) 적용 완료 [07](docs/07-logs-ui-and-deploy-notify.md): 로그 화면 `bash bootstrap/logs-ui.sh`(관리자 맥, `127.0.0.1:8888`), 배포·실패·상태 이상 메일 → `deploy@jsnspace.com`(Resend 키 `bootstrap/notify-secret.sh`). 새 서비스 연결은 docs/06 §6-1 7번
   - 에이전트 토큰 갱신: 2027-01-09 전, `bootstrap/renew-agent-kubeconfig.sh`
   - argocd egress 제한
-- 진행 중: `docs/06` jblog 온보딩. P3b·P4·**P5 완료**. svc-jblog **`v0.1.5` 실행 중**(비공개, 합성 글 1개, Synced/Healthy). jblog 다음 실제 릴리스 `v0.1.6`부터(에이전트 태그 경로). **다음 P6**(jblog 실데이터 반입·공개)은 전체 복구 훈련(06-5) 뒤, 사용자 지시 대기. 호스트 맥 잠자기(결정 12)는 P6 계획에서 결정. 새 서비스를 백업에 연결할 때는 docs/06 §6-1.
+- 진행 중: `docs/06` jblog 온보딩. P3b·P4·**P5 완료**. svc-jblog **`v0.1.5` 실행 중**(비공개, 합성 글 1개, Synced/Healthy). jblog 다음 실제 릴리스 `v0.1.6`부터(에이전트 태그 경로). **다음 P6**(jblog 실데이터 반입·공개): 전제(전체 복구 훈련) 충족, 사용자 지시 대기. 호스트 맥 잠자기(결정 12)는 P6 계획에서 결정. 새 서비스를 백업에 연결할 때는 docs/06 §6-1.
