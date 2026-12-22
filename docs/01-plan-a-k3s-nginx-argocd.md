@@ -102,6 +102,9 @@
 | **결정 45** | (2026-12-17) 관리자 맥에 **`brew install rclone`**(새 설치, 키트 단독 복호화용) ([06-4](06-4-p5-backup.md) G8) |
 | **결정 47** | (2026-12-19) **Dozzle 관리자 로그 화면**: k8s 모드, 서비스 namespace만(권한도 namespace 한정), 셸·재시작 끔, 외부 통신 차단, 관리자 맥 port-forward로만 접속 ([07](07-logs-ui-and-deploy-notify.md) E1·E2) |
 | **결정 48** | (2026-12-19) **배포 결과 메일**: ArgoCD Notifications, 배포 = 서비스 backend·frontend Deployment가 바뀐 반영, 받는 주소 `deploy@jsnspace.com` 별칭(Cloudflare Email Routing), 발송은 Resend 발송 전용 키, 메일은 허용 목록 필드만 ([07](07-logs-ui-and-deploy-notify.md) E3~E5) |
+| **결정 50** | (2026-12-22) P6: jblog 실데이터는 반입 없이 공개 후 새로 작성, **서버 맥 잠자기는 유지(결정 12 확정, 멈춤 수용)**, 외부 감시는 UptimeRobot 무료 ([06-6](06-6-p6-jblog-public.md) D1~D3) |
+| **결정 51** | (2026-12-22) P6 공개 전 합성 데이터는 jblog DB 재초기화로 정리 (06-6 D4) |
+| **결정 52** | (2026-12-22) 에이전트 `jblog_read`는 공개 후에도 전체 테이블 읽기 허용 — 민감 컬럼(GitHub 식별자·IP 해시·UA·토큰 해시·방문자 식별자·초안)이 AI 제공자에게 갈 수 있음을 수용, 결과를 옮기지 않는 운용 규칙, P7 때 재검토 (06-6 D5) |
 | **결정 49** | (2026-12-19) infra-apps `apps/jblog/backend.yaml` env의 관리자 GitHub 숫자 ID·로그인 콜백 주소·클러스터 내부 주소는 **그대로 두고 수용**(공개 정보이거나 쉽게 알 수 있고, git 기록에도 남아 옮겨도 효과 없음). 앞으로 개인을 특정하는 값은 처음부터 앱 비밀값으로(`agent/DEPLOY-GUIDE.md` §3) |
 | **결정 46** | (2026-12-19) **새 VM 전체 복구 훈련을 jblog 공개(P6) 전에 실시**(결정 43 보류를 변경). 서버 맥(RAM 16GB)에서 기존 VM을 멈추고 같은 사양 새 VM으로 훈련, 끝나면 기존 VM으로 되돌림. 계획 [06-5](06-5-full-recovery-drill.md) |
 | **결정 37** | (2026-12-17) P4b 태그 단계의 시간 기준을 "태그 후 15분"에서 **T1 CI 30분·T2 Sync 시작 10분·T3 operation 15분**으로 분리(모두 관찰 제한, X는 T3만). Codex 7차 반려 → 8차 승인 ([06-3](06-3-p4b-jblog-migration-drills.md) §5) |

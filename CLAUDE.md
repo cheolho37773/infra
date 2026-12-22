@@ -10,7 +10,7 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
 |---|---|
 | `docs/README.md` | 문서 색인, 결정 기록. **작업 전 먼저 읽기** |
 | `docs/01-plan-a-…md` | 기준 설계(A안, 현재 v4.4). §20 구축 기록, §20-2 계획과 달라진 점(편차 번호), §20-3 남은 일 |
-| `docs/00`, `04`, `05`, `06`, `07` | 공통 보안 / NAS(Garage) / 단계 6 외부 공개(Cloudflare) / jblog·space-hub 온보딩(계획, 하위 `06-1`~`06-5`: P3b 시험·P4 온보딩·P4b migration 시험·P5 백업·전체 복구 훈련) / Dozzle 로그 화면·배포 결과 메일(07) |
+| `docs/00`, `04`, `05`, `06`, `07` | 공통 보안 / NAS(Garage) / 단계 6 외부 공개(Cloudflare) / jblog·space-hub 온보딩(계획, 하위 `06-1`~`06-6`: P3b 시험·P4 온보딩·P4b migration 시험·P5 백업·전체 복구 훈련·P6 공개) / Dozzle 로그 화면·배포 결과 메일(07) |
 | `platform/` | 플랫폼 구성요소. 루트 앱은 `platform/apps/*.yaml`(ArgoCD app-of-apps, 루트 `platform`) |
 | `charts/service/` | 서비스 공통 Helm 차트. `values.schema.json`이 에이전트 값을 강제한다 |
 | `tenants/<svc>/` | 서비스 온보딩 매니페스트(관리자 전용). 예시는 `tenants/sample` |
@@ -96,7 +96,7 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
 ## 하지 않는 것
 
 - brew·claude를 임의로 업그레이드하지 않는다.
-- 호스트 맥 잠자기 끄기는 보류 중이다(결정 대기). 건드리지 않는다.
+- 호스트 맥 잠자기는 **유지로 확정**(결정 12·50, 멈춤 수용). 설정을 바꾸지 않는다.
 - 중첩 Claude 권한 우회 시험을 직접 실행하지 않는다.
 - 공개 중인 서비스에는 `kubectl scale`로 롤백하지 않는다. 먼저 터널 route를 내려 공개를 종료한다(docs/05 §9).
 
@@ -113,4 +113,4 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
   - **Dozzle·배포 결과 메일**(결정 47·48) 적용 완료 [07](docs/07-logs-ui-and-deploy-notify.md): 로그 화면 `bash bootstrap/logs-ui.sh`(관리자 맥, `127.0.0.1:8888`), 배포·실패·상태 이상 메일 → `deploy@jsnspace.com`(Resend 키 `bootstrap/notify-secret.sh`). 새 서비스 연결은 docs/06 §6-1 7번
   - 에이전트 토큰 갱신: 2027-01-09 전, `bootstrap/renew-agent-kubeconfig.sh`
   - argocd egress 제한
-- 진행 중: `docs/06` jblog 온보딩. P3b·P4·**P5 완료**. svc-jblog **`v0.1.5` 실행 중**(비공개, 합성 글 1개, Synced/Healthy). jblog 다음 실제 릴리스 `v0.1.6`부터(에이전트 태그 경로). **다음 P6**(jblog 실데이터 반입·공개): 전제(전체 복구 훈련) 충족, 사용자 지시 대기. 호스트 맥 잠자기(결정 12)는 P6 계획에서 결정. 새 서비스를 백업에 연결할 때는 docs/06 §6-1.
+- 진행 중: `docs/06` jblog 온보딩. P3b·P4·**P5 완료**. svc-jblog **`v0.1.5` 실행 중**(비공개, 합성 글 1개, Synced/Healthy). jblog 다음 실제 릴리스 `v0.1.6`부터(에이전트 태그 경로). **다음 P6**(jblog 공개): 계획 [06-6](docs/06-6-p6-jblog-public.md) v0.4 Codex 승인, 구축 지시 대기(결정 50~52). 새 서비스를 백업에 연결할 때는 docs/06 §6-1.
