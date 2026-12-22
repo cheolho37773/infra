@@ -20,7 +20,7 @@ spec:
         valuesObject:
           platform:
             service: jblog
-            mode: normal
+            mode: recovery               # 06-5 복구 훈련 R6 (R10에서 normal)
             host: jblog.jsnspace.com
             dbStorage: 5Gi
             db:
@@ -42,5 +42,4 @@ spec:
     - repoURL: https://github.com/cheolho37773/infra-apps.git
       targetRevision: main
       ref: apps
-  syncPolicy:
-    automated: { prune: true, selfHeal: true }
+  syncPolicy: {}                   # 06-5 복구 훈련 R6: 자동 동기화 끔 (R10에서 automated 복원)
