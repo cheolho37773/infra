@@ -32,7 +32,7 @@ ArgoCD는 두 저장소(`infra`, `infra-apps`)의 `main`을 감시하며, 바뀐
 | 로그 | **Grafana Alloy** → **Loki** (서비스별 tenant 분리), **Dozzle** (관리자 실시간 화면) |
 | 정책 | Kubernetes **NetworkPolicy**(기본 차단), **ValidatingAdmissionPolicy**, Pod Security Standards |
 | 백업 | Kubernetes CronJob → **rclone**(암호화) → 클라우드 오브젝트 스토리지 |
-| 알림 | ArgoCD Notifications(배포 결과 메일), 외부 heartbeat 감시 |
+| 알림 | ArgoCD Notifications(배포 결과 메일), 외부 heartbeat 감시, 외부 가동 감시(UptimeRobot) |
 
 ## 인프라 구성
 
@@ -100,7 +100,7 @@ sequenceDiagram
 |---|---|
 | 로그 | 서비스별 tenant로 Loki에 14일 보관. 서비스 에이전트는 자기 서비스 로그만 조회. 관리자는 Dozzle 실시간 화면 |
 | 배포 알림 | 서비스 배포 완료·반영 실패·상태 이상을 메일로 (본문은 허용된 필드만) |
-| 감시 | 서버 생존 heartbeat, 디스크 사용량, 백업 성공 여부를 외부 서비스로 감시 |
+| 감시 | 서버 생존 heartbeat, 디스크 사용량, 백업 성공 여부, 공개 서비스의 외부 접속 가능 여부를 외부 서비스로 감시 |
 | 백업 | 매일 DB 덤프 + 미디어를 암호화해 클라우드에 보관, 복원 훈련으로 검증 |
 | 롤백 | `infra-apps`에서 버전 커밋을 revert → ArgoCD가 이전 이미지로 되돌림 |
 | 재해 복구 | 서버가 통째로 사라져도 git 저장소 + 암호화 백업 + 별도 보관한 복구 키트만으로 새 서버를 다시 세우는 절차와 도구. 실서비스 공개 전에 전체 복구 훈련으로 검증 |

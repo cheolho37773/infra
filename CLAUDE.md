@@ -100,17 +100,17 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
 - 중첩 Claude 권한 우회 시험을 직접 실행하지 않는다.
 - 공개 중인 서비스에는 `kubectl scale`로 롤백하지 않는다. 먼저 터널 route를 내려 공개를 종료한다(docs/05 §9).
 
-## 현재 상태 (2026-12-22)
+## 현재 상태 (2026-12-22, jblog 공개 후)
 
 - 단계 0~11을 모두 마쳤다(A안 v4.1).
   - 도메인 `jsnspace.com`, 원격 관리 터널 `u-server`.
-  - **공개 중인 서비스는 없다.** svc-sample은 재검증용으로 남겨 두었다.
+  - **공개 중: jblog `https://jblog.jsnspace.com`**(2026-12-22 15:50~, P6). 되돌리기는 터널 route 삭제가 먼저(아래 "하지 않는 것"). svc-sample은 비공개, 재검증용으로 남겨 두었다.
+  - 외부 감시: UptimeRobot 모니터 2개(`/`·`/api/health`, 5분, 알림 = 사용자 메일). 잠자기 중 Down 알림은 수용(결정 50).
   - **백업(단계 11, P5) 운영 중**(2026-12-19 활성화): 매일 03:00 KST `backup/backup` CronJob → R2 `u-server-backup`(rclone crypt), 감시 healthchecks `u-server backup`(일정형, Grace 20시간). 계획·기록 [06-4](docs/06-4-p5-backup.md). 복구 키트 = 맥 + AES-256 dmg Google Drive(종이 비밀번호는 두 맥 밖).
 - 남은 일: `docs/01` §20-3
   - P5 후속: 분기 복원 훈련(2027-03), 기존 초기화 SQL `-v` 개선 (첫 예약 실행 2026-12-20 03:00 정상 확인)
   - **새 VM 전체 복구 훈련 완료**(2026-12-22, 결정 46, [06-5](docs/06-5-full-recovery-drill.md)): git·R2·Drive 키트만으로 약 1시간 45분. 도구 `bootstrap/01b-host-extra.sh`·`11-restore-kit-to-cluster.sh`·`12-garage-import-keys.sh`. Garage 키는 지우면 같은 ID로 다시 못 가져옴
-  - UptimeRobot: 첫 실사용자 서비스 공개 때
   - **Dozzle·배포 결과 메일**(결정 47·48) 적용 완료 [07](docs/07-logs-ui-and-deploy-notify.md): 로그 화면 `bash bootstrap/logs-ui.sh`(관리자 맥, `127.0.0.1:8888`), 배포·실패·상태 이상 메일 → `deploy@jsnspace.com`(Resend 키 `bootstrap/notify-secret.sh`). 새 서비스 연결은 docs/06 §6-1 7번
   - 에이전트 토큰 갱신: 2027-01-09 전, `bootstrap/renew-agent-kubeconfig.sh`
   - argocd egress 제한
-- 진행 중: `docs/06` jblog 온보딩. P3b·P4·**P5 완료**. svc-jblog **`v0.1.5` 실행 중**(비공개, 합성 글 1개, Synced/Healthy). jblog 다음 실제 릴리스 `v0.1.6`부터(에이전트 태그 경로). **다음 P6**(jblog 공개): 계획 [06-6](docs/06-6-p6-jblog-public.md) v0.4 Codex 승인, 구축 지시 대기(결정 50~52). 새 서비스를 백업에 연결할 때는 docs/06 §6-1.
+- 진행 중: `docs/06` jblog 온보딩. P3b·P4·**P5 완료**. svc-jblog **`v0.1.6` 공개 운영 중**(DB 재초기화 후 실데이터만, 배포는 에이전트 태그 경로). **P6 진행 중**([06-6](docs/06-6-p6-jblog-public.md) v0.5): P6-0~P6-5 완료, 남은 것 P6-6(사용자 첫 글·이미지 → 다음 날 03:00 세트 내용 확인, 첫 글은 그때까지 수정 금지)·P6-7(1주 관찰, §9-1에 날짜별 기록). 실데이터 규칙: 운영 DB는 행 수·구조만 조회, `jblog_read` 결과 비전달(결정 52), DB 변경 SQL 전 수동 백업. 새 서비스를 백업에 연결할 때는 docs/06 §6-1.
