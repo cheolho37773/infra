@@ -234,3 +234,4 @@
   - 사용자 확인: Security Events에 Custom rules 2건(E3 `jblog-internal-block`)·Rate limiting rules(E7 `api-rate-limit`) 기록. **E6**: 관리자 GitHub 로그인 성공(재초기화 뒤 첫 로그인), 관리자 외 계정 로그인 거부. DB 행 수로 교차 확인: `login_audits` SUCCESS 1·DENIED 1·ERROR 3(E8), `users` 1, `refresh_tokens` 1(거부 계정은 사용자·토큰 생성 없음).
 - **P6-4 완료** → P6-5.
 - 2026-12-22 **P6-5 완료**(사용자): UptimeRobot 무료 가입, 모니터 2개(`/`·`/api/health`, 5분, 알림 = 가입 메일). 시험: 모니터 ① URL을 `/uptimerobot-test`로 → Down 메일 → 원복 → Up 메일 수신. NGINX 로그(16:27~16:33 KST) UptimeRobot UA: `/uptimerobot-test` 404 ×4, `/` 200, `/api/health` 200(그 밖에 `/admin` 307·`/blog`·`/search` 각 1회 — 처음 등록 때 링크 확인으로 보임). Bot Fight Mode 꺼진 상태 유지.
+- 2026-12-23 **P6-7 1일차**: 03:00 백업 Job `backup-29966040` Complete(19초), 앱 16개 Synced/Healthy, jblog backend·frontend·postgres 재시작 0. 첫 글 아직 없음(posts 0·media 0) → P6-6 대기.

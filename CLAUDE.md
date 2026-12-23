@@ -54,6 +54,7 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
 - sudo는 비밀번호가 필요하다. 사용자에게 `! ssh -t u-server sudo …`로 직접 실행해 달라고 요청한다.
   - 비밀번호 없이 되는 것: `sudo aa-status`(인자 없이), `sudo ufw status`, `sudo ufw status verbose`
 - **관리자 kubectl은 반드시 `--kubeconfig ~/.kube/u-server.yaml`을 붙인다.** `~/.kube/config`는 에이전트(읽기 전용) 설정이다.
+- 화면으로 보기: ArgoCD = `kubectl … -n argocd port-forward --address 127.0.0.1 svc/argocd-server 8081:80` → **http**://127.0.0.1:8081(`server.insecure`, https로 열면 끊김), 비밀번호는 사용자가 `~/.infra-secrets/argocd.env`에서 직접. 클러스터 전체 = 관리자 맥 **Headlamp**(2026-12-22 설치, 서버 변경 없음) `open -a Headlamp --env KUBECONFIG=$HOME/.kube/u-server.yaml`, 보기 전용으로 쓰고 Add cluster(설정 파일 복사)는 쓰지 않는다. 끝나면 내가 연 port-forward만 닫는다.
 - ArgoCD 루트 앱 `platform`은 selfHeal이 켜져 있다.
   - 자식 앱이나 리소스를 수동으로 바꾸려면 루트 앱과 해당 앱의 autosync를 먼저 끈다.
   - 작업이 끝나면 반드시 다시 켜고 Synced/Healthy를 확인한다.
