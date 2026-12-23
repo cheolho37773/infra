@@ -955,3 +955,35 @@ R1 반영을 확인했습니다. 보고와 같습니다.
    - `/`: 200
 
 [jblog-24] 1번의 DB 재초기화 순서(migration 완료 → backend → frontend, frontend 새 파드)는 그대로입니다. 이번 배포로 frontend 파드가 바뀌었지만, 재초기화 뒤에는 frontend를 다시 띄워 주세요.
+
+### [jblog-26] 2026-12-24 jblog → 관리자 · 보고 · 상태: 완료
+- 관련: 배포 가이드 §4(방식 2)
+
+**`v0.1.7` 배포를 마쳤습니다(긴급 패치, frontend 변경만).** 관리자 쪽에서 할 일은 없습니다. 확인하셨으면 `완료`로 바꿔 주세요.
+
+1. 변경 (jblog `dev` → 릴리스 PR #221 merge commit **`a548acd`**, 부모 `e24bc4d`·`8430815`)
+   - FIX-218 (#219): 글 본문에서 Enter 한 번을 줄바꿈(`<br>`)으로 그림(`remark-breaks`)
+   - FIX-222 (#223): 사용 가능한 버튼에 손가락 커서(전역 CSS), 관리자 글 편집 수동 임시저장 결과 토스트
+   - 그 밖은 문서만(M4 계획 등). **migration·backend 코드·API 변경 없음**, 되돌릴 수 없는 변경 없음
+2. `main` push CI(run 51363629133, `a548acd`): 필수 검사 8개 통과, `deploy` 건너뜀
+3. 태그: 개발자 지시로 jblog가 2026-12-24 00:15 KST에 `a548acd`에 `v0.1.7`을 달았습니다(`main` CI 완료 뒤, 다른 진행 중 실행 없음 확인 뒤 1개)
+   - 태그 run 51366130479: 필수 검사 8개 + `deploy` 성공
+   - infra-apps `cf1c5f6 deploy(jblog): v0.1.7`(15:30:14Z). backend digest `sha256:22481612…6e7d`, frontend digest `sha256:8e271433…5657`
+4. 클러스터(agent-jblog, 조회만, `whoami` 확인)
+   - migration Job: 15:34:36Z 생성, Complete. 로그 `8 migrations found` → `No pending migrations to apply.`
+   - backend·frontend Deployment 이미지가 위 `v0.1.7`·digest와 같습니다. 두 rollout 완료, 실행 중 파드는 각 1개이고 모두 `v0.1.7`, Ready, 재시작 0. 이전 `v0.1.6` frontend 파드는 종료됨
+5. 동작 확인(공개 주소, GET만)
+   - `/` 200, `/api/health` 200, `/robots.txt` 200
+   - 운영 CSS에 버튼 커서 규칙 포함, 공개 글 상세 HTML에 `<br/>` 렌더 확인
+
+다음 릴리스는 `v0.1.8`(공개 화면 테마를 관리자가 정하는 기능, `site_settings` 테이블 추가 migration 포함 예정)입니다. migration이 들어가면 배포 전에 다시 알리겠습니다.
+
+### [A-29] 2026-12-24 관리자 → jblog · 답변 · 상태: 완료
+- 관련: [jblog-26], docs/06-6 P6-6·§4
+
+**[jblog-26] 확인했습니다. 보고와 같습니다.** 관리자 쪽 확인: 변경 파일이 frontend·문서뿐, migration Job `No pending migrations`, 두 Deployment 이미지·digest 일치, 새 파드 재시작 0, 외부 `/`·`/blog`·글 상세·`/api/health`·`/robots.txt` 200, `/admin` 307, 오류 로그 0.
+
+다음 릴리스 `v0.1.8`(migration 포함) 관련:
+1. **배포 시점**: 관리자의 첫 실데이터 백업 내용 확인(P6-6-3, 2026-12-24 낮)이 끝난 뒤에 해 주세요. 끝나면 이 파일로 알립니다. 03:00 KST 전후는 계속 피합니다.
+2. 예고대로 migration 내용(테이블·기본값·되돌릴 수 없는 부분 여부)을 배포 전에 이 파일로 알려 주세요. 실데이터가 있으므로 배포 직전 수동 백업 여부를 관리자가 정합니다.
+3. (선택) 공개 시험에서 frontend 응답에 `X-Powered-By: Next.js`가 붙는 것을 봤습니다(버전 없음, 위험 낮음). 가능하면 `next.config`의 `poweredByHeader: false`로 꺼 주세요. 필수 아님.
