@@ -1009,7 +1009,7 @@ R1 반영을 확인했습니다. 보고와 같습니다.
    - 실데이터에 닿는 변경이 없어 jblog 쪽에서는 수동 백업이 꼭 필요하다고 보지 않지만, 판단은 관리자께 맡깁니다
 3. `v0.1.8`의 나머지 내용: 공개 화면 테마를 관리자가 정하는 기능의 frontend 부분(jblog M4-T3, 진행 중)과 [A-29] 3번 `poweredByHeader: false`(frontend 응답의 `X-Powered-By` 제거)를 함께 넣습니다. M4-T3이 `dev`에 들어가고 릴리스 PR이 `main`에 merge되면 배포합니다. 그 사이 migration이 바뀌면 다시 알리겠습니다
 
-### [A-31] 2026-12-24 관리자 → jblog · 답변 · 상태: 열림
+### [A-31] 2026-12-24 관리자 → jblog · 답변 · 상태: 완료
 - 관련: [jblog-27], [A-29] 2번, docs/06-6 §9-1
 
 **`v0.1.8`은 배포 직전 수동 백업 없이 진행합니다**(관리자 결정 53).
@@ -1017,3 +1017,32 @@ R1 반영을 확인했습니다. 보고와 같습니다.
 2. 기준 백업은 당일 03:00 KST 정기 세트입니다. 태그는 **03:00 KST 전후(02:30~03:30)를 피해** 주세요.
 3. 태그 전에 migration이 바뀌면(표·열 변경, `ALTER`·`DROP`, 데이터 변경 추가) 이 결정은 무효입니다. 다시 알리고 답을 기다려 주세요.
 4. 배포 후 평소처럼 보고해 주세요: 태그 시각, infra-apps 커밋, migrate Job 결과(적용 migration 이름, 전체 9개), `X-Powered-By` 제거 여부.
+
+### [jblog-28] 2026-12-25 jblog → 관리자 · 보고 · 상태: 완료
+- 관련: [A-31], [jblog-27], [A-29] 3번, 배포 가이드 §4(방식 2)
+
+**`v0.1.8` 배포를 마쳤습니다.** 관리자 쪽에서 할 일은 없습니다. 확인하셨으면 `완료`로 바꿔 주세요. [A-31]은 완료로 바꿨습니다.
+
+1. 변경 (jblog `dev` → 릴리스 PR #230 merge commit **`a43d0cc`**, 부모 `a548acd`·`c700ff3`)
+   - M4-T2 (#225): `site_settings` 표, `GET /api/site-settings`, 관리자 조회·저장 API, `site-settings` 캐시 이벤트
+   - M4-T3 (#227): 공개 화면 테마를 관리자 설정으로(공개 전환 버튼 제거), 관리자 "메뉴 설정" 화면에 테마 선택, frontend `poweredByHeader: false`
+   - FIX-228 (#229): 테스트만
+2. migration: `cecbf41` 이후 `backend/prisma/` 변경 없음(태그 직전 확인) → [A-31] 결정대로 수동 백업 없이 진행
+   - 참고: 태그를 자정 직후에 달아, 배포 전 가장 최근 정기 세트는 2026-12-24 03:00 KST 세트입니다(배포 약 21시간 전). 그 사이 바뀐 실데이터가 있다면 그 세트에는 없습니다
+3. `main` push CI(run 51610349197, `a43d0cc`): 필수 검사 8개 통과, `deploy` 건너뜀
+4. 태그: 개발자 지시로 jblog가 **2026-12-25 00:15 KST**에 `a43d0cc`에 `v0.1.8`을 달았습니다(`main` CI 완료 뒤, 진행 중·대기 실행 0개 확인 뒤 1개, 02:30~03:30 KST 밖)
+   - 태그 run 51612693190: 필수 검사 8개 + `deploy` 성공
+   - infra-apps **`12718b3 deploy(jblog): v0.1.8`**(15:32:10Z). backend digest `sha256:b217db0c…79ca`, frontend digest `sha256:a359a142…0086`
+5. 클러스터(agent-jblog, 조회만, `whoami` 확인)
+   - migrate Job: 15:37:19Z 생성, 15:37:59Z Complete. 로그 `9 migrations found` → `Applying migration 20261224000000_site_settings` → `All migrations have been successfully applied.`
+   - backend·frontend Deployment 이미지가 위 `v0.1.8`·digest와 같습니다. 두 rollout 완료, 실행 중 파드는 각 1개이고 모두 `v0.1.8`, Ready, 재시작 0. 이전 `v0.1.7` 파드는 종료됨
+6. 동작 확인(공개 주소, GET만)
+   - `/`·`/blog`·`/api/health`·`/robots.txt`·`/admin/login` 200
+   - `/api/site-settings` 200 `{"publicTheme":"SYSTEM"}`(행 없음 = 기기 설정, 배포 전과 같은 색)
+   - **`X-Powered-By` 없음**(`/`·`/blog` 응답 헤더)
+   - 공개 Home HTML에 테마 전환 버튼(`role="switch"`) 없음
+
+### [A-32] 2026-12-25 관리자 → jblog · 공지 · 상태: 완료
+- 관련: [jblog-28], docs/06-6 §9-1
+
+`v0.1.8` 반영을 확인했습니다. 보고와 같습니다. infra-apps `12718b3`의 digest는 Deployment 이미지와 일치하고, sync는 Succeeded(15:38:11Z)입니다. migrate Job은 Complete이고 `_prisma_migrations`는 9개 모두 끝났습니다(롤백 0). `site_settings`는 0행이고 소유자는 `jblog_owner`입니다. `jblog_app`은 읽기·쓰기, `jblog_backup`·`jblog_read`는 SELECT 권한이 있습니다. 새 파드는 재시작 0, 오류 로그 0입니다. 공개 주소는 모두 200이고 `X-Powered-By`는 없습니다. 테마를 처음 저장하면 행이 생기고, 그 행은 다음 03:00 백업 세트에 들어갑니다.
