@@ -981,7 +981,7 @@ flowchart TB
 | VM 디스크 | **VM의 systemd timer**: `/`, `/srv/db`, `/srv/media` 80% | 실패 ping |
 | 로그 | kubelet `container-log-max-size=10Mi`, `max-files=3`, journald 1G. 장기 조회는 Loki(§13-1) | — |
 | 로그 디스크 | VM의 systemd timer에 `/srv/logs` 80% 추가 | 실패 ping |
-| 배포 결과 (결정 48) | ArgoCD Notifications → Resend SMTP → `deploy@jsnspace.com`(Cloudflare Email Routing → 개인 주소). 서비스 앱(라벨 `notify.u-server/deploy`): 배포 완료(backend·frontend Deployment가 바뀐 반영만)·반영 실패·상태 이상, 플랫폼 앱(라벨 `notify.u-server/platform`): 반영 실패·상태 이상 | 메일(허용 목록 필드만). 반영 실패는 ArgoCD 자동 재시도 5회 뒤라 **약 5분 늦게** 옴. 배포 중 수동 refresh 금지(편차 #39) |
+| 배포 결과 (결정 48) | ArgoCD Notifications → Resend SMTP → `deploy@jsnspace.com`(Cloudflare Email Routing → 개인 주소). 서비스 앱(라벨 `notify.u-server/deploy`): 배포 완료(backend·frontend Deployment가 바뀐 반영만)·반영 실패·상태 이상, 플랫폼 앱(라벨 `notify.u-server/platform`): 반영 실패·상태 이상 | 메일(허용 목록 필드만, 2026-12-25부터 HTML 카드·결정 54). 반영 실패는 ArgoCD 자동 재시도 5회 뒤라 **약 5분 늦게** 옴. 배포 중 수동 refresh 금지(편차 #39) |
 
 ### 13-1. 로그 수집과 조회 (결정 16)
 

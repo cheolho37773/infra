@@ -1,4 +1,4 @@
-# 07. 로그 화면(Dozzle)과 배포 결과 메일 계획 (v0.4, 2026-12-19) — Codex 1차 반려 → v0.2 → 2차 반려(필수 1) → v0.3(§10-2) → **3차 승인** → **적용 완료**(N0~N4, §9). v0.4: 구축 결과 반영(발신 주소 표시 이름 없음, 실패 메일 약 5분 지연)
+# 07. 로그 화면(Dozzle)과 배포 결과 메일 계획 (v0.4, 2026-12-19) — Codex 1차 반려 → v0.2 → 2차 반려(필수 1) → v0.3(§10-2) → **3차 승인** → **적용 완료**(N0~N4, §9). v0.4: 구축 결과 반영(발신 주소 표시 이름 없음, 실패 메일 약 5분 지연). **v0.5(2026-12-25): 메일 본문 HTML 카드 양식(결정 54, §4-2·§9)**
 
 근거: docs/01 §8(RBAC)·§10(NetworkPolicy)·§13(감시)·§13-1(로그)·§18(공개 저장소), docs/00 §1(개인정보), CLAUDE.md "비밀값", [06-5](06-5-full-recovery-drill.md)(전체 복구 훈련). 사용자 요청(2026-12-19): ① 서비스 로그를 바로바로 보고 싶다(Dozzle) ② 서비스가 배포되면 결과를 내 이메일로 받고 싶다. 사용자 결정: **추천안대로**(§2).
 
@@ -85,6 +85,16 @@
 
 제목 `[u-server] <앱 이름> 배포 완료|반영 실패|상태 이상`. 본문은 **앱 이름, 결과 종류, 완료 작업의 리비전 앞 7자리(소스별, 단일 소스 앱도 오류 없게), 바뀐 Deployment 이름, 작업 시작·종료 시각**만. `operationState.message`·리소스 메시지 원문·로그·값은 넣지 않는다. 상세는 "관리자 맥에서 `k -n argocd get app <앱>` / Dozzle로 확인" 안내 문구.
 
+**v0.5 HTML 카드(결정 54, 2026-12-25 적용).** `service.email`에 `html: true`, 세 템플릿 모두 HTML(색 띠 초록·빨강·노랑). 제목 `[u-server] ✅|❌|⚠️ <서비스> 배포 완료|반영 실패|상태 이상 · MM-DD HH:MM`(KST). 허용 목록에 더한 것:
+- namespace 이름, 리소스 kind/이름(반영 실패 = status≠Synced 또는 hook Failed/Error, 상태 이상 = health Degraded/Missing), 훅 Job 이름·hookType·hookPhase
+- 시각 KST·걸린 시간(상태 이상은 알림 시각)
+- 리비전별 저장소 이름과 앞 7자리. **커밋 링크는 공개 저장소 `cheolho37773/infra`·`infra-apps` 정확 일치만**, 그 외는 링크 없이
+- "서비스 열기" 버튼: `status.summary.externalURLs[0]`이 `^https?://[a-z0-9-]+[.]jsnspace[.]com/?$`일 때만 호스트를 뽑아 `https://<host>/`
+- 서비스 로고: 템플릿 안 고정 표(`dict "svc-jblog" "https://jblog.jsnspace.com/apple-icon.png"`). Gmail은 SVG·data: 이미지를 막아 공개 PNG 주소를 불러옴(메일을 열 때 jblog로 요청이 감, 서비스가 내려가면 로고 자리만 빔)
+- 동적 텍스트는 `html` 이스케이프, SHA는 `urlquery`. 텍스트 대체본 없음(수용)
+
+버전 태그는 넣을 수 없음(`status.summary.images` 비어 있음) → infra-apps 커밋 링크 제목(`deploy(<svc>): vX.Y.Z`)으로 확인. **템플릿을 고칠 때 규칙**: 필드가 없어도 렌더 오류가 나지 않게 부모부터 `with`로 확인하고 목록은 `list`로 초기화한다(렌더 오류 = 메일 누락). 고친 뒤 ① `helm template`으로 바뀌는 것이 `argocd-notifications-cm`뿐인지 ② `quay.io/argoproj/argocd:v3.6.4` 이미지의 `argocd admin notifications template notify <템플릿> <앱> --config-map <렌더한 cm> --secret :empty`로 운영 앱(다중·단일·외부 helm 소스) 렌더 오류 0 ③ 적용 뒤 시험 발송(§9 2026-12-25 명령)으로 확인한다. 새 서비스에 로고를 넣으려면 그 서비스의 공개 PNG 주소를 표에 더한다.
+
 ### 4-3. 구성 위치와 비밀값
 
 | 위치 | 내용 |
@@ -158,6 +168,7 @@
 ## 9. 진행 기록
 - 2026-12-19 **구축 지시 → N0**(로컬 시험 클러스터: 맥 docker k3s v1.37.3 = 운영 버전, metrics-server 포함): Dozzle v11.6.3 ① namespace 한정 Role만으로는 시작 실패(`nodes is forbidden … at the cluster scope`, fatal) → `nodes` ClusterRole, **list만으로 충분**(get·watch 제거 후 Ready·목록 정상) ② 연결 확인이 `default` ns 파드 목록을 조회(없으면 healthcheck 500) → `default` pods list Role ③ Ready·재시작 0, `port-forward --address 127.0.0.1` → 파드 `127.0.0.1:8080` HTTP 200, healthcheck는 `DOZZLE_ADDR`를 따라 `127.0.0.1` 사용(루프백 `127.0.0.1:8080` 확정), 보이는 컨테이너 = `svc-jblog`·`svc-sample`만(대조 `backup` 안 보임) ④ SA 권한: 서비스 ns pods·log yes / backup·kube-system pods, default 로그, secrets, exec, delete, patch, nodes proxy·stats no / default pods list·nodes list yes. 실시간 로그 화면은 운영 적용 후 브라우저 확인(N1-2). ArgoCD 차트 10.20.6: notifications 컨트롤러는 Secret을 마운트하지 않고 `--secret-name`으로 API 조회(Secret 없어도 기동), 차트 NetworkPolicy 없음. 트리거: 운영 Application(다중·단일 소스)에 문법 오류 없이 평가(현재 모두 false = 최근 배포 없음), 시험 클러스터에 운영 svc-jblog 상태를 고친 8가지 경우 → 배포됨만 deployed true, 그대로·log-proxy만·다른 `*-backend`(`cache-backend`)·리비전 불일치·Progressing은 false, Failed만 sync-failed, Degraded만 degraded. 알림 서비스 이름 `service.email`(수신자 `email:deploy@jsnspace.com`), Resend SMTP `smtp.resend.com:465`·사용자 `resend`·비밀번호 = API 키. 도구 `bootstrap/logs-ui.sh`·`notify-secret.sh` 가짜 값 시험 통과(에이전트 kubeconfig 거부, 형식·중복 거부, 클립보드 비움, 봉인 결과 평문 없음, `bash -x` 1줄). Codex 구현 1차 반려(필수 3: default pods list 설명·예외 명시, nodes get/watch 근거, 배포 판정 이름 범위) → 반영.
 - 2026-12-19: 사용자 요청·검토(가능) → 추천안 확정(결정 47·48) → v0.1 → Codex 1차 반려(필수 7) → v0.2 → 2차 반려(필수 1) → v0.3 → 3차 승인. 확인: `status.summary.images` 비어 있음(이미지 기반 판정 불가) → `syncResult.resources` Deployment `configured`로 배포 판정, `dozzle healthcheck`는 `localhost` 사용(루프백 주소 N0 확정).
+- 2026-12-25 **메일 양식 개선(결정 54)**: 사용자 요청("배포 완료 메일이 성의 없다") → HTML 카드 초안 → Codex 1차 반려(필수 4: 필드 누락 시 렌더 오류, 트리거가 보장하지 않는 문구, 링크·URL 경계와 이스케이프, 실제 수신·되돌리기 게이트) → 다시 작성, 로컬 docker k3s(v1.37.3)에 Application CRD + 가짜 앱 10개(syncResult 없음, operation={}, 리비전이 소스보다 짧음, resources·message·health 없음, 비공개 저장소, 이상한 URL)로 렌더 오류 0(CRD가 `operation`·`sync.status`·`syncResult.revision`을 필수로 강제해 그보다 빈 상태는 만들 수 없음) → 2차 반려(필수 1: 되돌리기 명령 kubeconfig 명시) → 3차 승인 → 사용자 요청으로 jblog 로고 추가 → 4차 승인 → 사용자 지시. 적용: 직전 helm rev 6(서버 매니페스트 = git HEAD 렌더 확인) → 커밋 `e2b1cf4` → `helm upgrade … -f platform/argocd/values.yaml --wait` = **rev 7**, 바뀐 것은 cm뿐(파드 재시작 0), 앱 전부 Synced/Healthy, 알림 컨트롤러 warning·error 0. 시험 발송(트리거·알림 이력과 무관): `k -n argocd exec deploy/argocd-notifications-controller -- argocd admin notifications template notify <svc-deployed|sync-failed|health-degraded> svc-jblog --recipient email:deploy@jsnspace.com` 3통 + `sync-failed backup` 1통, 모두 rc 0. 되돌리기: `KUBECONFIG=~/.kube/u-server.yaml helm rollback argocd 6 -n argocd --wait`(html 설정과 세 본문이 함께 복원).
 
 ## 10-2. Codex 2차 반영표 (반려 → v0.3)
 
