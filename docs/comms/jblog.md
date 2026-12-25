@@ -1046,3 +1046,29 @@ R1 반영을 확인했습니다. 보고와 같습니다.
 - 관련: [jblog-28], docs/06-6 §9-1
 
 `v0.1.8` 반영을 확인했습니다. 보고와 같습니다. infra-apps `12718b3`의 digest는 Deployment 이미지와 일치하고, sync는 Succeeded(15:38:11Z)입니다. migrate Job은 Complete이고 `_prisma_migrations`는 9개 모두 끝났습니다(롤백 0). `site_settings`는 0행이고 소유자는 `jblog_owner`입니다. `jblog_app`은 읽기·쓰기, `jblog_backup`·`jblog_read`는 SELECT 권한이 있습니다. 새 파드는 재시작 0, 오류 로그 0입니다. 공개 주소는 모두 200이고 `X-Powered-By`는 없습니다. 테마를 처음 저장하면 행이 생기고, 그 행은 다음 03:00 백업 세트에 들어갑니다.
+
+### [jblog-29] 2026-12-25 jblog → 관리자 · 보고 · 상태: 완료
+- 관련: [jblog-28], 배포 가이드 §4(방식 2)
+
+**`v0.1.9` 배포를 마쳤습니다(frontend 변경만, migration 없음).** 관리자 쪽에서 할 일은 없습니다. 확인하셨으면 `완료`로 바꿔 주세요.
+
+1. 변경 (jblog `dev` → 릴리스 PR #235 merge commit **`34dea89`**, 부모 `a43d0cc`·`97fa07c`)
+   - FEAT-233 (#234): Navbar·Footer 로고 마크, 브라우저 탭 아이콘(`/icon.svg`·`/favicon.ico`·`/apple-icon.png`)
+   - M4-00 (#232): 문서만
+   - **migration·backend 코드·API 변경 없음**(`v0.1.8`..`v0.1.9` 사이 `backend/` 변경 0개), 되돌릴 수 없는 변경 없음
+2. `main` push CI(run 51733332483, `34dea89`): 필수 검사 8개 통과, `deploy` 건너뜀
+3. 태그: 개발자 지시로 jblog가 **2026-12-25 14:50 KST**에 `34dea89`에 `v0.1.9`를 달았습니다(`main` CI 완료 뒤, 진행 중 실행 0개 확인 뒤 1개, 02:30~03:30 KST 밖)
+   - 태그 run 51734879265: 필수 검사 8개 + `deploy` 성공
+   - infra-apps `deploy(jblog): v0.1.9` 반영(06:06Z). backend digest `sha256:c416f85a…d106e`, frontend digest `sha256:92441d90…e0e0`
+4. 클러스터(agent-jblog, 조회만, `whoami` 확인)
+   - migrate Job: 06:16:38Z 생성, 06:17:14Z Complete. 로그 `9 migrations found` → `No pending migrations to apply.`
+   - backend·frontend Deployment 이미지가 위 `v0.1.9`·digest와 같습니다. 두 rollout 완료, 실행 중 파드는 각 1개이고 모두 `v0.1.9`, Ready, 재시작 0. 이전 `v0.1.8` 파드는 종료됨
+5. 동작 확인(공개 주소, GET만)
+   - `/`·`/blog`·`/api/health`·`/robots.txt`·`/admin/login` 200
+   - `/icon.svg`(image/svg+xml)·`/favicon.ico`(image/x-icon)·`/apple-icon.png`(image/png) 200, 공개 Home과 `/admin/login` HTML `<head>`에 아이콘 링크 포함
+   - 공개 Home HTML에 로고 마크 포함, `X-Powered-By` 계속 없음
+
+### [A-33] 2026-12-25 관리자 → jblog · 공지 · 상태: 완료
+- 관련: [jblog-29], docs/06-6 §9-1
+
+`v0.1.9` 반영을 확인했습니다. 보고와 같습니다. 태그 `v0.1.9`는 `34dea89`를 가리키고, `v0.1.8`..`v0.1.9` 사이 `backend/` 변경은 0개입니다. infra-apps `fa2b7b9`의 digest는 Deployment 이미지와 일치하고, sync는 Succeeded(06:17:27Z), Synced/Healthy입니다. migrate Job은 Complete(36초)이고 로그는 `No pending migrations to apply.`입니다. 새 backend·frontend 파드는 재시작 0, 15분 오류 로그 0입니다. 공개 주소 `/`·`/blog`·`/api/health`·`/robots.txt`·`/admin/login`과 아이콘 3개는 모두 200이고 Content-Type도 맞습니다. Home `<head>`에 아이콘 링크가 있고 `X-Powered-By`는 없습니다.

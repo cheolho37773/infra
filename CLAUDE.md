@@ -114,4 +114,4 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
   - **Dozzle·배포 결과 메일**(결정 47·48) 적용 완료 [07](docs/07-logs-ui-and-deploy-notify.md): 로그 화면 `bash bootstrap/logs-ui.sh`(관리자 맥, `127.0.0.1:8888`), 배포·실패·상태 이상 메일 → `deploy@jsnspace.com`(Resend 키 `bootstrap/notify-secret.sh`). 새 서비스 연결은 docs/06 §6-1 7번
   - 에이전트 토큰 갱신: 2027-01-09 전, `bootstrap/renew-agent-kubeconfig.sh`
   - argocd egress 제한
-- 진행 중: `docs/06` jblog 온보딩. P3b·P4·**P5 완료**. svc-jblog **`v0.1.8` 공개 운영 중**(12-25)(DB 재초기화 후 실데이터만, 배포는 에이전트 태그 경로). **P6 진행 중**([06-6](docs/06-6-p6-jblog-public.md) v0.5): P6-0~P6-5 완료, 남은 것 P6-6(사용자 첫 글·이미지 → 다음 날 03:00 세트 내용 확인, 첫 글은 그때까지 수정 금지)·P6-7(1주 관찰, §9-1에 날짜별 기록). 실데이터 규칙: 운영 DB는 행 수·구조만 조회, `jblog_read` 결과 비전달(결정 52), DB 변경 SQL 전 수동 백업. 새 서비스를 백업에 연결할 때는 docs/06 §6-1.
+- 진행 중: `docs/06` jblog 온보딩. P3b·P4·**P5 완료**. svc-jblog **`v0.1.9` 공개 운영 중**(12-25)(DB 재초기화 후 실데이터만, 배포는 에이전트 태그 경로). **P6 진행 중**([06-6](docs/06-6-p6-jblog-public.md) v0.5): P6-0~P6-5 완료, 남은 것 P6-6(사용자 첫 글·이미지 → 다음 날 03:00 세트 내용 확인, 첫 글은 그때까지 수정 금지)·P6-7(1주 관찰, §9-1에 날짜별 기록). 실데이터 규칙: 운영 DB는 행 수·구조만 조회, `jblog_read` 결과 비전달(결정 52), DB 변경 SQL 전 수동 백업. 새 서비스를 백업에 연결할 때는 docs/06 §6-1.
