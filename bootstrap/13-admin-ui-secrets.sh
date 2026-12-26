@@ -163,6 +163,7 @@ case "$cmd" in
     chmod 600 "$ENV"
     seal_dozzle
     echo "완료: $ENV (600) 생성, $OUT 봉인. Claude에게 'init 끝'이라고 알려 주세요. (나중에 복구 키트 갱신 필요)"
+    echo "주의: Dozzle·viewer 비밀번호는 방금 만든 무작위 32자입니다(직접 정한 값이 아님). 로그인할 때 '$0 clip dozzle|viewer'로 붙여넣고 브라우저에 저장하세요."
     ;;
   set-viewer) parse_kc "$@"; do_set_viewer ;;
   restore-admin)
