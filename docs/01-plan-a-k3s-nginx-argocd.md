@@ -20,7 +20,7 @@
 | v3.7 | 2026-12-09 | **구축 중 발견 사항 반영** (§20): AppArmor 컨테이너 프로필 보정, 에이전트 조회 계정을 `pg_read_all_data` → **public 스키마 SELECT**로 축소(pg_authid 노출 방지), pg_hba 서비스 DB만, PostgreSQL startupProbe, Loki rules 사이드카 끔, ArgoCD Ingress 상태 판정·차트 NetworkPolicy 끔, 플랫폼 namespace 들어오는 통신 제한, Garage 16GiB, heartbeat 30분, loop sparse 방지 |
 | v3.8 | 2026-12-09 | **결정 11 확정 (사용자)**: 에이전트는 사용자 맥 계정에서 그대로 실행(격리 없음, 위험 감수). 대신 **실수 방지 장치 3개**(① 서비스 저장소 `CLAUDE.md` 규칙 ② `kubectl` 기본 설정 = 에이전트 읽기 전용 kubeconfig ③ Claude Code 거부 규칙) + §8-2 우회 시험을 "실수 방지 확인 시험"으로 교체. fine-grained PAT 생략(격리가 없어 효과 없음) |
 | v4.0 | 2026-12-10 | **도메인 `jsnspace.com` 확보** → 결정 8 해소, 결정 19(외부 공개 방식) 확정. 단계 6 상세 계획 [05](05-stage6-public-exposure.md) (Codex 2회 검토 후 조건부 승인) |
-| v4.5 | 2026-12-26 | **서버 맥 잠자기 방지**(결정 55, 결정 12·50 변경): 12-26 VM 디스크 멈춤 장애(편차 #43), §13 heartbeat 유예 검토, §20-3 정리 |
+| v4.5 | 2026-12-26 | **서버 맥 잠자기 방지**(결정 55, 결정 12·50 변경): 12-26 VM 디스크 멈춤 장애(편차 #43), §13 heartbeat Grace 1시간, §20-3 정리 |
 | v4.4 | 2026-12-22 | **새 VM 전체 복구 훈련 통과**(결정 46, [06-5](06-5-full-recovery-drill.md) §9): §12 남은 위험·§12-4 실측(약 1시간 45분)·도구 `01b`·`11`·`12`, §20-1 행, 편차 #40~#42, §20-3 정리 |
 | v4.3 | 2026-12-19 | **Dozzle·배포 결과 메일 적용**(결정 47·48, [07](07-logs-ui-and-deploy-notify.md)): §8-4 Dozzle SA·알림 컨트롤러, §10 dozzle 통신·argocd SMTP 465, §13 배포 결과 메일, §13-1 관리자 실시간 화면, §15 자원, §20 기록·편차 #36~#39, §20-3 정리 |
 | v4.2 | 2026-12-19 | **결정 46**(전체 복구 훈련을 공개 전 실시, [06-5](06-5-full-recovery-drill.md)). 검토 중 발견한 문서 오류·누락 반영: §12-4 복구 모드 렌더 정정·새 VM 재구성 순서와 bootstrap 밖 단계, §17 단계 1·2·7 보완, 편차 #35 |
@@ -977,7 +977,7 @@ flowchart TB
 
 | 감시 | 방법 | 알림 |
 |---|---|---|
-| 서버 생존 | `ops` CronJob **30분마다** healthchecks.io ping (healthchecks 설정: Period 30분, Grace 6시간 → 약 6시간 30분 동안 신호가 없으면 알림) | 잠자기 보류(결정 12)로 맥이 잠들 때마다 알림이 오지 않도록 **유예 시간을 길게(6시간)** 설정. "오래 멈춰 있음"만 감지. 결정 55(잠자기 방지) 뒤 유예 단축 검토(§20-3) |
+| 서버 생존 | `ops` CronJob **30분마다** healthchecks.io ping (healthchecks 설정: Period 30분, **Grace 1시간** → 약 1시간 30분 동안 신호가 없으면 알림) | 2026-12-26 결정 55(잠자기 방지)에 맞춰 Grace 6시간 → **1시간**(사용자). 그전 6시간은 잠자기 보류(결정 12) 때 잠들 때마다 알림이 오지 않게 하려던 값 |
 | 외부 접속 | UptimeRobot 5분마다 `https://<svc>.jsnspace.com/…` — **보류** (2026-12-10 사용자 결정: 지금은 sample뿐. 실제 사용자가 있는 첫 서비스 공개 때 설정) | 실패 시 메일 |
 | 백업 | healthchecks **일정형 체크** `u-server backup`: Cron `0 3 * * *` Asia/Seoul, Grace 20시간. Job이 시작(`/start?rid=`)·성공·실패(`/fail`) ping (결정 42) | 실패는 즉시, 시작 후 20시간 안에 완료 없음·그날 23:00까지 무신호면 메일. 03:00~23:00 내내 맥이 잠든 날은 오탐(수용) |
 | VM 디스크 | **VM의 systemd timer**: `/`, `/srv/db`, `/srv/media` 80% | 실패 ping |
@@ -1143,7 +1143,7 @@ flowchart LR
 | 11 | buildx 기본 provenance가 이미지 인덱스를 만들어 `.Image` 라벨 조회가 달라짐 | `provenance: false`, `sbom: false` |
 | 12 | `kubectl auth can-i create pods/portforward`가 no로 잘못 답함 | `--subresource=portforward` 표기 사용 (§8-4) |
 | 13 | `gh pr merge --auto`를 PR 생성 직후 호출하면 자동 머지가 걸리지 않는 경우가 있음 | 에이전트 절차: PR 생성 후 `gh pr merge --auto --squash`가 성공했는지(`autoMergeRequest`) 확인 |
-| 14 | healthchecks.io 설정(사용자): Period 30분, Grace 6시간 | heartbeat CronJob 30분 |
+| 14 | healthchecks.io 설정(사용자): Period 30분, Grace 6시간(2026-12-26 1시간으로 단축, 결정 55) | heartbeat CronJob 30분 |
 | 15 | 호스트 맥 잠자기 동안 VM이 멈춘 흔적(커널 soft lockup 378초) | 결정 12(잠자기 보류)의 예상 영향. 서비스·ArgoCD는 깨어난 뒤 정상 |
 | 16 | (Codex 검토) AppArmor 보정의 ptrace가 필요 이상 | 스택 라벨 peer에는 `ptrace (read,readby)`만. 같은 보정이 containerd 상류에도 채택됨 |
 | 17 | (Codex 검토) owner 함수의 PUBLIC 실행 권한이 조회 계정 우회 경로가 될 수 있음 | 함수 기본 권한에서 PUBLIC 제거, app에만 부여 (차트 + 기존 DB 수동 적용) |
@@ -1188,6 +1188,5 @@ flowchart LR
 - (P5) R2 버킷 잠금(결정 44 보류): 실사용자 데이터 생기면 재검토
 - (P5) Time Machine을 켜게 되면 `~/.infra-secrets` 제외 여부 결정
 - (07) argocd 나가는 통신 제한(편차 #19): 할 때 GitHub 443 + **SMTP 465(Resend)** 허용. Resend 키는 `bash bootstrap/notify-secret.sh`(값 바꾸면 키트 갱신)
-- (결정 55) 서버 맥 **Amphetamine 설정 확인**(사용자): 로그인 시 실행, 앱 실행 시 세션 시작 = 무기한, "디스플레이가 닫혔을 때 시스템 잠자기 허용" 끔, 서버 맥 재부팅 뒤 세션 자동 시작. 확인 전까지는 재부팅 후 잠자기 방지가 빠질 수 있음
-- (결정 55) healthchecks `u-server heartbeat` Grace 6시간 단축 검토(잠자기 멈춤이 없어졌으므로 예: 1시간). 사용자 대시보드 설정
+- ~~(결정 55) Amphetamine 설정 확인·heartbeat Grace 단축~~ **완료**(2026-12-26 사용자: 로그인 시 실행·무기한 세션·닫힌 디스플레이 잠자기 불허 확인, Grace 1시간)
 - (07) 새 서비스 온보딩 때 Dozzle·알림 연결: [06 §6-1](06-onboarding-jblog-space-hub.md) 7번
