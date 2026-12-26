@@ -20,6 +20,7 @@
 | v3.7 | 2026-12-09 | **구축 중 발견 사항 반영** (§20): AppArmor 컨테이너 프로필 보정, 에이전트 조회 계정을 `pg_read_all_data` → **public 스키마 SELECT**로 축소(pg_authid 노출 방지), pg_hba 서비스 DB만, PostgreSQL startupProbe, Loki rules 사이드카 끔, ArgoCD Ingress 상태 판정·차트 NetworkPolicy 끔, 플랫폼 namespace 들어오는 통신 제한, Garage 16GiB, heartbeat 30분, loop sparse 방지 |
 | v3.8 | 2026-12-09 | **결정 11 확정 (사용자)**: 에이전트는 사용자 맥 계정에서 그대로 실행(격리 없음, 위험 감수). 대신 **실수 방지 장치 3개**(① 서비스 저장소 `CLAUDE.md` 규칙 ② `kubectl` 기본 설정 = 에이전트 읽기 전용 kubeconfig ③ Claude Code 거부 규칙) + §8-2 우회 시험을 "실수 방지 확인 시험"으로 교체. fine-grained PAT 생략(격리가 없어 효과 없음) |
 | v4.0 | 2026-12-10 | **도메인 `jsnspace.com` 확보** → 결정 8 해소, 결정 19(외부 공개 방식) 확정. 단계 6 상세 계획 [05](05-stage6-public-exposure.md) (Codex 2회 검토 후 조건부 승인) |
+| v4.5 | 2026-12-26 | **서버 맥 잠자기 방지**(결정 55, 결정 12·50 변경): 12-26 VM 디스크 멈춤 장애(편차 #43), §13 heartbeat 유예 검토, §20-3 정리 |
 | v4.4 | 2026-12-22 | **새 VM 전체 복구 훈련 통과**(결정 46, [06-5](06-5-full-recovery-drill.md) §9): §12 남은 위험·§12-4 실측(약 1시간 45분)·도구 `01b`·`11`·`12`, §20-1 행, 편차 #40~#42, §20-3 정리 |
 | v4.3 | 2026-12-19 | **Dozzle·배포 결과 메일 적용**(결정 47·48, [07](07-logs-ui-and-deploy-notify.md)): §8-4 Dozzle SA·알림 컨트롤러, §10 dozzle 통신·argocd SMTP 465, §13 배포 결과 메일, §13-1 관리자 실시간 화면, §15 자원, §20 기록·편차 #36~#39, §20-3 정리 |
 | v4.2 | 2026-12-19 | **결정 46**(전체 복구 훈련을 공개 전 실시, [06-5](06-5-full-recovery-drill.md)). 검토 중 발견한 문서 오류·누락 반영: §12-4 복구 모드 렌더 정정·새 VM 재구성 순서와 bootstrap 밖 단계, §17 단계 1·2·7 보완, 편차 #35 |
@@ -102,7 +103,8 @@
 | **결정 45** | (2026-12-17) 관리자 맥에 **`brew install rclone`**(새 설치, 키트 단독 복호화용) ([06-4](06-4-p5-backup.md) G8) |
 | **결정 47** | (2026-12-19) **Dozzle 관리자 로그 화면**: k8s 모드, 서비스 namespace만(권한도 namespace 한정), 셸·재시작 끔, 외부 통신 차단, 관리자 맥 port-forward로만 접속 ([07](07-logs-ui-and-deploy-notify.md) E1·E2) |
 | **결정 48** | (2026-12-19) **배포 결과 메일**: ArgoCD Notifications, 배포 = 서비스 backend·frontend Deployment가 바뀐 반영, 받는 주소 `deploy@jsnspace.com` 별칭(Cloudflare Email Routing), 발송은 Resend 발송 전용 키, 메일은 허용 목록 필드만 ([07](07-logs-ui-and-deploy-notify.md) E3~E5) |
-| **결정 50** | (2026-12-22) P6: jblog 실데이터는 반입 없이 공개 후 새로 작성, **서버 맥 잠자기는 유지(결정 12 확정, 멈춤 수용)**, 외부 감시는 UptimeRobot 무료 ([06-6](06-6-p6-jblog-public.md) D1~D3) |
+| **결정 55** | (2026-12-26) **서버 맥 잠자기 방지**(결정 12·50의 잠자기 유지를 변경, 사용자 직접 적용). Amphetamine 앱이 시스템·디스플레이 잠자기를 막음(pmset 기본값 `sleep 10`·`displaysleep 10`은 그대로). 계기: 12-26 장애(편차 #43) |
+| **결정 50** | (2026-12-22) P6: jblog 실데이터는 반입 없이 공개 후 새로 작성, **서버 맥 잠자기는 유지(결정 12 확정, 멈춤 수용)** → 잠자기 부분은 **결정 55로 변경**, 외부 감시는 UptimeRobot 무료 ([06-6](06-6-p6-jblog-public.md) D1~D3) |
 | **결정 51** | (2026-12-22) P6 공개 전 합성 데이터는 jblog DB 재초기화로 정리 (06-6 D4) |
 | **결정 52** | (2026-12-22) 에이전트 `jblog_read`는 공개 후에도 전체 테이블 읽기 허용 — 민감 컬럼(GitHub 식별자·IP 해시·UA·토큰 해시·방문자 식별자·초안)이 AI 제공자에게 갈 수 있음을 수용, 결과를 옮기지 않는 운용 규칙, P7 때 재검토 (06-6 D5) |
 | **결정 49** | (2026-12-19) infra-apps `apps/jblog/backend.yaml` env의 관리자 GitHub 숫자 ID·로그인 콜백 주소·클러스터 내부 주소는 **그대로 두고 수용**(공개 정보이거나 쉽게 알 수 있고, git 기록에도 남아 옮겨도 효과 없음). 앞으로 개인을 특정하는 값은 처음부터 앱 비밀값으로(`agent/DEPLOY-GUIDE.md` §3) |
@@ -110,7 +112,7 @@
 | **결정 37** | (2026-12-17) P4b 태그 단계의 시간 기준을 "태그 후 15분"에서 **T1 CI 30분·T2 Sync 시작 10분·T3 operation 15분**으로 분리(모두 관찰 제한, X는 T3만). Codex 7차 반려 → 8차 승인 ([06-3](06-3-p4b-jblog-migration-drills.md) §5) |
 | **결정 30** | (2026-12-16) 루트 앱 `platform` live syncPolicy를 Git(`prune: false`)에 맞춤(편차 #27 해소). 루트가 하위 Application을 자동 삭제하지 않게 함(하위 앱 자체 prune은 그대로). 영구 변경은 `root-app.yaml` 수정 + `kubectl apply`, 일시 중지·복원은 06-2 §5 JSON patch |
 | **결정 29** | (2026-12-16) P4 T-J6 #8b(노드가 아닌 192.168.x:443 차단)는 수신 대상이 없어 미실측 → #7 실측(10.42.x:443 차단, `backend-internet`의 사설 대역 `except` 동작) + 정책의 `192.168.0.0/16` except 정적 확인을 대체 검증으로 승인 |
-| **결정 12** | **호스트 맥 잠자기 끄기는 보류**. 맥이 잠들면 VM도 멈춰 서비스, ArgoCD 동기화, heartbeat가 함께 멈춤 (2026-12-04 실제로 발생). 가용성 위험을 수용하고 감시 알림을 완화 (§13) |
+| **결정 12** | **호스트 맥 잠자기 끄기는 보류**(→ 2026-12-26 **결정 55로 변경**: 잠자기 방지). 맥이 잠들면 VM도 멈춰 서비스, ArgoCD 동기화, heartbeat가 함께 멈춤 (2026-12-04 실제로 발생). 가용성 위험을 수용하고 감시 알림을 완화 (§13) |
 
 ## 2. 구성 요소
 
@@ -975,7 +977,7 @@ flowchart TB
 
 | 감시 | 방법 | 알림 |
 |---|---|---|
-| 서버 생존 | `ops` CronJob **30분마다** healthchecks.io ping (healthchecks 설정: Period 30분, Grace 6시간 → 약 6시간 30분 동안 신호가 없으면 알림) | 잠자기 보류(결정 12)로 맥이 잠들 때마다 알림이 오지 않도록 **유예 시간을 길게(6시간)** 설정. "오래 멈춰 있음"만 감지 |
+| 서버 생존 | `ops` CronJob **30분마다** healthchecks.io ping (healthchecks 설정: Period 30분, Grace 6시간 → 약 6시간 30분 동안 신호가 없으면 알림) | 잠자기 보류(결정 12)로 맥이 잠들 때마다 알림이 오지 않도록 **유예 시간을 길게(6시간)** 설정. "오래 멈춰 있음"만 감지. 결정 55(잠자기 방지) 뒤 유예 단축 검토(§20-3) |
 | 외부 접속 | UptimeRobot 5분마다 `https://<svc>.jsnspace.com/…` — **보류** (2026-12-10 사용자 결정: 지금은 sample뿐. 실제 사용자가 있는 첫 서비스 공개 때 설정) | 실패 시 메일 |
 | 백업 | healthchecks **일정형 체크** `u-server backup`: Cron `0 3 * * *` Asia/Seoul, Grace 20시간. Job이 시작(`/start?rid=`)·성공·실패(`/fail`) ping (결정 42) | 실패는 즉시, 시작 후 20시간 안에 완료 없음·그날 23:00까지 무신호면 메일. 03:00~23:00 내내 맥이 잠든 날은 오탐(수용) |
 | VM 디스크 | **VM의 systemd timer**: `/`, `/srv/db`, `/srv/media` 80% | 실패 ping |
@@ -1170,6 +1172,7 @@ flowchart LR
 | 40 | (06-5 R0) `garage key info`는 비밀 키를 출력하고, Garage는 **한 번 지운 키 ID를 다시 가져오지 못함**(KeyAlreadyExists) | 12는 key info 출력을 변수에만, 훈련·복구 중 Garage 키 삭제 금지(막히면 Garage 데이터 비우고 07부터) |
 | 41 | (06-5 R3·R5) 관리자 맥에서 `ssh -t host sudo bash ~/…`의 `~`가 맥 홈으로 바뀜, `!` 명령은 1_infra가 아닌 폴더에서 실행될 수 있음 | 서버 경로 `/home/jason/…`, 맥 도구는 절대 경로로 안내(06-5 정정) |
 | 42 | (06-5 R0-1) 기존 VM 내부 IP는 DHCP(192.168.64.2를 계속 받아 옴), 문서는 고정 전제 | 새 VM은 설치 화면에서 고정 IP. 기존 VM은 동작에 문제없어 그대로 둠(호스트 맥 공유 네트워크 DHCP가 같은 주소를 줌) |
+| 43 | (2026-12-26) 04:43 KST경 VM **디스크 쓰기 멈춤**(루트 dm-0·loop6·loop7 `jbd2 blocked for more than 245 seconds`, journald 재시작 실패 반복). DB 연결 실패(`/api/health` 503), heartbeat·Tailscale·SSH 중단. 메모리 안에서 도는 터널·프론트엔드는 응답. 맥이 깨어난 뒤에도 몇 시간 동안 풀리지 않음. 11:00 healthchecks DOWN 메일로 인지. 서버 맥 저장 공간 405Gi 여유라 공간 부족은 배제. 04:43 직전 잠자기 기록은 미확인(조회 범위 밖) | 11:17 서버 맥 재부팅 → 11:18 VM 자동 시작: ext4 저널 복구(loop5~7), PostgreSQL 자동 복구(WAL 3kB, 손실 없음), 앱 16개 Synced/Healthy, `/api/health` 200, 03:00 백업은 성공 상태. 11:29 **Idle Sleep**(pmset) → 11:35 깨어남까지 공개 사이트 530, VM soft lockup 161초 후 스스로 복귀. 대응: **결정 55**(잠자기 방지) |
 | 34 | (P5) 수동 Job이 CronJob ownerReference를 가져 CronJob 기록 한도(3/3)가 오래된 수동 Job을 자동 정리 | 시험 기록은 로그 대신 문서에 남김 |
 
 ### 20-3. 남은 일
@@ -1185,4 +1188,6 @@ flowchart LR
 - (P5) R2 버킷 잠금(결정 44 보류): 실사용자 데이터 생기면 재검토
 - (P5) Time Machine을 켜게 되면 `~/.infra-secrets` 제외 여부 결정
 - (07) argocd 나가는 통신 제한(편차 #19): 할 때 GitHub 443 + **SMTP 465(Resend)** 허용. Resend 키는 `bash bootstrap/notify-secret.sh`(값 바꾸면 키트 갱신)
+- (결정 55) 서버 맥 **Amphetamine 설정 확인**(사용자): 로그인 시 실행, 앱 실행 시 세션 시작 = 무기한, "디스플레이가 닫혔을 때 시스템 잠자기 허용" 끔, 서버 맥 재부팅 뒤 세션 자동 시작. 확인 전까지는 재부팅 후 잠자기 방지가 빠질 수 있음
+- (결정 55) healthchecks `u-server heartbeat` Grace 6시간 단축 검토(잠자기 멈춤이 없어졌으므로 예: 1시간). 사용자 대시보드 설정
 - (07) 새 서비스 온보딩 때 Dozzle·알림 연결: [06 §6-1](06-onboarding-jblog-space-hub.md) 7번
