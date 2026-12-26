@@ -1,0 +1,13 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: dozzle-users
+  namespace: dozzle
+spec:
+  encryptedData:
+    users.yml: AgBKQALjgS4uMonRgnTmKgO0nrdkbfHrcVpu9OVu2O+uZGX6LXoRE2qUkpMnCdh4rbIG4/Wil1dmg0Xan0kXK0G7zq9IpnLB6S4WSynI05unPm09ciGDkGf+IJVQct2YNYagl4eMvdvVKn20SCoSc0Iyn7w0/26LkQ+6LX5Zu6nteVYl25t1Ygb2nHYgQX6yksLbkH8xgUnkx4+pG72oCBOh9wat87nGPGCchwZ26ZyR4MCVcIrO+7UncnPrm7ug+Y5jaaNlx2OsN6DxZX11LyPcbSdSY6TZ2FgjkoLjWB9EZaDpYevQpH0Lmlo28evZKU8x63/Hr5UbTYhXNG+fzJAbcoJDpCcG87D1MiERcY4NC566q+8iVO5Yzbu6vsVRhNYqBz2FVPjZ2q+qRlM80qTrVuBeftnTFWXECAcavSQm/pKfYuQ3EmLRSforXGwqrRxEy1YFotBZsQmE3LvCtOlPR5vTofcjYu6NXKtiNFsJOjyiNyjrzfwKAtnHzJD0Yg6kphLGAOQlh7z3HrhmuEbkZdpR3gbxNOSGFdIuAJFRxy0c+8tanwAeJFOuQ2nP0O1CuP1XHTOEHiPXMd5jrk5PKg68hTYhuvTluOYk3P1nqKO6AVpMIghieGT/05aZahlUmyqrSvjIcJP8NA2STBsCgIZN7uwYC2kEx50F4gZFJBHwqySCmxEE5tENlGSJOSCnqQta+6ag9RGHi16z5QoTj64z1Yz7BFxtud5rbeXLP+qoJHjGyE+ginhmAeaYUlx8kX8H5OfnSJO9Cd7IrYIHFHgW0eJ5raA+jxQhcGDnUlMvmUYdFXbYcHZCXkQmT8XUtT4N/cf5Gm/91S8f
+  template:
+    metadata:
+      name: dozzle-users
+      namespace: dozzle
