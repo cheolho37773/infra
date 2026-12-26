@@ -1,14 +1,23 @@
-// Tailscale 접근 정책 (docs/00 §3). 관리 콘솔 Access controls에 붙여 넣어 사용.
+// Tailscale 접근 정책 (docs/00 §3, docs/08 §3-1). 관리 콘솔 Access controls → JSON editor에 붙여 넣어 사용.
 // - 기본 "모두 허용" 제거
 // - 내 기기 → u-server(tag:server): SSH(22), Kubernetes API(6443)만
+// - 관리자 계정 기기 → u-server: 관리 화면 443(ArgoCD)·8443(Dozzle) (결정 56, tailscale serve. Funnel 없음)
 // - u-server → 다른 기기: 없음
 // - 내 기기끼리는 모두 허용
+// - tag:test는 tests 전용 태그(어떤 기기에도 붙이지 않음)
 {
   "tagOwners": {
     "tag:server": ["autogroup:admin"],
+    "tag:test": ["autogroup:admin"],
   },
   "grants": [
     { "src": ["autogroup:member"], "dst": ["tag:server"], "ip": ["tcp:22", "tcp:6443"] },
+    { "src": ["autogroup:admin"], "dst": ["tag:server"], "ip": ["tcp:443", "tcp:8443"] },
     { "src": ["autogroup:member"], "dst": ["autogroup:self"], "ip": ["*"] },
+  ],
+  // 저장할 때 Tailscale이 검사한다(하나라도 틀리면 저장 안 됨)
+  "tests": [
+    { "src": "tag:test", "deny": ["tag:server:22", "tag:server:443", "tag:server:6443", "tag:server:8443"] },
+    { "src": "tag:server", "deny": ["tag:test:22", "tag:test:443"] },
   ],
 }

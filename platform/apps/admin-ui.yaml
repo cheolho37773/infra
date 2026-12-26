@@ -1,0 +1,15 @@
+# 관리 화면(ArgoCD·Dozzle) tailnet 접속용 Service (docs/08, 결정 56). 평문 매니페스트
+# 루트 앱은 prune: false → 이 파일을 지워도 앱은 남는다. 되돌리기는 docs/08 §10-4(앱 직접 삭제, finalizer가 Service 정리)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: admin-ui
+  namespace: argocd
+  labels: { notify.u-server/platform: "true" }
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: platform
+  source: { repoURL: https://github.com/cheolho37773/infra.git, targetRevision: main, path: platform/admin-ui }
+  destination: { server: https://kubernetes.default.svc, namespace: argocd }
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }

@@ -1,0 +1,21 @@
+# 관리 화면 tailnet 접속용 고정 ClusterIP (docs/08 §3-2, 결정 56).
+# 서버의 tailscale serve(bootstrap/13-admin-ui-serve.sh)가 이 두 주소로 넘긴다. IP를 바꾸면 그 스크립트도 같이 바꾼다.
+# 10.43.0.x = 서비스 대역 아래쪽 고정 할당 우선 구간(예약은 아님). 다른 파드 접근은 기존 정책(argocd same-namespace-only,
+# dozzle default-deny)이 막고, 노드 출발 통신은 정책과 무관하게 허용된다(S0-b 실측, 노드 = 신뢰 영역).
+apiVersion: v1
+kind: Service
+metadata: { name: argocd-ui, namespace: argocd, labels: { app.kubernetes.io/part-of: admin-ui } }
+spec:
+  type: ClusterIP
+  clusterIP: 10.43.0.200
+  selector: { app.kubernetes.io/instance: argocd, app.kubernetes.io/name: argocd-server }
+  ports: [{ name: http, port: 80, targetPort: 8080, protocol: TCP }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: dozzle-ui, namespace: dozzle, labels: { app.kubernetes.io/part-of: admin-ui } }
+spec:
+  type: ClusterIP
+  clusterIP: 10.43.0.201
+  selector: { app.kubernetes.io/name: dozzle }
+  ports: [{ name: http, port: 80, targetPort: 8080, protocol: TCP }]

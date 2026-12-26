@@ -77,6 +77,7 @@ flowchart LR
 | 관리 콘솔 → Access controls | grant 추가: src = 관리자 사용자(기존 22·6443과 같은 src), dst = `tag:server`, ip = `tcp:443`,`tcp:8443`. **확인**: 넓은 허용(`*`, `autogroup:member` 전체 포트 등) 없음, 공유(Share) 기기 없음, `tagOwners`의 `tag:server` 소유자 = 관리자만, `nodeAttrs`에 `funnel` 없음(와일드카드 대상 포함). **`tests`**: accept 관리자 → `tag:server:443`,`:8443`,`:22`,`:6443` / deny 관리자 → `tag:server:80`,`:8080`, `tag:server` → 관리자 기기 `:22`·`:443`, **가상 다른 사용자(`other@example.com`)·다른 태그(`tag:test`) → `tag:server:443`,`:8443`** (콘솔이 저장 시 검사, 실패하면 저장 안 됨) |
 | `u-server`(사용자 sudo) | `bootstrap/13-admin-ui-serve.sh apply`: `tailscale serve --bg --https=443 http://10.43.0.200:80` / `--https=8443 http://10.43.0.201:80` → `tailscale serve status --json`을 jq로 검사해 **`AllowFunnel`이 하나도 true가 아님**, 웹 핸들러가 정확히 두 개이고 **각각 포트·HTTPS·경로 `/`·대상(`http://10.43.0.200:80`, `http://10.43.0.201:80`)이 기대값과 같음**을 판정·출력(다르면 실패 종료). `check`(판정만), `reset`(긴급 차단 + 핸들러 0개 판정) |
 
+- **구현(S2)**: 정책 원본은 `bootstrap/tailscale-policy.hujson`(git, 콘솔 JSON editor에 붙여 넣음). 새 grant의 src는 `autogroup:admin`(기존 22·6443의 `autogroup:member`보다 좁힘 — 나중에 다른 사용자를 초대해도 관리 화면은 관리자만). `tests`는 메일 주소를 git에 쓰지 않도록 **태그만** 사용: 전용 태그 `tag:test`(어떤 기기에도 붙이지 않음) → `tag:server` 22·443·6443·8443 거부, `tag:server` → `tag:test` 거부. 관리자 → 443·8443 허용은 T1 실측으로 확인.
 - ufw는 tailnet 트래픽을 막지 못함(`ts-input`, docs/00 §2-3) → 경계는 ACL. serve는 tailscaled 사용자 공간에서 처리되어 `ss`로 다 보이지 않을 수 있으므로 **LAN·외부에서 실제 연결 시험**(T4)으로 판정.
 - serve 설정은 tailscaled 상태에 남아 재부팅 후 유지(T9로 확인). git 밖이므로 스크립트로 재현하고 06-5 복구 순서에 넣음(§3-5).
 
@@ -86,7 +87,7 @@ flowchart LR
 |---|---|
 | `platform/apps/admin-ui.yaml` | ArgoCD 앱 `admin-ui`(project `platform`, prune·selfHeal, **`resources-finalizer.argocd.argoproj.io` finalizer** — 앱 삭제 시 리소스도 삭제되게), 원본 `platform/admin-ui/` |
 | `platform/admin-ui/services.yaml` | Service `argocd-ui`(ns `argocd`, **`clusterIP: 10.43.0.200`**, selector = argocd-server 파드 라벨, 80→8080) / Service `dozzle-ui`(ns `dozzle`, **`clusterIP: 10.43.0.201`**, 80→8080). 고정 할당 우선 구간이라 자동 할당과 충돌 가능성이 낮지만 **예약은 아님** → 복구 때 선점되면 §3-5 |
-| `platform/admin-ui/networkpolicy.yaml` | `dozzle-ui-from-node`(dozzle ns, dozzle 파드, ipBlock = S0에서 측정한 노드 출발 주소, TCP 8080). argocd ns는 **기존 `same-namespace-only`로 다른 namespace가 이미 막혀 있으므로** S0 결과에 따라: 노드 출발이 정책과 무관하게 허용되면 정책 추가 없음, 막히면 같은 조건의 `argocd-ui-from-node` 추가. 어느 쪽이든 노드는 신뢰 영역(§0) |
+| ~~`platform/admin-ui/networkpolicy.yaml`~~ | **S0-b 결과로 만들지 않음**: 노드 출발 통신은 정책과 무관하게 허용되고(kube-router), 다른 파드는 기존 dozzle `default-deny`·argocd `same-namespace-only`가 막음. 노드 허용 정책은 "의도 기록"일 뿐이라 오해를 줄 수 있어 생략 |
 | `platform/dozzle/deployment.yaml` | **커밋 ②(루프백 유지)**: `DOZZLE_AUTH_PROVIDER=simple`, `DOZZLE_AUTH_TTL=12h`, Secret `dozzle-users`를 `/data/users.yml`에 읽기 전용 subPath(볼륨 `defaultMode: 0440` + 파드 `fsGroup: 65532`로 UID 65532가 읽음), pod template 주석 `u-server/dozzle-users-rev: "<회전 번호>"`(git에 기록되므로 selfHeal과 충돌 없음. subPath는 Secret 변경이 자동 반영되지 않으므로 **§3-3-1 순서**로 별도 커밋). **커밋 ③(인증 확인 뒤)**: `DOZZLE_ADDR` → `:8080`(IPv4·IPv6 둘 다, healthcheck의 `localhost`가 `::1`로 먼저 가는 문제 대응) |
 | `platform/dozzle/sealed-users.yaml` | 위 Secret(`users.yml`: 사용자 1명, `password`에는 **bcrypt 해시만**). 생성은 §3-3 |
 | `platform/argocd/values.yaml` (F4) | `configs.cm.accounts.viewer: login`, `configs.cm.users.anonymous.enabled: "false"`(명시), `configs.rbac."policy.csv"`에 `g, viewer, role:readonly`, `configs.rbac."policy.default": ""`(문자열). 반영은 07 N3·결정 54 때와 같은 방식: `KUBECONFIG=~/.kube/u-server.yaml bash bootstrap/04-argocd.sh` — **helm upgrade + projects·루트 앱 재적용**이므로 실행 전 `k diff -f platform/argocd/projects.yaml -f platform/argocd/root-app.yaml`이 비어 있음(git = live) 확인, 루트 앱 autosync를 끈 상태가 아님 확인 |
@@ -216,7 +217,14 @@ S0부터 클러스터·Tailscale을 건드리므로(시험 파드·시험 serve 
 
 ## 9. 구축 기록
 
-(S0부터 기록)
+### 9-1. S0 사전 확인 (2026-12-26)
+
+| # | 결과 |
+|---|---|
+| S0-a | ✅ 사용자 확인(원문은 채팅에 붙이지 않음): 규칙은 ① 내 기기 → `u-server` 22·6443 ② 내 기기끼리 전부 허용, 두 개. `u-server` 공유 없음, `tagOwners`의 `tag:server` = 관리자만, `funnel` 0건. 보강 실측: 관리자 맥 → `u-server` 22·6443 열림, **10250(kubelet, 서버는 모든 주소에서 듣는 중)·443 차단** → ②는 태그 기기 `u-server`에 적용되지 않음 |
+| S0-b | ✅ 시험 ns `policy-test`(echo = `traefik/whoami`, 고정 IP Service `10.43.0.250`) + `policy-test-client`(curl 파드). **노드 → ClusterIP·파드 IP: 출발 주소 `10.42.0.1`(cni0)**, 정책 없음·default-deny·default-deny+노드 ipBlock **세 경우 모두 200** → kube-router가 같은 노드 출발 통신을 정책과 무관하게 허용. **다른 ns 파드 → 같은 두 주소: 정책 없음 200(대조군), default-deny 연결 실패(rc 7), default-deny+노드 ipBlock도 연결 실패(rc 7)**, 파드 출발 주소는 자기 파드 IP(`10.42.0.87`, SNAT 없음). 진행 조건 ①② 충족. → **노드 허용 정책(`*-ui-from-node`)은 만들지 않음**(§3-2 변경, 편차 후보): dozzle `default-deny`가 그대로 다른 파드를 막고, 노드는 신뢰 영역(§0). 고정 IP `.200`·`.201` 미사용 확인 |
+| S0-d Dozzle | ✅ 고정 digest 이미지(맥 docker, amd64 에뮬레이션). `dozzle generate`는 비밀번호를 **인자로만** 받음 → 사용 안 함. **`htpasswd -niB`(표준 입력) 해시 부분(`$2y$…`)으로 simple 인증 동작**: 쿠키 없이 `/api/events/stream` 401, `/` → 307 `/login`, 틀린 비밀번호 `POST /api/token` 401, 맞는 비밀번호 200 + 쿠키 **`jwt`**(HttpOnly, SameSite=Lax). 세션 서명 키는 시작 때 `/data/session_secret`에 새로 만듦(emptyDir → **재시작하면 기존 세션 전부 무효**, §3-3-1 5번·T11 근거). `DOZZLE_ADDR=:8080`에서 `dozzle healthcheck` rc 0. 시험에는 가짜 비밀번호만 사용, 컨테이너·파일 삭제 |
+| S0-d ArgoCD | ✅ `v3.6.4` 태그 소스: `PUT /api/v1/account/password` 본문 `{newPassword, currentPassword, name}`, 로그인 `POST /api/v1/session` `{username, password}`, 로그아웃 `DELETE /api/v1/session`. 쿠키 `argocd.token` → Dozzle `jwt`와 이름 충돌 없음(포트별 분리는 안 되므로 서로의 쿠키를 받음 — T11에서 확인 후 수용 여부 질문) |
 
 ## 10. 되돌리기
 
