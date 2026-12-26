@@ -1,9 +1,12 @@
 # ArgoCD (chart argo-cd 10.20.6 / app v3.6.4). docs/01 §2, §8-3
-# UI는 공개하지 않음: Tailscale + kubectl port-forward로만 접속
+# UI는 인터넷에 공개하지 않음: tailnet 주소(tailscale serve, docs/08 결정 56) 또는 kubectl port-forward로만 접속
 configs:
   cm:
     exec.enabled: false
     admin.enabled: true
+    # 평소 보기용 읽기 전용 계정(docs/08 F4). 비밀번호는 bootstrap/13-admin-ui-secrets.sh set-viewer(API, git에 없음)
+    accounts.viewer: login
+    users.anonymous.enabled: "false"
     timeout.reconciliation: 180s        # infra-apps 감시 주기 약 3분
     timeout.reconciliation.jitter: 30s
     # Ingress는 ClusterIP 전용이라 외부 주소(status.loadBalancer)가 붙지 않음 → 외부 주소 없이도 정상으로 판정
@@ -12,8 +15,12 @@ configs:
       hs.status = "Healthy"
       hs.message = "ClusterIP 전용 Ingress (외부 공개는 Cloudflare Tunnel)"
       return hs
+  rbac:
+    policy.default: ""                 # 계정에 명시한 역할 외 기본 권한 없음
+    policy.csv: |
+      g, viewer, role:readonly
   params:
-    server.insecure: true               # TLS는 port-forward 구간에서 불필요 (외부 공개 없음)
+    server.insecure: true               # TLS는 tailscale serve(HTTPS 종료)·port-forward 구간에서 불필요
 dex:
   enabled: false
 notifications:
