@@ -28,7 +28,7 @@
 
 | # | 결정 | 확정 |
 |---|---|---|
-| E1 | Dozzle 접속 | 관리자 맥 port-forward만(`--address 127.0.0.1`) |
+| E1 | Dozzle 접속 | 관리자 맥 port-forward만(`--address 127.0.0.1`) → **2026-12-26 결정 56으로 변경**: tailnet 주소(`:8443`) + Dozzle 로그인, port-forward는 예비([08](08-admin-ui-remote-access.md)) |
 | E2 | Dozzle 범위 | 서비스 namespace만, **권한도 namespace 한정**(안 되면 중단·재설계), 셸·재시작 끔 |
 | E3 | 배포 알림 | ArgoCD Notifications |
 | E4 | 받는 주소 | `deploy@jsnspace.com` 별칭(Cloudflare Email Routing → 개인 주소, 개인 주소는 git에 없음) |

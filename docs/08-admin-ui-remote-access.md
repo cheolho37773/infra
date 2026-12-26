@@ -1,4 +1,4 @@
-# 08. 관리 화면(ArgoCD·Dozzle) 상시 접속 계획 (v0.4, 2026-12-26) — Codex 1차 반려(필수 9) → 2차 반려(필수 7) → **3차 조건부 승인**(필수 2) → v0.4 조건 반영(§11-2). **결정 56**(2026-12-26 사용자: A안, F2~F6 추천안) · **구축 지시**(2026-12-26) → S0 진행 중
+# 08. 관리 화면(ArgoCD·Dozzle) 상시 접속 계획 (v0.4, 2026-12-26) — Codex 1차 반려(필수 9) → 2차 반려(필수 7) → **3차 조건부 승인**(필수 2) → v0.4 조건 반영(§11-2). **결정 56**(2026-12-26 사용자: A안, F2~F6 추천안) · **구축 지시**(2026-12-26) → **적용 완료**(S0~S6, §9) · 결정 57(T9·T11)
 
 근거: docs/00 §2-3·§3(Tailscale 경계)·§4(Cloudflare Access 원칙), docs/01 §8·§10, docs/05 §0·§4-2·§8(cloudflared 도달 범위), docs/06-5(전체 복구), docs/07 §3(Dozzle, 결정 47 E1), CLAUDE.md "서버와 클러스터 접근"·"비밀값", 결정 11(에이전트가 관리자 맥 같은 OS 계정에서 격리 없이 실행).
 사용자 요청(2026-12-26): ArgoCD·Dozzle은 지금 관리자 맥에서 port-forward를 띄워야 화면을 볼 수 있다. **운영 서버에 상시 띄워서** 보고 싶다. **나만 접근 가능**해야 한다.
@@ -166,7 +166,7 @@ S0부터 클러스터·Tailscale을 건드리므로(시험 파드·시험 serve 
 |---|---|---|
 | T1 | 관리자 맥 브라우저: ArgoCD 주소 → viewer 로그인 → 앱 목록·상태 실시간 갱신 / Dozzle 주소 → 로그인 → jblog 로그 실시간 | 정상, port-forward 없음 |
 | T2 | **쿠키 없이**(관리자 맥, tailnet 경유. 스트림은 HTTP 상태 + 받은 바이트 수로 판정 — 시간 초과 종료 코드만으로 판정하지 않음): ArgoCD `GET /api/v1/applications`·`/api/v1/stream/applications`·`/api/v1/applications/<앱>/resource-tree` / Dozzle 컨테이너 목록·로그 스트림 API(S0-d에서 경로 확정) / 틀린 비밀번호 로그인 | ArgoCD 401, Dozzle 401 또는 로그인으로 이동(로그·목록 본문 없음), 로그인 거부 |
-| T2-b | viewer 권한(API, viewer 토큰) — **쓰기 요청 대상은 폐기용 시험 앱만**: admin이 `viewer-test` ns의 **Deployment 하나**(replicas 0, ArgoCD 기본 action `restart`가 있는 종류 — 미지원 action 오류와 RBAC 거부를 구별)를 관리하는 임시 Application `viewer-test`(임시 project, autosync 끔)를 만들고, viewer로 sync·앱 수정(PATCH)·리소스 삭제·리소스 action `restart`·앱 삭제를 요청. 같은 요청을 admin으로 하나(`restart`) 보내 성공하는지 양성 대조. 운영 앱에는 **읽기 요청만**(목록·로그) | 쓰기는 전부 403. 하나라도 성공하면 즉시 중단 → 시험 앱·project 정리, F4 RBAC 재검토. 로그 조회 허용 여부 기록(F4 설명 반영). 끝나면 시험 앱·project·`viewer-test` ns 삭제 |
+| T2-b | **(구축 때 변경, §9-2)** 권한 질의 API(`can-i`) + 존재하지 않는 앱에만 쓰기 시도로 대체(운영·시험 앱 변경 없음). 원래 계획: viewer 권한(API, viewer 토큰) — **쓰기 요청 대상은 폐기용 시험 앱만**: admin이 `viewer-test` ns의 **Deployment 하나**(replicas 0, ArgoCD 기본 action `restart`가 있는 종류 — 미지원 action 오류와 RBAC 거부를 구별)를 관리하는 임시 Application `viewer-test`(임시 project, autosync 끔)를 만들고, viewer로 sync·앱 수정(PATCH)·리소스 삭제·리소스 action `restart`·앱 삭제를 요청. 같은 요청을 admin으로 하나(`restart`) 보내 성공하는지 양성 대조. 운영 앱에는 **읽기 요청만**(목록·로그) | 쓰기는 전부 403. 하나라도 성공하면 즉시 중단 → 시험 앱·project 정리, F4 RBAC 재검토. 로그 조회 허용 여부 기록(F4 설명 반영). 끝나면 시험 앱·project·`viewer-test` ns 삭제 |
 | T3 | **클러스터 안 네트워크**(시험용 `policy-test` ns를 이때 새로 만들고 T3 끝에 삭제): 출발 = ⓐ `policy-test`의 egress 무제한 시험 파드 ⓑ 실제 서비스 파드(`svc-jblog` backend에서 `k exec`가 막혀 있으므로 같은 라벨·ns의 시험 파드) / 목적지 = 기존 `argocd-server` Service, `argocd-ui`·`dozzle-ui` Service, 두 파드 IP 8080, 서버 Tailscale 주소 443·8443. **대조군**: ⓐ → 정책 없는 echo 수신 서버 성공(송신 측이 막혀서 생긴 거짓 성공 배제) | ⓐⓑ → 관리 화면 목적지 전부 **TCP 실패**, 대조군 성공. (ⓑ는 서비스 egress 정책 때문에도 막힐 수 있어 ⓐ가 주 판정) |
 | T4 | **외부**: `dig`(공개 DNS 없음), 휴대폰 LTE·Tailscale 끔 → 서버 공인 IP는 원래 경로 없음, 같은 LAN 기기(Tailscale 없음) → `192.168.64.2`·호스트 맥 IP의 443·8443, 관리자 맥 Tailscale 끔 → 주소 | 전부 연결 실패 |
 | T5 | ACL: 콘솔 `tests` 통과(§3-1, 다른 사용자·태그 → 443·8443 거부 포함) + `u-server`에서 관리자 맥 22·443 시도 | tests 통과, 서버 → 관리자 기기 차단 |
@@ -225,6 +225,51 @@ S0부터 클러스터·Tailscale을 건드리므로(시험 파드·시험 serve 
 | S0-b | ✅ 시험 ns `policy-test`(echo = `traefik/whoami`, 고정 IP Service `10.43.0.250`) + `policy-test-client`(curl 파드). **노드 → ClusterIP·파드 IP: 출발 주소 `10.42.0.1`(cni0)**, 정책 없음·default-deny·default-deny+노드 ipBlock **세 경우 모두 200** → kube-router가 같은 노드 출발 통신을 정책과 무관하게 허용. **다른 ns 파드 → 같은 두 주소: 정책 없음 200(대조군), default-deny 연결 실패(rc 7), default-deny+노드 ipBlock도 연결 실패(rc 7)**, 파드 출발 주소는 자기 파드 IP(`10.42.0.87`, SNAT 없음). 진행 조건 ①② 충족. → **노드 허용 정책(`*-ui-from-node`)은 만들지 않음**(§3-2 변경, 편차 후보): dozzle `default-deny`가 그대로 다른 파드를 막고, 노드는 신뢰 영역(§0). 고정 IP `.200`·`.201` 미사용 확인 |
 | S0-d Dozzle | ✅ 고정 digest 이미지(맥 docker, amd64 에뮬레이션). `dozzle generate`는 비밀번호를 **인자로만** 받음 → 사용 안 함. **`htpasswd -niB`(표준 입력) 해시 부분(`$2y$…`)으로 simple 인증 동작**: 쿠키 없이 `/api/events/stream` 401, `/` → 307 `/login`, 틀린 비밀번호 `POST /api/token` 401, 맞는 비밀번호 200 + 쿠키 **`jwt`**(HttpOnly, SameSite=Lax). 세션 서명 키는 시작 때 `/data/session_secret`에 새로 만듦(emptyDir → **재시작하면 기존 세션 전부 무효**, §3-3-1 5번·T11 근거). `DOZZLE_ADDR=:8080`에서 `dozzle healthcheck` rc 0. 시험에는 가짜 비밀번호만 사용, 컨테이너·파일 삭제 |
 | S0-d ArgoCD | ✅ `v3.6.4` 태그 소스: `PUT /api/v1/account/password` 본문 `{newPassword, currentPassword, name}`, 로그인 `POST /api/v1/session` `{username, password}`, 로그아웃 `DELETE /api/v1/session`. 쿠키 `argocd.token` → Dozzle `jwt`와 이름 충돌 없음(포트별 분리는 안 되므로 서로의 쿠키를 받음 — T11에서 확인 후 수용 여부 질문) |
+
+### 9-2. 적용 (S1~S5, 2026-12-26)
+
+| # | 결과 |
+|---|---|
+| S1 | 사용자 `13-admin-ui-secrets.sh init` → `admin-ui.env`(600, Dozzle·viewer **무작위 32자**), `platform/dozzle/sealed-users.yaml`. 스크립트는 먼저 가짜 홈 폴더로 시험(init·check·누출 양성 1건 검출) — 그때 python 코드를 표준 입력으로 넘겨 비밀번호 파이프와 겹치는 버그를 발견해 `-c`로 고침 |
+| 커밋 ① `fd08750` | `admin-ui` 앱(finalizer) + Service `argocd-ui` `10.43.0.200`·`dozzle-ui` `10.43.0.201` + 13 스크립트 2개 + `bootstrap/tailscale-policy.hujson`(grant `autogroup:admin` → `tag:server` 443·8443, `tag:test`·tests). Synced/Healthy, 노드 → `10.43.0.200` 200 |
+| 커밋 ② `7628f00` | Dozzle simple 인증(루프백 유지, fsGroup 65532, Secret 0440 subPath, `dozzle-users-rev: "1"`, TTL 12h). port-forward: `/` 307 → `/login`, 스트림 401, 틀린 비밀번호 401. 파드 안 `users.yml` 109바이트 `root:65532 0440` |
+| 로그인 혼선 | 사용자가 **직접 정한 비밀번호**를 넣어 계속 실패(무작위 값이라는 안내 누락). 진단용 `test-dozzle`(클러스터 해시 ↔ 맥 비밀번호 일치 + 실제 로그인) 추가, 가짜 비밀번호로 init 전 과정 재현(kubeseal 대역)해 정상 확인 → 원인 확인 후 `clip dozzle` 붙여넣기로 로그인 성공. **운영 규칙에 반영**: 비밀번호는 무작위, 처음 한 번 `clip`으로 붙여넣고 브라우저에 저장 |
+| 커밋 ③ `6f35e2a` | `DOZZLE_ADDR=:8080` + **`enableServiceLinks: false`**(편차: Service 이름 `dozzle-ui`가 파드에 `DOZZLE_UI_*` 환경 변수 8개를 넣어 Dozzle이 자기 설정으로 읽으려 함 → 경고 8건 → 0건). push 직후 ArgoCD가 이전 리비전으로 확인해 약 8분 늦게 반영(GitHub 반영 지연, 다음 주기에 정상). 첫 readiness 1회 실패(듣기 시작 1초 전) 후 Ready. 노드 → `dozzle-ui` 307·스트림 401, port-forward 정상 |
+| 커밋 ④ `c22469f` | ArgoCD `accounts.viewer: login`, `users.anonymous.enabled: "false"`, `policy.default: ""`, `g, viewer, role:readonly`. 렌더 차이 = `argocd-cm`·`argocd-rbac-cm`(+ checksum 재시작)뿐, projects·루트 앱 diff 0 → `KUBECONFIG=… 04-argocd.sh`(**helm rev 8**), 앱 17개 Synced/Healthy |
+| set-viewer | 사용자 실행: admin 로그인 200 → viewer 비밀번호 변경 200 → 로그아웃 → viewer 로그인 200 |
+| S4 | 사용자: 콘솔 HTTPS Certificates 켬(S0-c), ACL을 `tailscale-policy.hujson`으로 교체 — 저장 성공(tests 통과) |
+| S5 | 서버에 `/home/jason/bootstrap/13-admin-ui-serve.sh` 복사(체크섬 일치) → 사용자 `sudo … apply` → `정상: 443 → http://10.43.0.200:80, 8443 → http://10.43.0.201:80, Funnel 없음` |
+
+### 9-3. 시험 (S6, 2026-12-26)
+
+| # | 결과 |
+|---|---|
+| T1 | ✅ 사용자 브라우저: ArgoCD(viewer)·Dozzle(admin) 로그인, 실시간 갱신 |
+| T2 | ✅ 맥(tailnet): ArgoCD `/` 200(로그인 화면, 인증서 정상), `/api/v1/applications`·`/api/v1/stream/applications` 401 / Dozzle `/` 307 → `/login`, `/api/events/stream` 401 |
+| T2-b | ✅ `test-viewer`(사용자 실행): `can-i` applications get·logs get = **yes**, sync·update·delete·action·override·exec create·projects update·clusters update·accounts update = **no**, 없는 앱 sync·삭제 403, 앱 목록 200(17개). **readonly는 로그 조회를 허용**(F4: viewer로 서비스 로그도 봄) |
+| T3 | ✅ `policy-test` 시험 파드 → `10.43.0.200`·`.201`, 두 파드 IP 8080, 기존 `argocd-server` ClusterIP, Tailscale 주소 443 = 전부 연결 실패(rc 7). 대조군(같은 파드 → kube-dns 메트릭) 200 |
+| T4 | 맥 tailnet 포트: 22·6443·443·8443 열림, 80·8080·10250 차단. 공개 DNS 레코드 없음. **휴대폰 LTE 시험은 사용자가 하지 않음**(공개 경로가 없어 위험 낮음, 기록만) |
+| T5 | ✅ ACL 저장 = tests 통과(`tag:test` → `tag:server` 22·443·6443·8443 거부, `tag:server` → `tag:test` 거부) |
+| T6 | 휴대폰 미사용(F2 범위 안, 필요하면 Tailscale 앱 로그인만) |
+| T7 | ✅ port-forward 예비 경로(`logs-ui.sh`, ArgoCD port-forward) 정상 |
+| T8 | ✅ Dozzle 파드 netns 시험 컨테이너: 1.1.1.1:443·GitHub 443 차단, API `10.43.0.1:443` 열림(대조군). `networkpolicy.yaml` 변경 없음 |
+| T9 | ✅ dozzle·argocd-server 파드 삭제 → 약 40초 만에 두 화면 복구 / ✅ **VM 재부팅**: 약 1분 안에 serve(443·8443) 유지·두 화면 복구, 앱 17개 Synced/Healthy, jblog `/`·`/api/health` 200 / ⏳ **서버 맥 재부팅은 다음 재시작 때 확인**(결정 57) |
+| T10 | ✅ Dozzle 로그 스트림을 연 채 `reset` → **열린 스트림도 끊김**(사용자 확인), 새 연결 rc 7, serve `{}` → `apply`로 복구. 긴급 차단에 Dozzle 재시작은 불필요 |
+| T11 | 쿠키 `argocd.token`(ArgoCD)·`jwt`(Dozzle, HttpOnly·SameSite=Lax): 같은 호스트라 포트와 관계없이 양쪽에 함께 전달됨 → **수용**(결정 57: 둘 다 관리자 전용 화면). Dozzle 재시작 시 세션 키(`/data/session_secret`, emptyDir)가 새로 생겨 기존 로그인 전부 무효 → 비밀번호 교체 후 재시작(§3-3-1)으로 옛 세션도 끊김 |
+| T12 | ✅ 사용자 `check`: 전체 0개. `git grep`(tailnet 이름·개인 메일) 0건, 커밋마다 gitleaks 통과 |
+
+**결정 57**(2026-12-26 사용자: 추천안): ㉠ T9 서버 맥 재부팅 확인은 다음에 맥을 재시작할 때(VM 재부팅으로 serve 유지는 확인) ㉡ T11 두 화면의 쿠키 상호 전달 수용.
+
+### 9-4. 계획과 달라진 점
+
+| 계획 | 실제 | 이유 |
+|---|---|---|
+| `platform/admin-ui/networkpolicy.yaml`(노드 출발 허용) | 만들지 않음 | S0-b: 같은 노드 출발은 정책과 무관하게 허용, 다른 파드는 기존 정책이 막음 |
+| T2-b 폐기용 시험 앱에 쓰기 요청 | `can-i` 질의 + 없는 앱 쓰기 | 운영·시험 리소스를 바꾸지 않고 같은 판정(권한 거부)을 얻음 |
+| Dozzle 해시 = `dozzle generate` 또는 htpasswd | htpasswd만 | `generate`는 비밀번호를 인자로만 받음 |
+| S3·S5 사용자 실행 | `04-argocd.sh`는 내가 실행(비밀값 없음) | 비밀값을 다루는 set-viewer·serve(sudo)만 사용자 |
+| 스크립트 하위 명령 | `test-dozzle`·`test-viewer` 추가 | 진단·T2-b용(출력은 숫자·판정만) |
+| Dozzle Deployment | `enableServiceLinks: false` 추가 | Service 이름 접두어가 Dozzle 환경 변수 접두어와 겹침 |
 
 ## 10. 되돌리기
 

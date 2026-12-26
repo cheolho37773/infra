@@ -20,6 +20,7 @@
 | v3.7 | 2026-12-09 | **구축 중 발견 사항 반영** (§20): AppArmor 컨테이너 프로필 보정, 에이전트 조회 계정을 `pg_read_all_data` → **public 스키마 SELECT**로 축소(pg_authid 노출 방지), pg_hba 서비스 DB만, PostgreSQL startupProbe, Loki rules 사이드카 끔, ArgoCD Ingress 상태 판정·차트 NetworkPolicy 끔, 플랫폼 namespace 들어오는 통신 제한, Garage 16GiB, heartbeat 30분, loop sparse 방지 |
 | v3.8 | 2026-12-09 | **결정 11 확정 (사용자)**: 에이전트는 사용자 맥 계정에서 그대로 실행(격리 없음, 위험 감수). 대신 **실수 방지 장치 3개**(① 서비스 저장소 `CLAUDE.md` 규칙 ② `kubectl` 기본 설정 = 에이전트 읽기 전용 kubeconfig ③ Claude Code 거부 규칙) + §8-2 우회 시험을 "실수 방지 확인 시험"으로 교체. fine-grained PAT 생략(격리가 없어 효과 없음) |
 | v4.0 | 2026-12-10 | **도메인 `jsnspace.com` 확보** → 결정 8 해소, 결정 19(외부 공개 방식) 확정. 단계 6 상세 계획 [05](05-stage6-public-exposure.md) (Codex 2회 검토 후 조건부 승인) |
+| v4.6 | 2026-12-26 | **관리 화면 상시 접속**(결정 56·57, [08](08-admin-ui-remote-access.md)): ArgoCD·Dozzle을 tailnet 주소(`tailscale serve` → 고정 ClusterIP `10.43.0.200`·`.201`)로, Dozzle simple 인증, ArgoCD `viewer`(readonly), Tailscale ACL 443·8443(`autogroup:admin`). §2 ArgoCD TLS, §10 dozzle·argocd 들어오는 통신, §13-1, §20 편차 #44~#46. B안(Cloudflare Access)은 08 §7-1에 기록만 |
 | v4.5 | 2026-12-26 | **서버 맥 잠자기 방지**(결정 55, 결정 12·50 변경): 12-26 VM 디스크 멈춤 장애(편차 #43), §13 heartbeat Grace 1시간, §20-3 정리 |
 | v4.4 | 2026-12-22 | **새 VM 전체 복구 훈련 통과**(결정 46, [06-5](06-5-full-recovery-drill.md) §9): §12 남은 위험·§12-4 실측(약 1시간 45분)·도구 `01b`·`11`·`12`, §20-1 행, 편차 #40~#42, §20-3 정리 |
 | v4.3 | 2026-12-19 | **Dozzle·배포 결과 메일 적용**(결정 47·48, [07](07-logs-ui-and-deploy-notify.md)): §8-4 Dozzle SA·알림 컨트롤러, §10 dozzle 통신·argocd SMTP 465, §13 배포 결과 메일, §13-1 관리자 실시간 화면, §15 자원, §20 기록·편차 #36~#39, §20-3 정리 |
@@ -241,7 +242,7 @@ flowchart TB
 | 서비스 리소스 | Service와 Ingress는 **관리자 차트에서만** 생성 (에이전트 값으로 타입이나 호스트를 바꿀 수 없음) |
 | Admission (차트 밖 우회 방지) | ValidatingAdmissionPolicy: `svc-*` namespace에서 ① Service `type`이 ClusterIP가 아니면 거부 ② `spec.externalIPs` 거부 ③ Pod `hostNetwork`, `hostPort`, `hostPath` 거부 (PSS baseline과 함께 이중 적용) |
 | 관리 UI | ArgoCD UI는 공개하지 않음. 공개가 필요하면 Cloudflare Access 앱을 **먼저** 만든 뒤 Ingress 추가 |
-| ArgoCD TLS | 내부 HTTP (`server.insecure: true`), `argocd` namespace는 외부 namespace에서 들어오는 연결 차단 |
+| ArgoCD TLS | 내부 HTTP (`server.insecure: true`), `argocd` namespace는 외부 namespace에서 들어오는 연결 차단. 화면은 tailnet 주소 `https://u-server.<tailnet>.ts.net`(tailscale serve가 HTTPS 종료, 결정 56) 또는 port-forward. 평소엔 `viewer`(readonly) |
 | 실제 사용자 IP | NGINX ConfigMap `real-ip-header: CF-Connecting-IP`, `set-real-ip-from: 10.42.0.0/16` |
 
 > ⚠️ NodePort는 kube-proxy의 iptables 규칙이 ufw보다 먼저 처리될 수 있어 **ufw로 막힌다고 가정하지 않습니다.** NodePort 자체를 만들지 못하게 하는 것(차트 + admission)이 방어선입니다.
@@ -868,7 +869,8 @@ seal_one() {
 | `svc-X`/log-proxy | `logging`/loki | 3100 |
 | `logging`/loki ← | `logging`/alloy, `svc-*`/log-proxy **만** (앱·DB 파드는 Loki에 접근 불가) | 3100 |
 | `argocd` | 인터넷 443 (GitHub), **465 SMTP(Resend, 알림 컨트롤러)**, 노드 IP 6443 — 현재 나가는 통신은 열려 있음(편차 #19). 제한할 때 465 허용 필수 | |
-| `dozzle`/dozzle | API(`10.43.0.1:443`, 노드 6443)만. 인터넷·kubelet 10250·서비스 파드 차단. 화면은 관리자 port-forward(`127.0.0.1:8080` 바인드) | |
+| `dozzle`/dozzle | API(`10.43.0.1:443`, 노드 6443)만. 인터넷·kubelet 10250·서비스 파드 차단. 화면은 `:8080`(로그인 필요): 들어오는 것은 default-deny(다른 파드 차단), 같은 노드 출발(tailscale serve → `dozzle-ui` `10.43.0.201`)은 정책과 무관하게 허용(편차 #44) | |
+| tailnet → 관리 화면 (결정 56) | 서버 `tailscale serve`(HTTPS 443 → `argocd-ui` `10.43.0.200` → argocd-server 8080, 8443 → `dozzle-ui`). 경계 = Tailscale ACL(`autogroup:admin` → `tag:server` 443·8443) + 화면 로그인. Funnel 없음, 공개 DNS 없음 | |
 | `svc-X`/backend → 인터넷 | **기본 차단**. 필요하면 관리자가 `tenants/`에 추가 | |
 
 ## 11. 데이터 저장 (Codex #9, #10)
@@ -992,7 +994,7 @@ flowchart TB
 | 수집 | **Grafana Alloy** Deployment 1개가 **Kubernetes API로 파드 로그를 읽음**(`loki.source.kubernetes`, hostPath 불필요 → `logging` namespace PSS baseline. 2026-12-09 구축 시 hostPath 방식에서 변경). `svc-*`는 **tenant = namespace 이름**, 플랫폼 namespace는 tenant `platform` |
 | 저장 | **Loki** 단일 바이너리, `auth_enabled: true`(멀티 tenant), 파일시스템 저장 `/srv/logs/loki`, 보관 **14일**(compactor retention), tenant별 수집 속도 제한(예: 1MB/s)과 조회 범위 제한(최대 14일, 조회 시간 제한 60초) |
 | 에이전트 조회 | 서비스 차트가 `svc-<svc>`에 **log-proxy**를 만듦. nginx 설정(관리자 고정): `GET`만, `/loki/api/v1/{query, query_range, labels, label/*/values, series, index/stats}`만 허용, **`X-Scope-OrgID: svc-<svc>`로 덮어씀**(클라이언트가 보낸 값 무시). 에이전트는 port-forward로 log-proxy에만 접속 |
-| 관리자 실시간 화면 (결정 47) | **Dozzle** v11.6.3(k8s 모드, 서비스 ns만, 셸·재시작 끔, 외부 통신 차단): 관리자 맥 `bash bootstrap/logs-ui.sh` → `http://127.0.0.1:8888`. 새 서비스는 `DOZZLE_NAMESPACE`·`tenants/<svc>/rbac-dozzle.yaml` 추가 |
+| 관리자 실시간 화면 (결정 47·56) | **Dozzle** v11.6.3(k8s 모드, 서비스 ns만, 셸·재시작 끔, 외부 통신 차단, **로그인 필요**): tailnet 주소 `https://u-server.<tailnet>.ts.net:8443`(결정 56, [08](08-admin-ui-remote-access.md)), 예비 경로 관리자 맥 `bash bootstrap/logs-ui.sh` → `http://127.0.0.1:8888`. 새 서비스는 `DOZZLE_NAMESPACE`·`tenants/<svc>/rbac-dozzle.yaml` 추가 |
 | 관리자 조회 | 관리자 kubeconfig로 Loki에 직접 port-forward (모든 tenant). Grafana UI는 **선택**(관리자 전용, 필요해지면 추가, 메모리 ~150Mi) |
 | 로그 내용 규칙 | 앱은 **비밀번호, 토큰, 전체 카드번호 등을 로그에 남기지 않음**. 로그는 에이전트(AI 모델 제공자 포함)가 읽을 수 있음 |
 | 수집 대상 아닌 것 | 노드 journald, 감사 로그 (관리자가 서버에서 직접 확인) |
@@ -1175,7 +1177,12 @@ flowchart LR
 | 43 | (2026-12-26) 04:43 KST경 VM **디스크 쓰기 멈춤**(루트 dm-0·loop6·loop7 `jbd2 blocked for more than 245 seconds`, journald 재시작 실패 반복). DB 연결 실패(`/api/health` 503), heartbeat·Tailscale·SSH 중단. 메모리 안에서 도는 터널·프론트엔드는 응답. 맥이 깨어난 뒤에도 몇 시간 동안 풀리지 않음. 11:00 healthchecks DOWN 메일로 인지. 서버 맥 저장 공간 405Gi 여유라 공간 부족은 배제. 04:43 직전 잠자기 기록은 미확인(조회 범위 밖) | 11:17 서버 맥 재부팅 → 11:18 VM 자동 시작: ext4 저널 복구(loop5~7), PostgreSQL 자동 복구(WAL 3kB, 손실 없음), 앱 16개 Synced/Healthy, `/api/health` 200, 03:00 백업은 성공 상태. 11:29 **Idle Sleep**(pmset) → 11:35 깨어남까지 공개 사이트 530, VM soft lockup 161초 후 스스로 복귀. 대응: **결정 55**(잠자기 방지) |
 | 34 | (P5) 수동 Job이 CronJob ownerReference를 가져 CronJob 기록 한도(3/3)가 오래된 수동 Job을 자동 정리 | 시험 기록은 로그 대신 문서에 남김 |
 
+| 44 | (08 S0-b) 같은 노드 출발 통신(출발 주소 cni0 `10.42.0.1`)은 kube-router가 **NetworkPolicy와 무관하게 허용**(default-deny에서도 200). 다른 파드는 default-deny + 노드 ipBlock 허용이 있어도 차단, 파드 출발은 SNAT 없음 | 노드 허용 정책을 만들지 않음. 노드 = 신뢰 영역(08 §0) |
+| 45 | (08 커밋 ③) Service 이름 `dozzle-ui`가 같은 ns 파드에 `DOZZLE_UI_*` 환경 변수를 넣어 Dozzle이 자기 설정 접두어(`DOZZLE_`)로 읽으려 함(경고 8건) | Dozzle `enableServiceLinks: false`. 앱 환경 변수 접두어와 같은 Service 이름을 피하거나 서비스 링크를 끔 |
+| 46 | (08 커밋 ③) push 직후 ArgoCD가 이전 리비전으로 확인(GitHub 반영 지연) → 약 8분 늦게 반영 | 다음 주기에 정상. 플랫폼 앱도 확인 전 리비전 일치를 먼저 봄 |
+
 ### 20-3. 남은 일
+- (08) 서버 맥 재부팅 후 관리 화면 복귀 확인(결정 57 ㉠): 다음에 서버 맥을 재시작할 때 `13-admin-ui-serve.sh check`·두 주소 확인
 - ⑩ 오류 주입 나머지 (GHCR 인증 오류, 버전 비교 오류): **보류** (2026-12-10 사용자 결정). 조용한 실패는 에이전트 배포 절차의 반영 커밋·새 파드 확인(`CLAUDE.md` 7~8단계)으로 잡음. 시험은 태그 번호를 소모하므로 **실데이터 서비스 도입 전 또는 배포 워크플로 수정 시** 실시. (참고 2026-12-15: 방식 2 `deploy-mono.yml`에서는 GHCR 쓰기 거부·deploy-bot 키 오류 실환경 확인, 버전 비교 오류는 로컬 하니스로 확인 — [06-1](06-1-p3b-test-procedure.md) §8. sample(방식 1) 보류는 그대로)
 - 에이전트 kubeconfig 토큰 수동 재발급: 다음 **2027-01-09 전** (§8-4, 자동화 A안은 보류)
 - UptimeRobot 외부 감시: **보류** (2026-12-10 사용자 결정: 지금은 sample뿐. 실제 사용자가 있는 첫 서비스 공개 때 설정). 그전까지 서버는 살아 있는데 외부 접속만 안 되는 장애(터널·Cloudflare 설정·NGINX·앱)는 알림 없음 → 수용. 절차 [05 §5](05-stage6-public-exposure.md) 6번

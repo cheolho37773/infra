@@ -6,6 +6,7 @@
 #   restore-local <키트의 infra-secrets 폴더>  (맥도 잃었을 때) 키트에서 argocd.env·admin-ui.env 복사
 #   clip dozzle|viewer|admin               비밀번호를 클립보드에만(30초 뒤 비움). 로그인 화면을 먼저 띄운 뒤 실행
 #   test-dozzle   --kubeconfig <파일>      저장된 비밀번호로 Dozzle 로그인 시도(HTTP 숫자만)
+#   test-viewer   --kubeconfig <파일>      viewer 권한 시험(권한 질의 + 없는 앱에만 쓰기 시도, 운영 변경 없음)
 #   rotate dozzle|viewer [--kubeconfig <파일>]  새 비밀번호(dozzle: 봉인 파일만 갱신, viewer: 바로 설정)
 #   check                                  누출 검사(개수만)
 # 비밀번호·해시·토큰은 화면·명령 인자에 내지 않는다(파일 → 파이프). 임시 파일은 성공·실패 모두 삭제.
@@ -189,6 +190,29 @@ case "$cmd" in
       echo "복사: $f ($(stat -f '%Lp' "$DIR/$f"))"
     done
     ;;
+  test-viewer)
+    # viewer 권한 시험(docs/08 T2-b). 운영 앱은 바꾸지 않음: 권한 질의(can-i) + 존재하지 않는 앱에만 쓰기 시도
+    parse_kc "$@"; need_env
+    writeval "$ENV" ARGOCD_VIEWER_PASSWORD "$TMPD/viewer"
+    start_pf
+    login viewer "$TMPD/viewer"
+    app=platform/svc-jblog
+    for q in "applications/get/$app:yes" "logs/get/$app:기록" "applications/sync/$app:no" "applications/update/$app:no" \
+             "applications/delete/$app:no" "applications/action/$app:no" "applications/override/$app:no" \
+             "exec/create/$app:no" "projects/update/platform:no" "clusters/update/*:no" "accounts/update/*:no"; do
+      path=${q%:*}; want=${q##*:}
+      c=$(api GET "/api/v1/account/can-i/$path")
+      v=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get("value",""))' "$TMPD/resp" 2>/dev/null || echo "?")
+      printf '  can-i %-40s = %-4s (기대 %s, HTTP %s)\n' "$path" "$v" "$want" "$c"
+    done
+    echo '{}' > "$TMPD/empty"
+    c=$(api POST /api/v1/applications/viewer-test-does-not-exist/sync "$TMPD/empty"); echo "  없는 앱 sync 시도: HTTP $c (기대 403)"
+    c=$(api DELETE /api/v1/applications/viewer-test-does-not-exist); echo "  없는 앱 삭제 시도: HTTP $c (기대 403)"
+    c=$(api GET /api/v1/applications); n=$(python3 -I -c 'import json,sys; print(len(json.load(open(sys.argv[1])).get("items") or []))' "$TMPD/resp" 2>/dev/null || echo "?")
+    echo "  앱 목록 조회: HTTP $c, 앱 ${n}개 (기대 200)"
+    rm -f "$TMPD/resp"
+    logout
+    ;;
   test-dozzle)
     # 저장된 비밀번호로 Dozzle 로그인을 직접 시도(HTTP 숫자만). 화면 로그인이 안 될 때 원인 구분용
     parse_kc "$@"; need_env
@@ -250,5 +274,5 @@ for l in open(sys.argv[1]).read().splitlines():
     echo "합계: $total (0이어야 정상)"
     [ "$total" -eq 0 ]
     ;;
-  *) sed -n '2,11p' "$0"; exit 2 ;;
+  *) sed -n '2,12p' "$0"; exit 2 ;;
 esac

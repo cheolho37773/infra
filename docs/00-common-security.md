@@ -121,6 +121,7 @@ Tailscale은 iptables `ts-input` 체인에서 `-i tailscale0 -j ACCEPT`로 **tai
 |---|---|
 | 기본 "모두 허용" 정책 | **삭제** |
 | 관리자 기기 → `u-server` | `tcp:22`, `tcp:6443` |
+| 관리자(`autogroup:admin`) → `u-server` | `tcp:443`(ArgoCD)·`tcp:8443`(Dozzle) — `tailscale serve`, Funnel 없음(결정 56, [08](08-admin-ui-remote-access.md)). 정책 원본 `bootstrap/tailscale-policy.hujson`, 저장 시 `tests`(전용 태그 `tag:test`) |
 | `u-server` → 다른 기기 | 없음 |
 | 에이전트 실행 기기(관리자 맥) → `u-server` | `tcp:6443` (에이전트 kubeconfig: 읽기 + 자기 namespace port-forward) |
 | 키 만료 | `u-server`는 만료 비활성화 (`tag:server` 노드, 2026-12-10 관리 콘솔에서 "Expiry disabled" 확인) |

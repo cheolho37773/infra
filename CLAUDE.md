@@ -10,7 +10,7 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
 |---|---|
 | `docs/README.md` | 문서 색인, 결정 기록. **작업 전 먼저 읽기** |
 | `docs/01-plan-a-…md` | 기준 설계(A안, 현재 v4.4). §20 구축 기록, §20-2 계획과 달라진 점(편차 번호), §20-3 남은 일 |
-| `docs/00`, `04`, `05`, `06`, `07` | 공통 보안 / NAS(Garage) / 단계 6 외부 공개(Cloudflare) / jblog·space-hub 온보딩(계획, 하위 `06-1`~`06-6`: P3b 시험·P4 온보딩·P4b migration 시험·P5 백업·전체 복구 훈련·P6 공개) / Dozzle 로그 화면·배포 결과 메일(07) |
+| `docs/00`, `04`, `05`, `06`, `07`, `08` | 공통 보안 / NAS(Garage) / 단계 6 외부 공개(Cloudflare) / jblog·space-hub 온보딩(계획, 하위 `06-1`~`06-6`: P3b 시험·P4 온보딩·P4b migration 시험·P5 백업·전체 복구 훈련·P6 공개) / Dozzle 로그 화면·배포 결과 메일(07) / 관리 화면 tailnet 상시 접속(08) |
 | `platform/` | 플랫폼 구성요소. 루트 앱은 `platform/apps/*.yaml`(ArgoCD app-of-apps, 루트 `platform`) |
 | `charts/service/` | 서비스 공통 Helm 차트. `values.schema.json`이 에이전트 값을 강제한다 |
 | `tenants/<svc>/` | 서비스 온보딩 매니페스트(관리자 전용). 예시는 `tenants/sample` |
@@ -54,7 +54,7 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
 - sudo는 비밀번호가 필요하다. 사용자에게 `! ssh -t u-server sudo …`로 직접 실행해 달라고 요청한다.
   - 비밀번호 없이 되는 것: `sudo aa-status`(인자 없이), `sudo ufw status`, `sudo ufw status verbose`
 - **관리자 kubectl은 반드시 `--kubeconfig ~/.kube/u-server.yaml`을 붙인다.** `~/.kube/config`는 에이전트(읽기 전용) 설정이다.
-- 화면으로 보기: ArgoCD = `kubectl … -n argocd port-forward --address 127.0.0.1 svc/argocd-server 8081:80` → **http**://127.0.0.1:8081(`server.insecure`, https로 열면 끊김), 비밀번호는 사용자가 `~/.infra-secrets/argocd.env`에서 직접. 클러스터 전체 = 관리자 맥 **Headlamp**(2026-12-22 설치, 서버 변경 없음) `open -a Headlamp --env KUBECONFIG=$HOME/.kube/u-server.yaml`, 보기 전용으로 쓰고 Add cluster(설정 파일 복사)는 쓰지 않는다. 끝나면 내가 연 port-forward만 닫는다.
+- 화면으로 보기(결정 56, docs/08): **ArgoCD `https://u-server.<tailnet>.ts.net`**(평소 `viewer`), **Dozzle `https://u-server.<tailnet>.ts.net:8443`**(`admin`). 관리자 Tailscale 기기에서만(ACL 443·8443), 서버 `tailscale serve` → 고정 ClusterIP `10.43.0.200`·`.201`. 비밀번호는 무작위 값이라 사용자가 `bash bootstrap/13-admin-ui-secrets.sh clip viewer|dozzle|admin`으로 붙여넣고 브라우저에 저장. 긴급 차단 `sudo bash /home/jason/bootstrap/13-admin-ui-serve.sh reset`(열린 스트림도 끊김). 예비 경로: ArgoCD = `kubectl … -n argocd port-forward --address 127.0.0.1 svc/argocd-server 8081:80` → **http**://127.0.0.1:8081(`server.insecure`, https로 열면 끊김), 비밀번호는 사용자가 `~/.infra-secrets/argocd.env`에서 직접. 클러스터 전체 = 관리자 맥 **Headlamp**(2026-12-22 설치, 서버 변경 없음) `open -a Headlamp --env KUBECONFIG=$HOME/.kube/u-server.yaml`, 보기 전용으로 쓰고 Add cluster(설정 파일 복사)는 쓰지 않는다. 끝나면 내가 연 port-forward만 닫는다.
 - ArgoCD 루트 앱 `platform`은 selfHeal이 켜져 있다.
   - 자식 앱이나 리소스를 수동으로 바꾸려면 루트 앱과 해당 앱의 autosync를 먼저 끈다.
   - 작업이 끝나면 반드시 다시 켜고 Synced/Healthy를 확인한다.
@@ -84,6 +84,9 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
   - 규칙은 **Deploy**해야 적용된다.
   - 1033 오류는 CNAME의 터널 ID가 잘못된 경우다.
 - `kubectl logs deploy/X`는 같은 라벨을 가진 시험 파드를 고를 수 있다. 셀렉터로 대상을 좁힌다.
+- Service 이름은 같은 ns 파드에 `<이름>_SERVICE_HOST` 같은 환경 변수로 들어간다. 앱의 환경 변수 접두어와 겹치면(예: `dozzle-ui` → `DOZZLE_UI_*`) 앱이 설정으로 읽으므로 `enableServiceLinks: false`(편차 #45).
+- 같은 노드에서 출발한 통신(tailscaled·kubelet)은 NetworkPolicy와 무관하게 허용된다(편차 #44). 노드 차단을 정책에 기대지 않는다.
+- 관리 화면 비밀번호(Dozzle·viewer)는 `13-admin-ui-secrets.sh`가 만든 **무작위 값**이다. 사용자에게 직접 정한 값이 아님을 먼저 알린다.
 - 앱 비밀값을 바꾸면 해당 컴포넌트만 재시작된다(차트 checksum 주석, `docs/06` C5). 복호화에 실패하면 SealedSecret이 Degraded가 되고 Deployment는 적용되지 않는다(P4 T-J7).
 - 루트 앱 `platform`은 자기 자신을 관리하지 않는다. **영구 설정 변경은 `platform/argocd/root-app.yaml` 수정 + `kubectl apply`**, 일시 중지·복원은 06-2 §5의 JSON patch로 한다(UI 토글 금지: 값이 남거나 바뀜, 결정 30).
 - infra-apps PR 브랜치는 롤백도 `change/<svc>/<설명>`이어야 values-check를 통과한다.

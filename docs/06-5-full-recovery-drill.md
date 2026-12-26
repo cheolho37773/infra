@@ -119,6 +119,7 @@
 3. (C) 보안 동작(완료 기준 5): admission 거부(서비스 ns에 NodePort Service 생성 시도), 서비스 netpol(backup·backend 경로 몇 개), RBAC(`kubectl auth can-i --as=system:serviceaccount:svc-jblog:agent-jblog` 핵심 4개), Loki 조회(tenant 없이 거부, platform tenant 조회).
 4. (C) 백업 경로(격리): 수동 Job 1회, `HC_MODE=off` + **`R2CRYPT_BASE=r2:u-server-backup/drill`**(upload.sh가 지원) → Complete, `drill/sets/<SET>/COMPLETE`. 공유 `sets/`·`media/`·`locks/`는 건드리지 않음. 네트워크 핵심 4개(postgres·Garage 열림, API 서버·backend 막힘).
 5. (사) 새 VM **재부팅** → (C) 마운트·AppArmor·k3s·앱 Synced/Healthy 복귀.
+5-1. (2026-12-26 추가, 결정 56) **관리 화면**: [08 §3-5](08-admin-ui-remote-access.md) 순서 — R6 게이트 ⑤에서 `admin-ui` 고정 IP 확인 → Dozzle 로그인 확인 → (사) `13-admin-ui-secrets.sh restore-admin --kubeconfig <훈련 kubeconfig>` → `set-viewer` → 새 노드 Tailscale(태그·HTTPS·funnel 없음) → (사) `sudo bash /home/jason/bootstrap/13-admin-ui-serve.sh apply`. 훈련에서는 기존 VM과 tailnet 이름이 겹치지 않게 새 노드 이름을 확인하고, 되돌릴 때(R11) 새 노드 serve는 `reset`.
 6. (C) 시간 합계·막힌 곳 기록.
 
 ### R11. 기존 VM으로 되돌리기 (D3-A) — 순서 고정
