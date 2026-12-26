@@ -1,5 +1,5 @@
 # 관리자 전용 실시간 로그 화면 (docs/07 §3, 결정 47). k8s 모드, 서비스 namespace만, 읽기 전용.
-# 접속: bootstrap/logs-ui.sh (관리자 kubeconfig port-forward). 로그인 필요(simple 인증, bootstrap/13-admin-ui-secrets.sh). 화면은 루프백에만 열려 클러스터 안 다른 파드는 접속 불가.
+# 접속: bootstrap/logs-ui.sh (관리자 kubeconfig port-forward). 로그인 필요(simple 인증, bootstrap/13-admin-ui-secrets.sh). 화면은 :8080(docs/08 커밋 ③), 다른 파드는 NetworkPolicy default-deny로 접속 불가.
 # 권한: 서비스 namespace마다 Role/RoleBinding(tenants/<svc>/rbac-dozzle.yaml) + 시작에 필요한 nodes list(ClusterRole, rbac-nodes.yaml)
 # + 연결 확인용 default pods list(rbac-ping.yaml). exec·쓰기·Secret·노드 프록시/통계 권한 없음.
 apiVersion: v1
@@ -19,6 +19,7 @@ spec:
       annotations: { u-server/dozzle-users-rev: "1" }
     spec:
       serviceAccountName: dozzle
+      enableServiceLinks: false                # dozzle-ui Service의 DOZZLE_UI_* 자동 환경 변수가 Dozzle 설정으로 읽히지 않게
       automountServiceAccountToken: true       # Kubernetes API로 로그를 읽음
       securityContext:
         runAsNonRoot: true
@@ -33,7 +34,8 @@ spec:
           env:
             - { name: DOZZLE_MODE, value: k8s }
             - { name: DOZZLE_NAMESPACE, value: "svc-jblog,svc-sample" }   # 새 서비스: 여기와 tenants/<svc>/rbac-dozzle.yaml
-            - { name: DOZZLE_ADDR, value: "127.0.0.1:8080" }   # 루프백만: port-forward는 파드 안 localhost로 들어오므로 동작, 다른 파드는 접속 불가 (N0 확인)
+            # 모든 주소(IPv4·IPv6): tailnet 화면(dozzle-ui Service ← 서버 tailscale serve)용. 다른 파드는 dozzle default-deny가 막음 (docs/08 S0-b)
+            - { name: DOZZLE_ADDR, value: ":8080" }
             - { name: DOZZLE_NO_ANALYTICS, value: "true" }
             - { name: DOZZLE_RELEASE_CHECK_MODE, value: manual }
             - { name: DOZZLE_IMAGE_CHECK_MODE, value: "off" }

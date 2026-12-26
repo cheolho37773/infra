@@ -4,7 +4,8 @@
 #   set-viewer    --kubeconfig <파일>      ArgoCD viewer 비밀번호 설정(admin으로 로그인, API)
 #   restore-admin --kubeconfig <파일>      (새 VM 전용) 새 ArgoCD admin 비밀번호를 argocd.env 값으로
 #   restore-local <키트의 infra-secrets 폴더>  (맥도 잃었을 때) 키트에서 argocd.env·admin-ui.env 복사
-#   clip dozzle|viewer|admin               비밀번호를 클립보드에만(30초 뒤 비움)
+#   clip dozzle|viewer|admin               비밀번호를 클립보드에만(30초 뒤 비움). 로그인 화면을 먼저 띄운 뒤 실행
+#   test-dozzle   --kubeconfig <파일>      저장된 비밀번호로 Dozzle 로그인 시도(HTTP 숫자만)
 #   rotate dozzle|viewer [--kubeconfig <파일>]  새 비밀번호(dozzle: 봉인 파일만 갱신, viewer: 바로 설정)
 #   check                                  누출 검사(개수만)
 # 비밀번호·해시·토큰은 화면·명령 인자에 내지 않는다(파일 → 파이프). 임시 파일은 성공·실패 모두 삭제.
@@ -188,6 +189,24 @@ case "$cmd" in
       echo "복사: $f ($(stat -f '%Lp' "$DIR/$f"))"
     done
     ;;
+  test-dozzle)
+    # 저장된 비밀번호로 Dozzle 로그인을 직접 시도(HTTP 숫자만). 화면 로그인이 안 될 때 원인 구분용
+    parse_kc "$@"; need_env
+    writeval "$ENV" DOZZLE_PASSWORD "$TMPD/dz"
+    # ① 클러스터 Secret의 해시 ↔ 맥의 비밀번호 (값은 파일로만)
+    "${K[@]}" -n dozzle get secret dozzle-users -o jsonpath='{.data.users\.yml}' | base64 -d > "$TMPD/users.yml"
+    sed -n 's/^ *password: "\(.*\)"$/\1/p' "$TMPD/users.yml" | head -1 > "$TMPD/hash"
+    { printf '%s:' "$DZ_USER"; cat "$TMPD/hash"; } > "$TMPD/htp"
+    if htpasswd -vi "$TMPD/htp" "$DZ_USER" < "$TMPD/dz" >/dev/null 2>&1; then echo "① 클러스터 해시 ↔ 맥 비밀번호: 일치"; else echo "① 클러스터 해시 ↔ 맥 비밀번호: 불일치"; fi
+    p=18190; while lsof -nP -iTCP:"$p" -sTCP:LISTEN >/dev/null 2>&1; do p=$((p + 1)); done
+    "${K[@]}" -n dozzle port-forward --address 127.0.0.1 deploy/dozzle "$p:8080" > "$TMPD/pf.log" 2>&1 &
+    PF=$!
+    for _ in $(seq 1 30); do grep -q "Forwarding from" "$TMPD/pf.log" && break; kill -0 "$PF" 2>/dev/null || break; sleep 0.3; done
+    grep -q "Forwarding from" "$TMPD/pf.log" || die "port-forward 실패"
+    c=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 -X POST --data-urlencode "username=$DZ_USER" \
+        --data-urlencode "password@$TMPD/dz" "http://127.0.0.1:$p/api/token" 2>/dev/null || echo 000)
+    echo "② 저장된 비밀번호로 Dozzle 로그인: HTTP $c (200 = 비밀번호·봉인 정상, 401 = 불일치)"
+    ;;
   clip)
     need_env
     case "${1:-}" in
@@ -231,5 +250,5 @@ for l in open(sys.argv[1]).read().splitlines():
     echo "합계: $total (0이어야 정상)"
     [ "$total" -eq 0 ]
     ;;
-  *) sed -n '2,10p' "$0"; exit 2 ;;
+  *) sed -n '2,11p' "$0"; exit 2 ;;
 esac
