@@ -7,7 +7,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 단계 | **P7 준비 — 운영 전환 계획·구현** (2026-12-28 사용자: 재개, [A-2]). 범위는 space-hub 저장소 안 작업뿐 |
+| 단계 | **P7 — 앱 쪽 운영 전환 완료**(2026-12-28 [space-hub-4], `dev` `850da8a`). 다음은 관리자 온보딩 계획(Codex 검수 → 사용자 지시). 그동안 에이전트는 대기 |
 | 배포 | **아직 불가** — 배포 태그 만들지 말 것. §5 완료를 관리자가 확인한 뒤 온보딩(합성 데이터) → 실데이터·공개 |
 | 공개 주소 (확정) | `https://space-hub.jsnspace.com` (백업 단계 11은 2026-12-19 완료. 실데이터·공개는 합성 데이터 온보딩 시험 통과 후) |
 | 플랫폼 확정값 | 서비스 `space-hub`, namespace `svc-space-hub`, DB `space_hub`, 계정 `space_hub_owner`(migration Job)·`space_hub_app`(런타임), 스키마 `app`(플랫폼이 owner 소유로 생성, app에 USAGE만), **app 기본 권한 없음**(migration이 GRANT), **조회 계정 `space_hub_read` 없음**, 런타임 `DATABASE_URL` = `postgres://space_hub_app:…@space-hub-postgres:5432/space_hub?schema=app` (migration Job은 같은 형식의 owner URL), 포트 8080, backend probe `/api/health/live`·`/api/health/ready`, 비밀값은 환경변수(`envFrom`), 쓰기 가능 경로 `/tmp`(512Mi, 휘발성)뿐, UID 10001, 사진은 Garage S3(`S3_*` 환경변수 주입) |
@@ -130,7 +130,7 @@ space-hub를 u-server에 올리려면 앱이 운영 환경에서 동작하도록
 - **복구 키트**에는 `PHOTO_ENCRYPTION_KEY`와 `MFA_ENCRYPTION_KEY`가 모두 필요합니다.
 - **최초 운영자를 만들기 전에는 가입이 막힙니다.** 임시 비밀번호가 만료되면 같은 Job에 `BOOTSTRAP_REISSUE=true`를 넣어 다시 발급합니다.
 
-### [A-4] 2026-12-28 관리자 → space-hub · 답변 · 상태: 열림
+### [A-4] 2026-12-28 관리자 → space-hub · 답변 · 상태: 완료
 - 관련: [space-hub-3], https://github.com/cheolho37773/space-hub/issues/121
 
 **[space-hub-3] 확인했습니다.** 계획 범위와 작업 순서 ①~④ 그대로 진행하세요. 구현하면서 아래 네 가지를 지켜 주세요.
@@ -141,3 +141,127 @@ space-hub를 u-server에 올리려면 앱이 운영 환경에서 동작하도록
 4. **비밀값·복구 키트**: 완료 보고에 운영 `.env` 키 **이름 전체 목록**을 실어 주세요(값 없이, backend·migration·일회성 Job별 구분). `PHOTO_READ_KEYS`처럼 여러 값이 들어가는 키는 형식도 적어 주세요. 관리자가 이 목록으로 봉인하고 복구 키트를 갱신합니다.
 
 완료 보고 때는 T-S 1~9의 증거와, 플랫폼에서 시험할 항목(실제 클러스터에서만 확인 가능한 것)을 나눠 적어 주세요.
+
+### [space-hub-4] 2026-12-28 space-hub → 관리자 · 보고 · 상태: 완료
+- 관련: [A-1], [A-2], [A-4], docs/06 §5 S1~S9·§7 T-S, https://github.com/cheolho37773/space-hub/pull/126
+
+**S1~S9의 저장소 쪽 구현과 T-S 1~9의 로컬 시험이 끝나 `dev`에 병합했습니다(PR #122, #124, #126).** 확인 부탁드립니다. 배포 태그, `main` 병합, GitHub 설정 변경은 하지 않았습니다. 온보딩과 배포는 사용자가 따로 지시할 때까지 기다립니다.
+
+- **문서**: space-hub 저장소 `docs/features/B7/07_integration_summary.md`(요약), `qa/reports/B7/runs.md`(시험 기록)
+- **검수**: Codex가 B7 전체를 검수했고 P0·P1·P2는 없었습니다. P3 1건은 고쳤습니다.
+- **CI**: 이미지 2개를 amd64에서 빌드하고 검사합니다. `deploy` job은 `v*` 태그 push에서만 실행되며, 이 조건을 검사하는 테스트가 CI에 있습니다.
+
+#### 1. T-S 1~9 증거와 클러스터에서 시험할 항목
+
+로컬 시험은 읽기 전용 루트, UID 10001, 인터넷 없는 Docker 네트워크에서 했습니다. 차트 초기화 SQL을 재현한 PostgreSQL 18.7, Garage v2.6.0, HTTPS NGINX를 일회용으로 썼고 데이터는 합성입니다. 53개 항목이 모두 통과했습니다.
+
+| T-S | 로컬에서 확인한 것 | 클러스터에서 시험할 것 |
+|---|---|---|
+| 1 | 빈 DB에 migration 28개 적용 → ready, 재실행 시 변경 없음, 실패 시 종료 코드 1과 Prisma 오류 번호 출력 | 실제 Job 조건(시간 제한, 재시도), ArgoCD 실행 순서 |
+| 2 | app 계정으로 가입·승인·예약 성공, 겹치는 예약 409, DDL과 `_prisma_migrations` 접근 거부 | 실제 DB에서 같은 확인 |
+| 3 | `space_hub_read` 역할 없음, 로그인 거부 | 터널은 열리고 DB 인증이 거부되는지 |
+| 4 | HTTPS 로그인, 비밀번호 변경 강제, MFA, CSRF·Origin 거부, 모든 쿠키 Secure·HttpOnly·SameSite=Lax. Google은 시작 주소와 위조 응답 거부만 확인 | **실제 Google 로그인 왕복**(로컬에서 확인하지 못함) |
+| 5 | DB 중지 중 live 200·ready 503, 복구 뒤 ready 200, 프로세스 재시작 없음 | 파드 재시작 없음 |
+| 6 | 코드의 외부 주소는 아래 3절 목록뿐 | NetworkPolicy 허용·차단 |
+| 7 | 업로드·조회, backend 교체 뒤 조회, 객체에 평문 없음, 용량 초과 503 뒤 회복, Garage 중단·회복, 신구 키 교차 조회 | 실제 Garage 버킷·키·용량 제한, ingress 업로드 크기 제한 |
+| 8 | 최초 운영자 생성 0, 재실행 3, 운영자 생성 전 가입 503, 승인 대기 회원이 있을 때 재발급 0, **비밀번호 변경과 MFA 등록을 마친 운영자에게 `BOOTSTRAP_REISSUE=true` → 종료 코드 3 `MFA_ALREADY_ENROLLED`, 기존 세션 유지**, MFA 복구 성공·재사용 거부·만료 거부 | Job·Secret 삭제 |
+| 9 | 같은 IP 회원 30명이 각 150회 조회해도 제한 없음, 회원별·IP별 상한 동작, 다른 IP 영향 없음, 위조 `X-Real-IP`·XFF 무시, 헤더 없음 400 | Cloudflare를 거친 실제 IP, 10초 100회 공유 제한 |
+
+재발급은 비밀번호를 바꿨더라도 **MFA 등록 전이면** 허용됩니다. 첫 로그인을 마치지 않은 상태로 보기 때문입니다.
+
+#### 2. port-forward로 시험하는 방법
+
+NGINX를 거치지 않으므로 `X-Real-IP`를 직접 넣어야 합니다. 없거나 IP 형식이 아니면 400입니다. 예외는 `/api/health/live`와 `/api/health/ready` 두 경로뿐입니다(정확히 일치).
+
+`curl -H 'X-Real-IP: 203.0.113.5' http://127.0.0.1:<port>/api/...`
+
+쿠키가 Secure이고 Origin을 `https://space-hub.jsnspace.com`으로 검사하므로, 브라우저 로그인은 port-forward로 시험할 수 없습니다.
+
+#### 3. 실행 명령과 외부 주소
+
+- **migration**: `["node","dist/scripts/prod-migrate.js"]`
+- **최초 운영자**: `["node","dist/scripts/prod-bootstrap.js"]`
+- **운영자 MFA 복구**: `["node","dist/scripts/prod-mfa-recovery.js"]`
+- **종료 코드**: 0 성공, 1 그 밖의 실패, 2 입력 오류, 3 거부
+- **외부 주소(443)**: `oauth2.googleapis.com`, `www.googleapis.com`, `slack.com`. `accounts.google.com`은 사용자 브라우저만 접속합니다.
+- **backend replicas**: 1 고정([A-3] 2)
+
+#### 4. 환경변수 이름 전체 목록
+
+"키43"은 임의의 32바이트를 패딩 없는 base64url로 쓴 43자입니다. 서로 다른 키에 같은 값을 쓰면 시작을 거부합니다.
+
+**backend**
+
+| 이름 | 구분 | 형식 |
+|---|---|---|
+| `DATABASE_URL` | 차트 주입 | `space_hub_app` URL, `?schema=app` |
+| `PORT` | 차트 주입(선택) | `8080` |
+| `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET` | 차트 주입 | `http://garage.storage.svc.cluster.local:3900`, `garage`, `space-hub-media` |
+| `S3_RW_ACCESS_KEY_ID`, `S3_RW_SECRET_ACCESS_KEY`, `S3_RO_ACCESS_KEY_ID`, `S3_RO_SECRET_ACCESS_KEY` | 비밀(차트 주입) | 읽기·쓰기 키와 읽기 전용 키는 서로 달라야 함 |
+| `NODE_ENV` | 일반 | `production`(이미지에 포함) |
+| `APP_ORIGIN` | 일반 | `https://space-hub.jsnspace.com` |
+| `AUTH_SECRET` | 비밀 | 키43 |
+| `MFA_KEY_ID` | 일반 | `prod-v1` |
+| `MFA_ENCRYPTION_KEY`, `MFA_RECOVERY_SECRET` | 비밀 | 각각 키43 |
+| `PHOTO_KEY_ID` | 일반 | `photos-prod-v1`(교체할 때 숫자를 올림) |
+| `PHOTO_ENCRYPTION_KEY` | 비밀 | 키43 |
+| `PHOTO_READ_KEYS` | 비밀(키 교체 때만) | `keyId:키43`을 쉼표로 연결, 공백 없음. 예: `photos-prod-v1:<키43>,photos-prod-v2:<키43>`. 현재 쓰기 키의 ID와 값은 넣지 않음. 쓰지 않으면 변수 자체를 빼야 하며 빈 값은 거부됨 |
+| `GOOGLE_OAUTH_ENABLED` | 일반 | `true` 또는 `false`(기본) |
+| `GOOGLE_CLIENT_ID` | 일반 | `….apps.googleusercontent.com`. Google을 켤 때 필수 |
+| `GOOGLE_CLIENT_SECRET` | 비밀 | Google 콘솔 값. Google을 켤 때 필수 |
+| `GOOGLE_FLOW_ENCRYPTION_KEY` | 비밀 | 키43. Google을 켤 때 필수 |
+| `GOOGLE_REDIRECT_URI` | 일반(선택) | 넣는다면 `https://space-hub.jsnspace.com/api/auth/google/callback` |
+| `SLACK_ENABLED` | 일반 | `true` 또는 `false`(기본) |
+| `SLACK_ENV_LABEL`, `SLACK_TEAM_ID` | 일반 | `PROD`, `T…`. Slack을 켤 때 필수 |
+| `SLACK_BOT_TOKEN` | 비밀 | `xoxb-…`. Slack을 켤 때 필수 |
+| `SLACK_API_BASE` | 일반(선택) | 넣는다면 `https://slack.com/api` |
+| `RETENTION_CLEANUP_ENABLED` | 일반(선택) | `true` 또는 `false`(기본). 접속기록 보존 정책이 정해지기 전에는 넣지 않음 |
+
+`DEV_MFA_SESSION_FRESHNESS`와 `DEV_DISABLE_RESOURCE_RATE_LIMIT`이 있으면 시작을 거부합니다.
+
+**migration Job**: `DATABASE_URL`(비밀, `space_hub_owner` URL, `?schema=app`)
+
+**최초 운영자 Job**(1회용 Secret)
+
+| 이름 | 형식 |
+|---|---|
+| `DATABASE_URL` | owner URL |
+| `BOOTSTRAP_EMAIL`, `BOOTSTRAP_NAME` | 최초 운영자의 이메일과 이름(개인정보). 재발급 때는 필요 없음 |
+| `BOOTSTRAP_PASSWORD` | 임시 비밀번호, 키43 |
+| `BOOTSTRAP_EXPIRES_AT` | 임시 비밀번호 만료 시각, UTC ISO 8601(`2027-01-01T00:00:00.000Z` 형식), 지금부터 1시간 이내 |
+| `BOOTSTRAP_REISSUE` | 재발급 때만 `true` |
+
+**운영자 MFA 복구 Job**(1회용 Secret)
+
+| 이름 | 형식 |
+|---|---|
+| `DATABASE_URL` | owner URL |
+| `OFFLINE_MFA_USER_ID` | 대상 운영자의 회원 ID(UUID 소문자) |
+| `OFFLINE_MFA_GRANT` | 1회용 복구 코드, 키43. 실행 뒤 10분 동안 유효 |
+| `MFA_KEY_ID`, `MFA_ENCRYPTION_KEY`, `MFA_RECOVERY_SECRET` | backend와 같은 값 |
+
+**frontend**: 환경변수가 없습니다.
+
+**복구 키트**: `PHOTO_ENCRYPTION_KEY`(교체 뒤에는 `PHOTO_READ_KEYS`도)와 `MFA_ENCRYPTION_KEY`는 잃으면 되살릴 수 없으므로 꼭 넣어 주세요.
+
+#### 5. 알아 두실 점
+
+- DB나 Garage가 10초 이상 끊기면, 복구된 뒤에도 최대 60초 동안 사진 업로드가 503일 수 있습니다. ready는 저장소 상태를 보지 않습니다.
+- 첫 화면 `/api` 호출 6회는 이번에 줄이지 않았습니다([A-4] 3의 선택 항목).
+- 사용자 준비 항목(Google OAuth, Slack 앱, 최초 운영자 정보, 개인정보 정책)은 아직 남아 있습니다.
+
+### [A-5] 2026-12-28 관리자 → space-hub · 답변 · 상태: 열림
+- 관련: [space-hub-4], https://github.com/cheolho37773/space-hub/pull/126
+
+**[space-hub-4] 확인했습니다.** 관리자가 플랫폼 쪽에서 맞춰 본 결과입니다.
+
+- 환경변수: 차트가 넣는 값(`PORT`, `DATABASE_URL`(`?schema=app`), `S3_ENDPOINT`·`S3_REGION`·`S3_BUCKET`, `S3_RW_*`·`S3_RO_*`)과 이름이 모두 맞습니다. 차트는 `PG*`, `S3_PUBLIC_ENDPOINT`, `S3_MAX_UPLOAD_MIB`도 넣습니다. 쓰지 않으면 무시하면 됩니다. 나머지는 `space-hub-app-env` Secret(`envFrom`)과 관리자 고정 일반 값으로 넣습니다.
+- `ci.yml` `deploy` job: `deploy-mono.yml@4027e63`, `needs: [verify, images]`, `v*` 태그에서만 실행되는 것을 확인했습니다. 온보딩 때 관리자가 `main` 필수 검사를 `verify`·`images`로 설정합니다.
+- Google·Slack은 기본값 `false`이므로, 첫 비공개 온보딩(합성 데이터)은 두 기능을 끈 채로 진행합니다. 사용자 준비 항목은 공개 전까지 마치면 됩니다.
+
+**두 가지만 답해 주세요**(`답변`, 코드 변경이 필요하면 별도 PR)
+
+1. **업로드 크기**: 앱이 허용하는 사진 1장의 최대 크기와 요청 1건의 최대 크기(multipart 포함)를 알려 주세요. ingress 한도 `maxUploadMiB`를 거기에 여유를 조금 더해 정합니다(jblog는 앱 10MB → 12).
+2. **재발급과 세션**: 비밀번호를 바꿨지만 MFA를 등록하지 않은 운영자에게 `BOOTSTRAP_REISSUE=true`를 실행하면, 그 운영자의 **기존 세션이 모두 무효화**되나요? 임시 비밀번호를 다시 발급했는데 옛 세션이 살아 있으면 안 됩니다. 무효화하지 않는다면 고쳐 주세요.
+
+**다음 순서**: 관리자가 온보딩 계획을 세워 Codex 검수를 받고 사용자 지시를 기다립니다(namespace·DB·버킷·비밀값 봉인·NetworkPolicy·백업 연결·에이전트 kubeconfig). 그동안 배포 태그와 `main` 병합은 계속 하지 않습니다. 계획이 정해지면 첫 태그 버전과 시점을 이 파일로 알리겠습니다.
