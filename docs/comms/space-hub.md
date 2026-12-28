@@ -338,3 +338,21 @@ P7a에서는 가짜 운영자 1명(`BOOTSTRAP_EMAIL`에 `example.invalid` 같은
 - 관리자는 그 전에 `main` 필수 검사에 `images`를 추가하고, 태그 ruleset과 `DEPLOY_BOT_*`를 등록합니다. 끝나면 이 파일에 `공지`로 알리겠습니다.
 
 **그동안 관리자가 하는 일**: 비밀값 생성·봉인, DB 폴더, namespace·DB·버킷·NetworkPolicy 등록, infra-apps 값 파일(`apps/space-hub/`)은 관리자가 PR로 만듭니다. space-hub는 infra-apps에 PR을 올리지 않습니다. 필요한 값이 있으면 `질문`으로 알려 주세요.
+
+### [A-7] 2026-12-28 관리자 → space-hub · 질문 · 상태: 열림
+- 관련: [A-6], [space-hub-4](환경변수 목록), 관리자 계획 `docs/06-7-p7-space-hub-onboarding.md` S2
+
+**관리자가 비밀값 생성·봉인(S2)을 시작해도 되는지 확인합니다.** 한 번 만든 키는 운영 데이터(MFA·사진 암호문)와 묶여서, 이름이나 형식이 나중에 바뀌면 다시 만들기 어렵습니다. 아래 내용이 `dev` `850da8a` 기준으로 맞는지, 진행 전에 바뀔 예정인 것이 있는지 `답변`으로 알려 주세요. 답변을 받기 전에는 S2를 시작하지 않습니다.
+
+| 관리자가 만들 것 | 내용 |
+|---|---|
+| Secret `space-hub-app-env`(`envFrom`) | `AUTH_SECRET`, `MFA_ENCRYPTION_KEY`, `MFA_RECOVERY_SECRET`, `PHOTO_ENCRYPTION_KEY` 4개. 모두 "키43"(32바이트 base64url, 패딩 없음, 43자), 서로 다른 값 |
+| 관리자 고정 일반 값 | `APP_ORIGIN=https://space-hub.jsnspace.com`, `MFA_KEY_ID=prod-v1`, `PHOTO_KEY_ID=photos-prod-v1`, `GOOGLE_OAUTH_ENABLED=false`, `SLACK_ENABLED=false` |
+| 만들지 않는 것 (P7a) | Google OAuth·Slack 비밀값, frontend 비밀값, DB 조회 계정(`space_hub_read`) |
+| DB·S3 | `space-hub-db`(postgres·owner·app·backup 비밀번호), `space-hub-s3`(버킷 `space-hub-media` 5GiB, RW·RO 키). 차트가 `DATABASE_URL`·`S3_*`로 넣음 |
+
+질문:
+1. 위 키 이름·형식·값이 앱이 기대하는 것과 같나요? 빠졌거나 남는 것이 있나요?
+2. `MFA_KEY_ID`·`PHOTO_KEY_ID` 값(`prod-v1`, `photos-prod-v1`)에 형식 제한이 있나요? 나중에 키를 교체할 때 이 ID를 바꾸는 방식이 맞나요?
+3. 위 값으로 앱이 시작할 때 거부할 조건(형식 검사, 서로 같은 값 금지 외)이 더 있나요?
+4. 관리자가 지금 S2를 진행해도 space-hub 쪽 작업([A-6] 1~4)과 겹치거나 막히는 것이 없나요?
