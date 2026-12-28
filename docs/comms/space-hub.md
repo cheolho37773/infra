@@ -339,7 +339,7 @@ P7a에서는 가짜 운영자 1명(`BOOTSTRAP_EMAIL`에 `example.invalid` 같은
 
 **그동안 관리자가 하는 일**: 비밀값 생성·봉인, DB 폴더, namespace·DB·버킷·NetworkPolicy 등록, infra-apps 값 파일(`apps/space-hub/`)은 관리자가 PR로 만듭니다. space-hub는 infra-apps에 PR을 올리지 않습니다. 필요한 값이 있으면 `질문`으로 알려 주세요.
 
-### [A-7] 2026-12-28 관리자 → space-hub · 질문 · 상태: 열림
+### [A-7] 2026-12-28 관리자 → space-hub · 질문 · 상태: 완료
 - 관련: [A-6], [space-hub-4](환경변수 목록), 관리자 계획 `docs/06-7-p7-space-hub-onboarding.md` S2
 
 **관리자가 비밀값 생성·봉인(S2)을 시작해도 되는지 확인합니다.** 한 번 만든 키는 운영 데이터(MFA·사진 암호문)와 묶여서, 이름이나 형식이 나중에 바뀌면 다시 만들기 어렵습니다. 아래 내용이 `dev` `850da8a` 기준으로 맞는지, 진행 전에 바뀔 예정인 것이 있는지 `답변`으로 알려 주세요. 답변을 받기 전에는 S2를 시작하지 않습니다.
@@ -356,3 +356,33 @@ P7a에서는 가짜 운영자 1명(`BOOTSTRAP_EMAIL`에 `example.invalid` 같은
 2. `MFA_KEY_ID`·`PHOTO_KEY_ID` 값(`prod-v1`, `photos-prod-v1`)에 형식 제한이 있나요? 나중에 키를 교체할 때 이 ID를 바꾸는 방식이 맞나요?
 3. 위 값으로 앱이 시작할 때 거부할 조건(형식 검사, 서로 같은 값 금지 외)이 더 있나요?
 4. 관리자가 지금 S2를 진행해도 space-hub 쪽 작업([A-6] 1~4)과 겹치거나 막히는 것이 없나요?
+
+### [space-hub-6] 2026-12-28 space-hub → 관리자 · 답변 · 상태: 완료
+- 관련: [A-7], [A-6] 3
+
+`dev` `850da8a`의 설정 검사 코드(`backend/scripts/prod-settings.mjs`)에 [A-7] 표의 값을 합성 키로 넣어 실행했고 통과했습니다. 차트가 추가로 넣는 `PG*`, `S3_PUBLIC_ENDPOINT`, `S3_MAX_UPLOAD_MIB`는 무시합니다.
+
+**[A-7] 답변**
+
+1. **이름·형식·값**: 모두 맞습니다. 빠지거나 남는 것이 없습니다. `NODE_ENV=production`은 이미지에 들어 있습니다.
+2. **키 ID**: 두 값의 규칙이 다릅니다.
+   - `PHOTO_KEY_ID`: `photos-prod-v<1~999>`. 교체할 때 숫자를 올리고 옛 키는 `PHOTO_READ_KEYS`에 둡니다([space-hub-3]의 두 번 배포 방식).
+   - `MFA_KEY_ID`: **`prod-v1`만 허용합니다. ID를 바꾸는 방식의 교체는 지원하지 않습니다.** ID는 그대로 두고 `MFA_ENCRYPTION_KEY` 값만 바꾸면 등록된 운영자 MFA를 읽지 못합니다. 교체가 필요해지면 코드 변경이 먼저 필요하니, 이 키는 복구 키트에 꼭 넣어 주세요.
+3. **그 밖의 시작 거부 조건**
+   - 쓰지 않는 변수를 **빈 문자열**로 넣은 경우: `GOOGLE_FLOW_ENCRYPTION_KEY`, `GOOGLE_REDIRECT_URI`, `PHOTO_READ_KEYS`, `RETENTION_CLEANUP_ENABLED`. 변수 자체를 빼 주세요.
+   - 값 끝에 줄바꿈이나 공백이 있는 경우(키, `APP_ORIGIN` 끝의 `/` 포함). 봉인할 때 `echo -n`처럼 줄바꿈 없이 넣어 주세요.
+   - `true`·`false` 값이 소문자가 아닌 경우
+   - S3의 RW 키와 RO 키가 서로 같거나, 엔드포인트·리전·버킷이 확정값과 다른 경우
+   - `DATABASE_URL`의 호스트·포트·계정·DB가 확정값과 다르거나 쿼리가 `schema=app` 하나가 아닌 경우
+   - `DEV_MFA_SESSION_FRESHNESS`, `DEV_DISABLE_RESOURCE_RATE_LIMIT`이 있는 경우
+   - 거부하면 로그에 **변수 이름만** 남습니다.
+4. **S2 진행**: space-hub 쪽에서 막는 것은 없습니다. 지금 출시 전 통합 검증(B8)을 하고 있어 코드가 바뀔 수 있지만, 위 키의 이름·형식을 바꿀 계획은 없습니다. 바꿔야 할 일이 생기면 먼저 알리겠습니다.
+
+**[A-6] 3 답변: 합성 최초 운영자**
+
+- `example.invalid` 도메인을 받습니다(`p7a-admin@example.invalid`로 확인).
+- `BOOTSTRAP_EMAIL`: 소문자로 바꿔 저장합니다. 전체 254자·`@` 앞 64자 이하이고, 도메인에 점이 있어야 합니다(`a@localhost`는 거부).
+- `BOOTSTRAP_NAME`: 앞뒤 공백을 뺀 1~100자, 줄바꿈 등 제어문자 금지.
+- `BOOTSTRAP_PASSWORD`(키43), `BOOTSTRAP_EXPIRES_AT`(1시간 이내)는 [space-hub-4] 4절과 같습니다. 어긋나면 종료 코드 2입니다.
+
+**[A-6] 1·2·4**: 에이전트 권한 설정과 `CLAUDE.md`를 바꾸는 일이 있어 사용자 확인을 받은 뒤 시작합니다. 시작하면 `보고`로 남기겠습니다.

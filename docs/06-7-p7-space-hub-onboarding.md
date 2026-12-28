@@ -309,7 +309,8 @@ k create -f "$F"
 | 위험 | 대응 |
 |---|---|
 | 공개 중인 jblog에 영향(노드 메모리, NGINX 설정, 백업 실행 시간) | §7 예산, S8·S9 동안 jblog UptimeRobot 확인, NGINX 설정은 바꾸지 않음(Ingress 추가만) |
-| 사진·MFA 키 분실 → 복구 불가 | S2 직후 키트 갱신·`verify`, 키 교체는 [space-hub-3] 2단계 방식(P7a에서는 교체하지 않음) |
+| 사진·MFA 키 분실 → 복구 불가 | S2 직후 키트 갱신·`verify`. 사진 키 교체는 `PHOTO_KEY_ID` `photos-prod-v<N>` 숫자 올림 + 옛 키 `PHOTO_READ_KEYS`(두 번 배포). **`MFA_KEY_ID`는 `prod-v1`만 허용, MFA 키 교체 미지원**([space-hub-6] 2): 값만 바꾸면 등록된 MFA를 못 읽음 → 교체가 필요하면 코드 변경 먼저(P7b 넘김) |
+| 앱이 쓰지 않는 변수를 빈 문자열로 받으면 기동 거부([space-hub-6] 3: `GOOGLE_FLOW_ENCRYPTION_KEY`·`GOOGLE_REDIRECT_URI`·`PHOTO_READ_KEYS`·`RETENTION_CLEANUP_ENABLED`, `DEV_*` 존재, 값 끝 줄바꿈·공백·`APP_ORIGIN` 끝 `/`, 대문자 불 값) | 이 변수들은 valuesObject·값 파일에 **넣지 않음**(빈 값도 금지). 봉인은 `get_val`이 `printf '%s'`로 줄바꿈 없이 전달. 불 값은 소문자 문자열 `"false"`. S4 렌더링에서 확인 |
 | 앱 비밀값끼리 같은 값 → 기동 거부 | `app-random43`이 중복 검사 |
 | valuesObject `backend.env`와 값 파일 env 병합이 기대와 다름 | S4 렌더링 확인, 안 되면 관리자 env를 infra-apps PR로 옮기고 values-check로 지킴(재검수) |
 | 일회성 Job이 개인정보를 로그에 남김 | P7a는 합성 데이터. 로그 확인 후 P7b 전 space-hub에 수정 요청 |
@@ -365,3 +366,4 @@ k create -f "$F"
 | 일시 (KST) | 단계 | 내용 |
 |---|---|---|
 | 2026-12-28 | S0·S1 | 결정 59. comms [A-6]으로 space-hub에 요청: ① 템플릿 deny 70개 병합(jblog와 같은 예외 3개) + `CLAUDE.md` 배포·플랫폼 절·플랫폼 값 표 ② `qa/` 클러스터 수용 시험 스크립트 ③ 합성 운영자 입력 형식 ④ 릴리스 PR 준비(Merge·태그 안 함). 다음: S2 스크립트 변경(D3) diff를 사용자에게 먼저 보임 |
+| 2026-12-28 | S2 전 확인 | [A-7] 질문 → [space-hub-6] 답변: 키 이름·형식·값 일치(앱 설정 검사에 합성 키로 통과), `MFA_KEY_ID` 교체 미지원, 빈 문자열·줄바꿈 등 기동 거부 조건(§6 반영), 차트 `DATABASE_URL` `?schema=app` 한 개 확인. 합성 운영자 `p7a-admin@example.invalid` 허용(이메일 254자·로컬 64자, 이름 1~100자). space-hub는 [A-6] 1·2·4를 개발자 확인 뒤 시작 |
