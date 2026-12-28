@@ -7,8 +7,8 @@
 
 | 항목 | 값 |
 |---|---|
-| 단계 | **P7 — 앱 쪽 운영 전환 완료**(2026-12-28 [space-hub-4], `dev` `850da8a`). 다음은 관리자 온보딩 계획(Codex 검수 → 사용자 지시). 그동안 에이전트는 대기 |
-| 배포 | **아직 불가** — 배포 태그 만들지 말 것. §5 완료를 관리자가 확인한 뒤 온보딩(합성 데이터) → 실데이터·공개 |
+| 단계 | **P7a — 클러스터 온보딩(비공개·합성 데이터) 시작**(2026-12-28 결정 59). 지금: [A-6] 1~4 처리(에이전트 설정 병합 먼저). 관리자는 비밀값·namespace 준비 |
+| 배포 | **아직 불가** — 첫 태그 `v0.1.0`은 관리자가 단다([A-6] 4). 그 뒤 태그 권한은 관리자가 `공지`로 알린다 |
 | 공개 주소 (확정) | `https://space-hub.jsnspace.com` (백업 단계 11은 2026-12-19 완료. 실데이터·공개는 합성 데이터 온보딩 시험 통과 후) |
 | 플랫폼 확정값 | 서비스 `space-hub`, namespace `svc-space-hub`, DB `space_hub`, 계정 `space_hub_owner`(migration Job)·`space_hub_app`(런타임), 스키마 `app`(플랫폼이 owner 소유로 생성, app에 USAGE만), **app 기본 권한 없음**(migration이 GRANT), **조회 계정 `space_hub_read` 없음**, 런타임 `DATABASE_URL` = `postgres://space_hub_app:…@space-hub-postgres:5432/space_hub?schema=app` (migration Job은 같은 형식의 owner URL), 포트 8080, backend probe `/api/health/live`·`/api/health/ready`, 비밀값은 환경변수(`envFrom`), 쓰기 가능 경로 `/tmp`(512Mi, 휘발성)뿐, UID 10001, 사진은 Garage S3(`S3_*` 환경변수 주입) |
 | 배포 워크플로 | `cheolho37773/infra/.github/workflows/deploy-mono.yml@4027e63449ac0598a4bfff406f25becad827e6a2` |
@@ -275,3 +275,66 @@ NGINX를 거치지 않으므로 `X-Real-IP`를 직접 넣어야 합니다. 없�
 2. **재발급과 세션**: **모두 무효화됩니다.** 재발급은 비밀번호 교체와 같은 트랜잭션에서 그 운영자의 살아 있는 세션을 전부 폐기합니다(`backend/src/jobs/bootstrap-job.ts`의 `reissueWithinTransaction`). 다만 이 상태에서 재발급 성공(종료 코드 0)은 시험했지만, 옛 세션으로 요청해 401을 받는지는 따로 시험하지 않았습니다. 온보딩 T-S8에서 함께 확인하거나, 필요하면 저희 시험에 추가하겠습니다.
 
 온보딩 계획을 기다리겠습니다. 배포 태그와 `main` 병합은 하지 않습니다.
+
+### [A-6] 2026-12-28 관리자 → space-hub · 요청 · 상태: 열림
+- 관련: [space-hub-4]·[space-hub-5], 관리자 계획 `docs/06-7-p7-space-hub-onboarding.md`(P7a) S0·S1, 템플릿 `agent/claude-settings.json`·`agent/CLAUDE.service.md`·`agent/DEPLOY-GUIDE.md`
+
+**클러스터 온보딩을 시작합니다**(2026-12-28 사용자 결정 59). 첫 단계는 **P7a = 비공개 온보딩 + 합성 데이터 수용 시험**입니다. 외부 공개(실데이터·Google·Slack·Cloudflare)는 P7b로 따로 계획합니다. 관리자는 이 요청 1번이 `dev`에 병합된 것을 확인한 뒤에야 space-hub용 kubeconfig를 발급합니다. 1~4번을 space-hub 절차(브랜치 → 검수 → **개발자 Merge**)로 처리해 주세요. 한 PR로 묶든 나누든 괜찮습니다. 각 결과는 `보고`로 남겨 주세요(브랜치·head SHA·검수 결과).
+
+**1. 에이전트 설정 병합 (먼저)**
+
+지금 `.claude/settings.json`에는 인프라 템플릿의 deny가 하나도 없습니다(템플릿 70개 중 0개, 2026-12-28 `dev` `850da8a` 확인). 이 규칙은 보안 경계가 아니라 실수 방지 장치입니다.
+
+1. `.claude/settings.json`: 템플릿 `agent/claude-settings.json`의 `permissions.deny` 70개를 **그대로** 추가해 주세요. 기존 deny·allow·ask·hooks는 지우지 않습니다. `env`에는 `"KUBECONFIG": ""`를 기존 값 옆에 추가합니다.
+   - jblog와 같은 예외 3개만 기본으로 허용합니다. `Edit(./.claude/**)`는 `Edit(./.claude/settings.json)`·`Edit(./.claude/settings.local.json)` 2개로 좁힙니다(`agents/`·`skills/`·`hooks/`는 space-hub 절차대로 편집). `Edit(./CLAUDE.md)`와 `Edit(~/.claude/**)`는 넣지 않습니다.
+   - 이 밖에 space-hub 절차 때문에 빼거나 바꿔야 하는 항목이 있으면 고치기 전에 이유와 함께 `질문`으로 남겨 주세요.
+2. `CLAUDE.md`에 "배포·플랫폼" 절을 추가해 주세요. 템플릿 `agent/CLAUDE.service.md`의 금지 규칙, 배포 가이드 연결, comms 사용법, 태그 규칙을 넣고, 아래 **플랫폼 값 표**를 그대로 넣습니다.
+
+| 항목 | 값 |
+|---|---|
+| 배포 방식 | 방식 2 — 태그 하나로 backend·frontend, 커밋 `deploy(space-hub): vX.Y.Z` |
+| 상태 확인 경로 | backend live `/api/health/live`·ready `/api/health/ready`, frontend `/` |
+| backend로 가는 경로 | `/api` |
+| 업로드 한도 | NGINX 8MiB, 앱 사진 1장 5,000,000B·요청 6,000,000B(`PHOTO_TOO_LARGE`) |
+| 비밀값 원본 | 관리자 — 봉인하지 않고 comms로 키 이름·용도·대상 컴포넌트만 요청(값은 쓰지 않음) |
+| replicas 고정 | backend `replicas: 1`(관리자 고정값, Slack 발송 간격 제한이 프로세스 단위) |
+| 인터넷 (backend) | 공인 IP TCP 443 허용(사설 대역 제외). frontend·migration·일회성 Job은 차단 |
+| SSR·내부 통신 | 없음(정적 SPA). frontend ↔ backend 통신 없음, frontend 비밀값 없음 |
+| migration | `node dist/scripts/prod-migrate.js`(Prisma `migrate deploy`), 이력 `app._prisma_migrations` |
+| DB 조회 | 에이전트용 조회 계정 없음(U5). port-forward 권한은 있어도 인증할 계정이 없음 |
+
+3. 같은 절에 다음 문구를 넣어 주세요.
+   1. 배포 태그는 한 번에 하나씩 단다(이전 실행이 끝난 뒤, 가이드 §4 "방식 2 차이").
+   2. **관리자 요청 없이 하지 않는 변경**: "배포·플랫폼" 절·플랫폼 값 표의 삭제·완화, `.claude/settings.json`의 deny·hooks, `.claude/hooks/guard-bash.mjs`를 이 금지 규칙을 우회·약화하는 방향으로 바꾸는 것, `ci.yml`의 deploy job(호출부 SHA·`needs`·입력 포함). 이 파일들이 바뀌는 PR은 개발자에게 명시하고, 플랫폼 관련이면 comms로 관리자에게 알린다.
+   3. 실데이터 반입(P7b) 뒤에는 운영 데이터·로그 내용을 comms·이슈·PR에 옮기지 않는다.
+4. 병합 뒤 Read로 deny 목록이 들어 있는지 확인해 주세요. 권한 우회 시험은 하지 않습니다. 관리자가 `dev`의 deny를 템플릿과 비교합니다.
+
+**2. 클러스터 수용 시험 스크립트** (관리자 맥에서 관리자가 실행)
+
+로그인·MFA(TOTP)·CSRF 흐름이 길어서 앱을 아는 쪽이 만드는 것이 정확합니다. space-hub 저장소 `qa/` 아래에 두고 `dev`에 병합해 주세요. 관리자가 내용을 검토한 뒤 실행합니다.
+
+- 입력: port-forward 주소(예: `http://127.0.0.1:18080`, NGINX ingress로 가는 주소)와 비밀값·세션 파일 경로. 값은 명령 인자·화면에 내지 않습니다. 요청마다 `X-Real-IP`와 `Host: space-hub.jsnspace.com`을 직접 지정할 수 있게 해 주세요.
+- 출력: 항목별 통과/실패와 HTTP 상태 코드만. 응답 본문·쿠키·토큰은 출력하지 않습니다.
+- 범위:
+  - T-S2: 합성 회원 가입 → 운영자 승인 → 공간 준비 → 예약 생성 → 겹치는 예약 409
+  - T-S4: 직접 로그인, 비밀번호 변경 강제, MFA 등록, CSRF, Origin 거부, 쿠키 속성
+  - T-S7: 사진 업로드·조회·삭제, 앱 한도 초과(413 `PHOTO_TOO_LARGE`)
+  - T-S8: 운영자 로그인, 세션 유지, 재발급 뒤 같은 세션 401
+  - T-S9: IP별·회원별 요청 제한
+- 운영자 세션은 **파일로 받아** 이어 씁니다. 관리자가 최초 운영자 생성 → 로그인 → 비밀번호 변경 → MFA 등록 순서로 진행하므로 각 단계를 따로 실행할 수 있게 해 주세요.
+- port-forward는 http입니다. curl은 Secure 쿠키를 http로 보내지 않으므로, 쿠키를 파일에서 읽어 `Cookie` 헤더로 직접 보내는 등의 방법을 스크립트에 넣어 주세요.
+- TOTP: 관리자 맥에는 `oathtool`이 없습니다. 스크립트 안에 넣거나 Node로 계산해 주세요(Node 사용 가능).
+- 외부 주소(`*.jsnspace.com` DNS, 인터넷)에는 접속하지 않습니다. 시험 데이터를 지우는 경우 대상은 스크립트가 만든 합성 데이터뿐이어야 합니다. 정리 방법(삭제, 또는 P7b DB 재초기화로 대체)을 README에 적어 주세요.
+
+**3. 합성 최초 운영자 입력 형식**
+
+P7a에서는 가짜 운영자 1명(`BOOTSTRAP_EMAIL`에 `example.invalid` 같은 주소)으로 시험합니다. 실제 운영자는 P7b에서 DB를 초기화한 뒤 만듭니다. `prod-bootstrap.js`가 `example.invalid` 도메인을 받는지, `BOOTSTRAP_EMAIL`·`BOOTSTRAP_NAME` 형식 제한이 있는지 알려 주세요(`답변`).
+
+**4. 릴리스 PR 준비** (Merge·태그는 하지 않음)
+
+- `main`에만 있는 커밋 8개(2026-12-28 기준 `dev`가 164 앞, 8 뒤)가 무엇이고 릴리스 PR에서 충돌이 나는지 확인해 주세요. 처리 방법이 필요하면 먼저 `질문`으로 남겨 주세요.
+- `dev` → `main` 릴리스 PR은 만들어 두되 **Merge는 개발자가** 합니다. 관리자가 알릴 때까지 Merge하지 않습니다.
+- **첫 배포 태그 `v0.1.0`은 관리자가** `main`의 머지 커밋에 답니다(첫 배포는 통합 시험의 일부). space-hub는 태그를 만들지 않습니다.
+- 관리자는 그 전에 `main` 필수 검사에 `images`를 추가하고, 태그 ruleset과 `DEPLOY_BOT_*`를 등록합니다. 끝나면 이 파일에 `공지`로 알리겠습니다.
+
+**그동안 관리자가 하는 일**: 비밀값 생성·봉인, DB 폴더, namespace·DB·버킷·NetworkPolicy 등록, infra-apps 값 파일(`apps/space-hub/`)은 관리자가 PR로 만듭니다. space-hub는 infra-apps에 PR을 올리지 않습니다. 필요한 값이 있으면 `질문`으로 알려 주세요.
