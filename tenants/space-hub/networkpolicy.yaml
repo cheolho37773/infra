@@ -1,0 +1,88 @@
+# svc-space-hub 통신 허용 목록 (docs/01 §10, docs/06-7 S4). 나머지는 모두 차단. 정적 SPA라 frontend↔backend 통신 없음
+# 일회성 Job(최초 운영자·MFA 복구)은 migration 라벨을 써서 postgres만 닿음
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: default-deny, namespace: svc-space-hub }
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-dns, namespace: svc-space-hub }
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }, podSelector: { matchLabels: { k8s-app: kube-dns } } }]
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+---
+# NGINX Ingress → frontend, backend
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: web-from-ingress, namespace: svc-space-hub }
+spec:
+  podSelector: { matchExpressions: [{ key: app.kubernetes.io/component, operator: In, values: [frontend, backend] }] }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress } }, podSelector: { matchLabels: { app.kubernetes.io/name: nginx-ingress } } }]
+      ports: [{ port: 8080, protocol: TCP }]
+---
+# backend, migration → postgres / backup ns의 백업 Job → postgres (docs/06-4 §3-6, ns·파드 라벨 같은 항목 AND)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: postgres-in, namespace: svc-space-hub }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/component: postgres } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchExpressions: [{ key: app.kubernetes.io/component, operator: In, values: [backend, migration] }] } }]
+      ports: [{ port: 5432, protocol: TCP }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: backup } }, podSelector: { matchLabels: { app.kubernetes.io/component: backup } } }]
+      ports: [{ port: 5432, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: db-clients-out, namespace: svc-space-hub }
+spec:
+  podSelector: { matchExpressions: [{ key: app.kubernetes.io/component, operator: In, values: [backend, migration] }] }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/component: postgres } } }]
+      ports: [{ port: 5432, protocol: TCP }]
+---
+# backend → Garage (미디어)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: backend-to-storage, namespace: svc-space-hub }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/component: backend } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: storage } }, podSelector: { matchLabels: { app: garage } } }]
+      ports: [{ port: 3900, protocol: TCP }]
+---
+# log-proxy → Loki
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: log-proxy-to-loki, namespace: svc-space-hub }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/component: log-proxy } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: logging } }, podSelector: { matchLabels: { app.kubernetes.io/name: loki } } }]
+      ports: [{ port: 3100, protocol: TCP }]
+---
+# backend → 인터넷 TCP 443 (Google OAuth·Slack, P7b에서 사용). 공인 IP만 — 도메인 제한·SSRF 방어 아님
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: backend-internet, namespace: svc-space-hub }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/component: backend } }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, 127.0.0.0/8]
+      ports: [{ port: 443, protocol: TCP }]

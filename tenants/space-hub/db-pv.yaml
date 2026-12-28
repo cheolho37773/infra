@@ -1,0 +1,15 @@
+# space-hub DB 정적 local PV (docs/01 §11). claimRef로 이 서비스 PVC만 붙음
+apiVersion: v1
+kind: PersistentVolume
+metadata: { name: db-space-hub }
+spec:
+  capacity: { storage: 5Gi }
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-db
+  claimRef: { namespace: svc-space-hub, name: data-space-hub-postgres-0 }
+  local: { path: /srv/db/space-hub }
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions: [{ key: kubernetes.io/hostname, operator: In, values: [u-server] }]

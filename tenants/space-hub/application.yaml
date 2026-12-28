@@ -1,0 +1,55 @@
+# space-hub 서비스 (방식 2, docs/06-7 P7a): 관리자 차트(infra) + 에이전트 값(infra-apps). valuesObject(관리자 고정값)가 값 파일보다 우선
+# 처음부터 mode: normal — infra-apps에 image가 없으면 차트가 앱·migration·Ingress를 만들지 않음(Secret·PostgreSQL·log-proxy만)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: { name: svc-space-hub, namespace: argocd, labels: { notify.u-server/deploy: "true" } }
+spec:
+  project: svc-space-hub
+  destination: { server: https://kubernetes.default.svc, namespace: svc-space-hub }
+  sources:
+    - repoURL: https://github.com/cheolho37773/infra.git
+      targetRevision: main
+      path: charts/service
+      helm:
+        releaseName: space-hub
+        valueFiles:
+          - $apps/apps/space-hub/frontend.yaml
+          - $apps/apps/space-hub/backend.yaml
+          - $apps/apps/space-hub/app-secret.yaml
+        ignoreMissingValueFiles: false
+        valuesObject:
+          platform:
+            service: space-hub
+            mode: normal
+            host: space-hub.jsnspace.com
+            dbStorage: 5Gi
+            db:
+              schema: app               # 플랫폼이 owner 소유로 생성, app에 USAGE만
+              appDefaultGrants: false   # migration이 GRANT (docs/06 C7)
+              readRole: false           # space_hub_read 없음 (docs/06 U5)
+              backupRole: true          # 백업 덤프 계정 space_hub_backup (docs/06-4 Q3)
+            maxUploadMiB: 8             # 앱 요청 한도 6,000,000B + 여유 ([space-hub-5])
+            ingress:
+              backendPaths: [/api]
+            frontend:
+              repository: ghcr.io/cheolho37773/space-hub-frontend
+              ssr: false
+              probePath: /
+            backend:
+              repository: ghcr.io/cheolho37773/space-hub-backend
+              runtime: node
+              probes: { live: /api/health/live, ready: /api/health/ready }
+              migration:
+                enabled: true
+                command: ["node", "dist/scripts/prod-migrate.js"]
+          backend:
+            replicas: 1                 # 관리자 고정 (Slack 발송 간격 제한이 프로세스 단위, [A-3] 2)
+            env:                        # 관리자 고정 일반 값. 빈 문자열 변수는 앱이 기동 거부([space-hub-6] 3)
+              APP_ORIGIN: https://space-hub.jsnspace.com
+              MFA_KEY_ID: prod-v1       # 교체 미지원 ([space-hub-6] 2)
+              PHOTO_KEY_ID: photos-prod-v1
+    - repoURL: https://github.com/cheolho37773/infra-apps.git
+      targetRevision: main
+      ref: apps
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }

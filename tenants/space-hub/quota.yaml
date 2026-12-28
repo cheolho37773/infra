@@ -1,0 +1,23 @@
+# space-hub: 평시 requests 848Mi·최대 1680Mi, limits 평시 1440Mi·최대 2848Mi (docs/06-7 §7)
+apiVersion: v1
+kind: ResourceQuota
+metadata: { name: quota, namespace: svc-space-hub }
+spec:
+  hard:
+    limits.memory: 3Gi
+    requests.memory: 2Gi
+    pods: "20"
+    services: "10"
+    persistentvolumeclaims: "2"
+    services.nodeports: "0"
+    services.loadbalancers: "0"
+---
+apiVersion: v1
+kind: LimitRange
+metadata: { name: defaults, namespace: svc-space-hub }
+spec:
+  limits:
+    - type: Container
+      default: { memory: 256Mi, ephemeral-storage: 1Gi }
+      defaultRequest: { cpu: 20m, memory: 64Mi, ephemeral-storage: 64Mi }
+      max: { memory: 1Gi }
