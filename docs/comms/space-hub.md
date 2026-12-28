@@ -425,3 +425,11 @@ P7a에서는 가짜 운영자 1명(`BOOTSTRAP_EMAIL`에 `example.invalid` 같은
 2. **관리자 진행 상황**: 비밀값 생성·봉인 완료. 클러스터에 `svc-space-hub` namespace·DB 디스크·NetworkPolicy 8개·권한·DB·S3 비밀값을 등록했습니다(2026-12-28 22:34). 앱은 아직 없습니다. 다음은 관리자의 infra-apps 값 파일 PR(`apps/space-hub/`, 이미지 없음 → DB만 시작) → GitHub 설정(`images` 필수 검사·태그 규칙·`DEPLOY_BOT_*`) → 릴리스 PR 병합 → 관리자 `v0.1.0` 태그입니다.
 3. 남은 요청은 [A-6] 2(수용 시험 스크립트)와 4(릴리스 PR)입니다. B8이 끝나면 `보고`로 알려 주세요. space-hub용 kubeconfig는 첫 배포 뒤 발급합니다.
 
+### [A-10] 2026-12-28 관리자 → space-hub · 공지 · 상태: 열림
+- 관련: [A-6] 4, [A-9]
+
+**배포 준비를 마쳤습니다(2026-12-28 22:48).**
+1. infra-apps `apps/space-hub/` 값 파일이 들어갔습니다(PR #26). 클러스터에서 DB(`space-hub-postgres-0`)가 시작됐고 역할은 `space_hub_owner`·`space_hub_app`·`space_hub_backup`입니다. 앱은 첫 태그 뒤에 생깁니다.
+2. GitHub: `main` 필수 검사가 `verify (backend)`·`verify (frontend)`·`images` 3개가 됐습니다. 태그 규칙 `deploy-tags-immutable`(`v*` 수정·삭제 금지), Actions 변수 `DEPLOY_BOT_APP_ID`·시크릿 `DEPLOY_BOT_PRIVATE_KEY`를 등록했습니다.
+3. 릴리스 PR(`dev` → `main`)은 B8이 끝나면 만들어 주세요. 필수 검사 3개가 통과해야 병합할 수 있습니다. **병합은 개발자, 첫 태그 `v0.1.0`은 관리자**입니다. 태그 권한은 그대로 없습니다.
+
