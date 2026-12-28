@@ -2,9 +2,11 @@
 # 서비스 온보딩 비밀값 준비 (docs/06-2 §3 S2, docs/01 §9-4, docs/04 §3-3). 관리자 맥에서 실행.
 # 값은 화면·명령 인자·로그에 내지 않는다. 원본은 ~/.infra-secrets/<파일>.env(600), git에는 봉인한 암호문만.
 #
-#   admin <svc>                  DB 비밀번호 4개 생성 + Garage 버킷(5GiB)·키 2개 생성 → ~/.infra-secrets/<svc>.env
+#   admin <svc> [--no-read]      DB 비밀번호 4개 생성 + Garage 버킷(5GiB)·키 2개 생성 → ~/.infra-secrets/<svc>.env
 #                                → tenants/<svc>/sealed-db.yaml, sealed-s3.yaml 작성
+#                                --no-read: 조회 계정 없음(차트 db.readRole: false) → READ_PASSWORD를 만들지 않음 (3개)
 #   app-random <svc> KEY...      ~/.infra-secrets/<svc>-app.env에 무작위 값(hex 64자) 추가 (이미 있는 키는 중단)
+#   app-random43 <svc> KEY...    같은 파일에 "키43" 추가: 32바이트 base64url, 패딩 없음(43자). 파일 안 다른 값과 같으면 다시 생성
 #   app-clip <svc> KEY           클립보드 값을 같은 파일에 추가하고 클립보드를 비움 (값: 공백·따옴표 없음)
 #   seal <envfile> <svc> <secret-name> KEY...
 #                                envfile의 KEY들을 strict 봉인 → "KEY: 암호문" 줄을 표준출력 (암호문은 공개 가능)
@@ -28,6 +30,7 @@ get_val() {  # 파일 키 → 값 (정확히 1개, 공백·따옴표 없음)
   printf '%s' "$v"
 }
 rand() { openssl rand -hex "$1"; }
+rand43() { openssl rand 32 | base64 | tr '+/' '-_' | tr -d '=\n'; }
 
 seal_lines() {  # envfile ns name KEY...
   local f=$1 ns=$2 name=$3; shift 3
@@ -59,6 +62,8 @@ cmd=${1:-}; shift || true
 case "$cmd" in
   admin)
     svc=${1:?svc}; svc_ok "$svc"
+    read_role=1
+    case "${2:-}" in "") ;; --no-read) read_role=0 ;; *) die "알 수 없는 옵션: $2" ;; esac
     f="$SECRETS/$svc.env"; [ ! -e "$f" ] || die "$f 가 이미 있음 (덮어쓰지 않음)"
     [ -d "$INFRA/tenants/$svc" ] || mkdir -p "$INFRA/tenants/$svc"
     garage status >/dev/null || die "Garage 접속 실패"
@@ -69,7 +74,7 @@ case "$cmd" in
       echo "POSTGRES_PASSWORD=$(rand 16)"
       echo "OWNER_PASSWORD=$(rand 16)"
       echo "APP_PASSWORD=$(rand 16)"
-      echo "READ_PASSWORD=$(rand 16)"
+      [ $read_role = 0 ] || echo "READ_PASSWORD=$(rand 16)"
     } > "$tmp"
     garage bucket create "$svc-media" >/dev/null
     garage bucket set-quotas "$svc-media" --max-size 5GiB >/dev/null
@@ -88,8 +93,9 @@ case "$cmd" in
     garage bucket allow --read "$svc-media" --key "$svc-media-ro" >/dev/null
     install -m 600 "$tmp" "$f"
     echo "원본 작성: $f (키 $(grep -c = "$f")개)"
-    write_sealed "$svc" "$INFRA/tenants/$svc/sealed-db.yaml" "$svc-db" "docs/01 §9-4" \
-      POSTGRES_PASSWORD OWNER_PASSWORD APP_PASSWORD READ_PASSWORD
+    db_keys=(POSTGRES_PASSWORD OWNER_PASSWORD APP_PASSWORD)
+    [ $read_role = 0 ] || db_keys+=(READ_PASSWORD)
+    write_sealed "$svc" "$INFRA/tenants/$svc/sealed-db.yaml" "$svc-db" "docs/01 §9-4" "${db_keys[@]}"
     write_sealed "$svc" "$INFRA/tenants/$svc/sealed-s3.yaml" "$svc-s3" "docs/04 §3-3" \
       S3_RW_ACCESS_KEY_ID S3_RW_SECRET_ACCESS_KEY S3_RO_ACCESS_KEY_ID S3_RO_SECRET_ACCESS_KEY
     garage bucket info "$svc-media" | grep -E "^(Bucket ID|Size|Maximum size|Global alias)|^(RW|R )" || true
@@ -100,6 +106,24 @@ case "$cmd" in
     for k in "$@"; do key_ok "$k"; has_key "$f" "$k" && die "$k 가 이미 있음"; done
     for k in "$@"; do echo "$k=$(rand 32)" >> "$f"; done
     echo "추가: $* → $f"
+    ;;
+  app-random43)
+    svc=${1:?svc}; svc_ok "$svc"; shift
+    [ $# -gt 0 ] || die "키 이름 없음"
+    f="$SECRETS/$svc-app.env"; touch "$f"; chmod 600 "$f"
+    for k in "$@"; do key_ok "$k"; has_key "$f" "$k" && die "$k 가 이미 있음"; done
+    for a in "$@"; do n=0; for b in "$@"; do [ "$a" = "$b" ] && n=$((n+1)); done; [ $n = 1 ] || die "키 이름 중복: $a"; done
+    for k in "$@"; do
+      i=0
+      while :; do
+        v=$(rand43)
+        [[ "$v" =~ ^[A-Za-z0-9_-]{43}$ ]] || die "생성 값 형식 오류"
+        grep -qxF -- "$v" <(cut -d= -f2- "$f") || break   # 파일 안 다른 값과 같으면 다시
+        i=$((i+1)); [ $i -lt 5 ] || die "중복 없는 값 생성 실패"
+      done
+      echo "$k=$v" >> "$f"; unset v
+    done
+    echo "추가: $* → $f (각 43자, 서로 다름)"
     ;;
   app-clip)
     svc=${1:?svc}; svc_ok "$svc"; k=${2:?KEY}; key_ok "$k"
@@ -124,5 +148,5 @@ case "$cmd" in
       if grep -rqFf "$pat" "$t"; then echo "있음(평문 노출!): $t"; else echo "없음: $t"; fi
     done
     ;;
-  *) sed -n '2,13p' "$0"; exit 2 ;;
+  *) sed -n '2,15p' "$0"; exit 2 ;;
 esac
