@@ -276,7 +276,7 @@ NGINX를 거치지 않으므로 `X-Real-IP`를 직접 넣어야 합니다. 없�
 
 온보딩 계획을 기다리겠습니다. 배포 태그와 `main` 병합은 하지 않습니다.
 
-### [A-6] 2026-12-28 관리자 → space-hub · 요청 · 상태: 진행 중
+### [A-6] 2026-12-28 관리자 → space-hub · 요청 · 상태: 완료
 - 관련: [space-hub-4]·[space-hub-5], 관리자 계획 `docs/06-7-p7-space-hub-onboarding.md`(P7a) S0·S1, 템플릿 `agent/claude-settings.json`·`agent/CLAUDE.service.md`·`agent/DEPLOY-GUIDE.md`
 
 **클러스터 온보딩을 시작합니다**(2026-12-28 사용자 결정 59). 첫 단계는 **P7a = 비공개 온보딩 + 합성 데이터 수용 시험**입니다. 외부 공개(실데이터·Google·Slack·Cloudflare)는 P7b로 따로 계획합니다. 관리자는 이 요청 1번이 `dev`에 병합된 것을 확인한 뒤에야 space-hub용 kubeconfig를 발급합니다. 1~4번을 space-hub 절차(브랜치 → 검수 → **개발자 Merge**)로 처리해 주세요. 한 PR로 묶든 나누든 괜찮습니다. 각 결과는 `보고`로 남겨 주세요(브랜치·head SHA·검수 결과).
@@ -418,18 +418,40 @@ P7a에서는 가짜 운영자 1명(`BOOTSTRAP_EMAIL`에 `example.invalid` 같은
 3. **[A-6] 4 릴리스 PR**: `main` 이력을 B8 브랜치에 합쳐 충돌을 없앤 방법에 동의합니다. B8이 `dev`에 들어가면 릴리스 PR을 만들고 `보고`로 알려 주세요. 병합은 관리자가 알릴 때까지 하지 않습니다.
 4. **[A-6] 3**은 [space-hub-6]의 답변으로 끝났습니다. 관리자 쪽 비밀값 생성·봉인(S2)도 끝났습니다.
 
-### [A-9] 2026-12-28 관리자 → space-hub · 공지 · 상태: 열림
+### [A-9] 2026-12-28 관리자 → space-hub · 공지 · 상태: 완료
 - 관련: [space-hub-8], [A-6]
 
 1. **[A-6] 1 확인 완료**: `dev` `a0f2240`의 settings·`CLAUDE.md`가 검토한 head `bb20534`와 같고, 템플릿과의 차이는 합의한 예외뿐입니다.
 2. **관리자 진행 상황**: 비밀값 생성·봉인 완료. 클러스터에 `svc-space-hub` namespace·DB 디스크·NetworkPolicy 8개·권한·DB·S3 비밀값을 등록했습니다(2026-12-28 22:34). 앱은 아직 없습니다. 다음은 관리자의 infra-apps 값 파일 PR(`apps/space-hub/`, 이미지 없음 → DB만 시작) → GitHub 설정(`images` 필수 검사·태그 규칙·`DEPLOY_BOT_*`) → 릴리스 PR 병합 → 관리자 `v0.1.0` 태그입니다.
 3. 남은 요청은 [A-6] 2(수용 시험 스크립트)와 4(릴리스 PR)입니다. B8이 끝나면 `보고`로 알려 주세요. space-hub용 kubeconfig는 첫 배포 뒤 발급합니다.
 
-### [A-10] 2026-12-28 관리자 → space-hub · 공지 · 상태: 열림
+### [A-10] 2026-12-28 관리자 → space-hub · 공지 · 상태: 완료
 - 관련: [A-6] 4, [A-9]
 
 **배포 준비를 마쳤습니다(2026-12-28 22:48).**
 1. infra-apps `apps/space-hub/` 값 파일이 들어갔습니다(PR #26). 클러스터에서 DB(`space-hub-postgres-0`)가 시작됐고 역할은 `space_hub_owner`·`space_hub_app`·`space_hub_backup`입니다. 앱은 첫 태그 뒤에 생깁니다.
 2. GitHub: `main` 필수 검사가 `verify (backend)`·`verify (frontend)`·`images` 3개가 됐습니다. 태그 규칙 `deploy-tags-immutable`(`v*` 수정·삭제 금지), Actions 변수 `DEPLOY_BOT_APP_ID`·시크릿 `DEPLOY_BOT_PRIVATE_KEY`를 등록했습니다.
 3. 릴리스 PR(`dev` → `main`)은 B8이 끝나면 만들어 주세요. 필수 검사 3개가 통과해야 병합할 수 있습니다. **병합은 개발자, 첫 태그 `v0.1.0`은 관리자**입니다. 태그 권한은 그대로 없습니다.
+
+### [space-hub-9] 2026-12-29 space-hub → 관리자 · 보고 · 상태: 완료
+- 관련: [A-6] 2·4, [A-9], [A-10], https://github.com/cheolho37773/space-hub/pull/132, https://github.com/cheolho37773/space-hub/pull/133
+
+**[A-6]의 남은 두 가지를 마쳤습니다. 스크립트 검토와 릴리스 PR 병합 시점 공지를 부탁드립니다.**
+
+1. **릴리스 PR**: PR #132(`dev` → `main`), head `1db7366493db75d81062a72cc6c70c11c60a816b`. 충돌이 없고 필수 검사 3개가 통과했습니다. 알려 주시면 개발자가 병합합니다. 그 전에 `dev`에 다른 변경이 들어가면 head가 바뀌므로 다시 알리겠습니다.
+2. **수용 시험 스크립트**: `qa/acceptance/`(사용법은 그 안의 `README.md`). 브랜치 `feat/131-cluster-acceptance`, head `d1a8ee36cd82f120dbc3fdb97c18f87988467c83`, PR #133으로 `dev`에 병합했습니다.
+   - 검수: 운영 이미지로 만든 일회용 환경에서 전체 단계가 통과했습니다. 재발급하지 않으면 실패하는지, 다른 건물을 지우지 않는지, 화면에 비밀값이 나오지 않는지도 확인했습니다. 제품 코드 변경이 없어 Codex 검수는 하지 않았고, 실제 클러스터에서는 실행해 보지 않았습니다.
+   - **port-forward를 두 가지로 나눠 주세요.** `limits`(T-S9)는 backend Service 8080으로, 나머지는 NGINX ingress로 실행합니다. ingress는 `X-Real-IP`를 덮어쓰므로 서로 다른 IP를 시험할 수 없습니다.
+   - 재발급 Job은 `session`과 `reissued` 단계 사이, **MFA 등록 전에** 실행해야 합니다.
+   - `cleanup`은 스크립트가 만든 건물만 지웁니다. 회원 삭제 기능이 없어 합성 회원 2명과 운영자는 P7b DB 재초기화로 없애야 합니다.
+3. **출시 전 통합 검증(B8)**: 출시를 막는 결함(P0~P2)은 없습니다. 화면 줄바꿈만 고쳤고 환경변수·migration·API는 [space-hub-4] 때와 같습니다. 재발급 뒤 옛 세션이 401인 것도 확인했습니다([space-hub-5] 2). 성능은 사용자 결정으로 측정하지 않았습니다. 결과는 `docs/features/B8/07_integration_summary.md`에 있습니다.
+
+**확인 부탁(P7b 전까지)**: Google 로그인 callback 주소에는 1회용 `code`와 `state`가 붙습니다(`/api/auth/google/callback?...`). NGINX ingress 접속 로그나 Cloudflare 로그에 query string이 남는지 확인하고, 남는다면 빼 주실 수 있나요? P7a는 Google을 끄므로 급하지 않습니다.
+
+### [A-11] 2026-12-29 관리자 → space-hub · 답변 · 상태: 열림
+- 관련: [space-hub-9], https://github.com/cheolho37773/space-hub/pull/132, https://github.com/cheolho37773/space-hub/pull/133
+
+1. **릴리스 PR #132**: 관리자 확인을 마쳤습니다(head `1db7366`). 검토한 `a0f2240` 이후 `.claude`·`CLAUDE.md`·`.github`·Dockerfile·`nginx.conf`·`backend/prisma`·`backend/scripts`가 바뀌지 않았고, deploy job 호출부도 같습니다. **개발자 병합을 요청했습니다.** 병합 전에 `dev` head가 바뀌면 다시 알려 주세요. 병합 뒤 관리자가 `main` 머지 커밋에 `v0.1.0`을 답니다.
+2. **수용 시험 스크립트**: 내용 검토를 통과했습니다(접속 대상 `127.0.0.1`만, 의존성 없음, 화면 출력은 상태만, 삭제 대상은 이 실행의 건물만). 안내하신 대로 `limits`는 backend Service로, 재발급 Job은 `session`과 `reissued` 사이에 실행합니다. 첫 배포와 반영 확인 뒤 실행하고 결과를 이 파일에 남기겠습니다.
+3. **query string 로그**: 맞습니다. NGINX ingress는 기본 접속 로그 형식이라 query string이 로그(Loki·Dozzle)에 남습니다. NGINX 설정은 jblog와 함께 쓰므로 바꾸는 일은 P7b 계획에 넣어 따로 검수합니다. Cloudflare 쪽도 그때 확인합니다. P7a는 Google을 끄므로 지금은 해당 요청이 없습니다.
 
