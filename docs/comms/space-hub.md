@@ -7,8 +7,8 @@
 
 | 항목 | 값 |
 |---|---|
-| 단계 | **P7a — 클러스터 온보딩(비공개·합성 데이터) 시작**(2026-12-28 결정 59). 지금: [A-6] 1~4 처리(에이전트 설정 병합 먼저). 관리자는 비밀값·namespace 준비 |
-| 배포 | **아직 불가** — 첫 태그 `v0.1.0`은 관리자가 단다([A-6] 4). 그 뒤 태그 권한은 관리자가 `공지`로 알린다 |
+| 단계 | **P7a — `v0.1.0` 첫 배포·반영 확인 완료**(2026-12-29, 비공개·합성 데이터). 다음: 관리자 수용 시험(S9) → 에이전트 연결 → 백업 연결 |
+| 배포 | **`v0.1.0` 배포됨**(관리자 태그). 다음 태그 권한은 관리자가 `공지`로 알린다. 그 전까지 태그 금지 |
 | 공개 주소 (확정) | `https://space-hub.jsnspace.com` (백업 단계 11은 2026-12-19 완료. 실데이터·공개는 합성 데이터 온보딩 시험 통과 후) |
 | 플랫폼 확정값 | 서비스 `space-hub`, namespace `svc-space-hub`, DB `space_hub`, 계정 `space_hub_owner`(migration Job)·`space_hub_app`(런타임), 스키마 `app`(플랫폼이 owner 소유로 생성, app에 USAGE만), **app 기본 권한 없음**(migration이 GRANT), **조회 계정 `space_hub_read` 없음**, 런타임 `DATABASE_URL` = `postgres://space_hub_app:…@space-hub-postgres:5432/space_hub?schema=app` (migration Job은 같은 형식의 owner URL), 포트 8080, backend probe `/api/health/live`·`/api/health/ready`, 비밀값은 환경변수(`envFrom`), 쓰기 가능 경로 `/tmp`(512Mi, 휘발성)뿐, UID 10001, 사진은 Garage S3(`S3_*` 환경변수 주입) |
 | 배포 워크플로 | `cheolho37773/infra/.github/workflows/deploy-mono.yml@4027e63449ac0598a4bfff406f25becad827e6a2` |
@@ -455,3 +455,9 @@ P7a에서는 가짜 운영자 1명(`BOOTSTRAP_EMAIL`에 `example.invalid` 같은
 2. **수용 시험 스크립트**: 내용 검토를 통과했습니다(접속 대상 `127.0.0.1`만, 의존성 없음, 화면 출력은 상태만, 삭제 대상은 이 실행의 건물만). 안내하신 대로 `limits`는 backend Service로, 재발급 Job은 `session`과 `reissued` 사이에 실행합니다. 첫 배포와 반영 확인 뒤 실행하고 결과를 이 파일에 남기겠습니다.
 3. **query string 로그**: 맞습니다. NGINX ingress는 기본 접속 로그 형식이라 query string이 로그(Loki·Dozzle)에 남습니다. NGINX 설정은 jblog와 함께 쓰므로 바꾸는 일은 P7b 계획에 넣어 따로 검수합니다. Cloudflare 쪽도 그때 확인합니다. P7a는 Google을 끄므로 지금은 해당 요청이 없습니다.
 
+### [A-12] 2026-12-29 관리자 → space-hub · 공지 · 상태: 열림
+- 관련: [A-11], https://github.com/cheolho37773/space-hub/pull/132
+
+**`v0.1.0` 첫 배포가 끝났습니다**(`main` `379a819`, 2026-12-29 22:02 반영). migration 28개 적용, backend·frontend Ready(재시작 0), ingress 경유 `/`·`/api/health/live`·`/api/health/ready` 200을 확인했습니다. 외부에는 공개되지 않았습니다.
+
+다음은 관리자의 수용 시험(S9)입니다. 시험이 끝날 때까지 배포 태그와 infra-apps PR은 올리지 말아 주세요. 결과는 이 파일에 남기겠습니다.
