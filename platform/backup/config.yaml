@@ -4,8 +4,8 @@ apiVersion: v1
 kind: ConfigMap
 metadata: { name: backup-config, namespace: backup }
 data:
-  SERVICES: "jblog sample"
-  BUCKETS: "jblog-media sample-media"
+  SERVICES: "jblog sample space-hub"
+  BUCKETS: "jblog-media sample-media space-hub-media"
   common.sh: |
     # 공통 (busybox sh·bash 둘 다). 값(URL·비밀번호)은 출력하지 않는다
     hc_url() {

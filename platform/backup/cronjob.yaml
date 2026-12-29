@@ -53,6 +53,7 @@ spec:
                 # 서비스마다 덤프 계정 비밀번호만 (R2·crypt 값은 이 컨테이너에 없음)
                 - { name: JBLOG_BACKUP_PASSWORD, valueFrom: { secretKeyRef: { name: backup-secrets, key: JBLOG_BACKUP_PASSWORD } } }
                 - { name: SAMPLE_BACKUP_PASSWORD, valueFrom: { secretKeyRef: { name: backup-secrets, key: SAMPLE_BACKUP_PASSWORD } } }
+                - { name: SPACE_HUB_BACKUP_PASSWORD, valueFrom: { secretKeyRef: { name: backup-secrets, key: SPACE_HUB_BACKUP_PASSWORD } } }
               securityContext: *csec
               # /work(emptyDir 2Gi)에 덤프를 쓰므로 파드 저장 공간 한도가 그보다 커야 함 (LimitRange 기본 1Gi로 퇴거 방지)
               resources: { requests: { cpu: 50m, memory: 128Mi, ephemeral-storage: 256Mi }, limits: { memory: 512Mi, ephemeral-storage: 2560Mi } }

@@ -33,7 +33,7 @@ spec:
           command: ["/dozzle"]
           env:
             - { name: DOZZLE_MODE, value: k8s }
-            - { name: DOZZLE_NAMESPACE, value: "svc-jblog,svc-sample" }   # 새 서비스: 여기와 tenants/<svc>/rbac-dozzle.yaml
+            - { name: DOZZLE_NAMESPACE, value: "svc-jblog,svc-sample,svc-space-hub" }   # 새 서비스: 여기와 tenants/<svc>/rbac-dozzle.yaml
             # 모든 주소(IPv4·IPv6): tailnet 화면(dozzle-ui Service ← 서버 tailscale serve)용. 다른 파드는 dozzle default-deny가 막음 (docs/08 S0-b)
             - { name: DOZZLE_ADDR, value: ":8080" }
             - { name: DOZZLE_NO_ANALYTICS, value: "true" }
