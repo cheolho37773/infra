@@ -296,12 +296,13 @@ k create -f "$F"
 - 시험이 플랫폼 결함을 찾으면 그 자리에서 고치지 않고 기록 → 수정 계획 → Codex → 사용자 지시.
 
 ## 5. 완료 체크리스트 (P7a)
-- [ ] S0 에이전트 설정 병합 확인
-- [ ] S2 비밀값·복구 키트 `verify`
-- [ ] S4·S5(역할 3개, read 없음)·S6·S7(`v0.1.0`, 메일 1통)·S8(migration 28개)
-- [ ] T-S1~9(T-S4 Google 왕복·T-S9 Cloudflare 경유는 P7b로 이월 표시)
-- [ ] S10 에이전트 연결, S11 백업 수동 1회·예약 실행 포함·Dozzle
-- [ ] svc-jblog·svc-sample 영향 없음(Synced/Healthy, jblog 공개 사이트 정상), 노드 메모리 기록, 시험 리소스·1회용 Secret 정리
+- [x] S0 에이전트 설정 병합 확인
+- [x] S2 비밀값·복구 키트 `verify`(사용자 완료 보고)
+- [x] S4·S5(역할 3개, read 없음)·S6·S7(`v0.1.0`, 메일 1통)·S8(migration 28개)
+- [x] T-S1~9(T-S4 Google 왕복·T-S9 Cloudflare 경유는 P7b로 이월 표시)
+- [x] S10 에이전트 연결, S11 백업 수동 1회
+- [ ] S11 예약 실행 포함(12-31 03:00)·Dozzle 화면 확인
+- [x] svc-jblog·svc-sample 영향 없음(Synced/Healthy, jblog 공개 사이트 정상), 노드 메모리 기록, 시험 리소스·1회용 Secret 정리
 - [ ] 문서·comms
 
 ## 6. 위험
@@ -380,6 +381,7 @@ k create -f "$F"
 | 2026-12-29 22:07~22:31 | S9 완료(대체 검증 2건은 결정 60으로 승인) | 아래 §11-1 |
 | 2026-12-30 | 결정 60 | 사용자: S9 대체 검증 2건 **승인**. ① T-S6 #7b(`192.168.x` 비노드 대상) = #5 실측 + 정책 `except` 정적 확인(jblog 결정 29와 같음) ② T-S7 h(삭제 실패 재시도·고아 정리) = space-hub 로컬 증거(jblog 결정 28과 같음, 공유 Garage를 멈추지 않음). S10 진행 지시 |
 | 2026-12-30 04:35 | S10 관리자 확인 완료 | `renew-agent-kubeconfig.sh sample jblog space-hub` → `~/.kube/config` context 3개(기본 `agent-sample`), **만료 2027-01-29 04:35**. `--context agent-space-hub`: whoami 일치, 파드·`top`·로그 조회 됨. secrets 조회·exec·파드 삭제(dry-run)·nodes·다른 ns 5개 Forbidden, jblog·sample 계정은 svc-space-hub Forbidden. postgres port-forward는 열리나 app·owner·read 모두 `28000 no pg_hba.conf entry`. 로그 프록시는 svc-space-hub만 나오고 `svc-jblog` 질의는 0건. 에이전트 세션 안에서의 확인은 [A-14]로 요청 |
+| 2026-12-30 04:43~04:58 | S11 수동 시험 통과, **12-31 03:00 예약 실행 확인 대기** | 오늘 03:00 예약 실행 Complete 확인 뒤 시작. ②-a `fe535eb`(중지, Active 0) → ②-b `b84d8a3`(SERVICES·BUCKETS·`SPACE_HUB_BACKUP_PASSWORD`·`DOZZLE_NAMESPACE`) → 수동 Job `p7-check-1`(drill) → ②-c `eb17fba`(재개, `suspend=false`). 세트 `2026-12-30T045228-p7-check-1`: 덤프 3개(TOC jblog 184·sample 23·space-hub 575), 미디어 38·0·1객체, 12초, 핑은 로그상 drill만. **R2에서 다시 읽어 확인**(읽기 전용 Job `p7-verify-1`): `COMPLETE`·`backup-set.json`(서비스 3·버킷 3), sha256 3개 일치, `pg_restore -l` 정상(space-hub 표 데이터 57개, 모두 `app`), `cryptcheck` 차이 0, 잠금 없음. Job 2개 삭제. Dozzle: 새 파드 Ready, SA가 svc-space-hub 파드·로그 조회 가능·Secret 불가(화면은 사용자 확인 대기). 합성 건물 1·사진 1장은 예약 실행 확인용으로 남김(P7b 재초기화 때 제거). 배포 결과 메일은 사용자가 수신 확인 |
 
 ### 11-1. S9 수용 시험 결과 (2026-12-29, `v0.1.0`, 합성 데이터)
 

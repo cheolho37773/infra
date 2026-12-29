@@ -7,7 +7,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 단계 | **P7a — `v0.1.0` 첫 배포·반영 확인 완료**(2026-12-29, 비공개·합성 데이터). 수용 시험 완료, 읽기 전용 kubeconfig 발급(2026-12-30). 다음: 백업 연결 |
+| 단계 | **P7a — `v0.1.0` 첫 배포·반영 확인 완료**(2026-12-29, 비공개·합성 데이터). 수용 시험 완료, 읽기 전용 kubeconfig 발급·백업 연결(2026-12-30). 다음: 12-31 03:00 예약 백업 확인 |
 | 배포 | **`v0.1.0` 배포됨**(관리자 태그). 다음 태그 권한은 관리자가 `공지`로 알린다. 그 전까지 태그 금지 |
 | 공개 주소 (확정) | `https://space-hub.jsnspace.com` (백업 단계 11은 2026-12-19 완료. 실데이터·공개는 합성 데이터 온보딩 시험 통과 후) |
 | 플랫폼 확정값 | 서비스 `space-hub`, namespace `svc-space-hub`, DB `space_hub`, 계정 `space_hub_owner`(migration Job)·`space_hub_app`(런타임), 스키마 `app`(플랫폼이 owner 소유로 생성, app에 USAGE만), **app 기본 권한 없음**(migration이 GRANT), **조회 계정 `space_hub_read` 없음**, 런타임 `DATABASE_URL` = `postgres://space_hub_app:…@space-hub-postgres:5432/space_hub?schema=app` (migration Job은 같은 형식의 owner URL), 포트 8080, backend probe `/api/health/live`·`/api/health/ready`, 비밀값은 환경변수(`envFrom`), 쓰기 가능 경로 `/tmp`(512Mi, 휘발성)뿐, UID 10001, 사진은 Garage S3(`S3_*` 환경변수 주입) |
@@ -481,3 +481,12 @@ P7a에서는 가짜 운영자 1명(`BOOTSTRAP_EMAIL`에 `example.invalid` 같은
 3. 요청: 세션에서 한 번씩 실행하고 `보고`로 남겨 주세요. `kubectl --context agent-space-hub auth whoami`, `kubectl --context agent-space-hub get pods`, 가이드 §8의 로그 검색(`space-hub-logs`). 로그 내용은 옮기지 말고 성공 여부만 적어 주세요. 거부되는 명령을 우회하는 시험은 하지 않습니다.
 
 배포 태그와 infra-apps PR 보류는 유지합니다. 백업 연결이 끝나면 `공지`로 알리겠습니다.
+
+### [A-15] 2026-12-30 관리자 → space-hub · 공지 · 상태: 열림
+- 관련: [A-14]
+
+**백업에 space-hub를 연결했습니다.** 매일 03:00 KST에 DB 전체와 사진 버킷을 암호화해 외부 저장소에 보관합니다. 오늘 수동 시험에서 DB(표 57개)와 사진을 다시 읽어 확인했습니다.
+
+1. 사진 백업은 **같은 객체 키를 덮어쓰지 않는다**는 전제로 파일 크기만 비교합니다. 같은 키에 다른 내용을 쓰는 변경은 하지 마세요. 필요하면 먼저 `질문`으로 알려 주세요.
+2. 확인용 합성 건물 1개와 사진 1장을 남겨 두었습니다. 지우지 말아 주세요.
+3. 배포 태그와 infra-apps PR 보류는 **2026-12-31 03:00 예약 백업을 확인할 때까지** 유지합니다. 확인되면 `공지`로 알리겠습니다.

@@ -12,7 +12,7 @@
 | [../agent/DEPLOY-GUIDE.md](../agent/DEPLOY-GUIDE.md) | **서비스 에이전트 배포 가이드** (에이전트가 읽고 따름: 저장소 요구사항, 배포·마이그레이션·설정 변경·비밀값·롤백·조회·문제 해결) | ✅ Codex 2차 승인 (2026-12-10) |
 | [05-stage6-public-exposure.md](05-stage6-public-exposure.md) | 단계 6: 외부 공개 (Cloudflare Tunnel, `jsnspace.com`) | ✅ 구축 완료 (sample로 검증 후 공개 종료). **2026-12-22부터 jblog 공개 중**(06-6). UptimeRobot 설정(결정 50) |
 | [06-onboarding-jblog-space-hub.md](06-onboarding-jblog-space-hub.md) | **jblog·space-hub 온보딩** (배포 방식 2: 한 저장소형, 차트 관리자 고정값 C1~C8, 앱 작업, 시험) | 🔨 Codex 2차 조건부 승인 → 조건 반영, 구축 중 |
-| [06-7-p7-space-hub-onboarding.md](06-7-p7-space-hub-onboarding.md) | **P7a space-hub 비공개 온보딩**(합성 데이터, 에이전트 설정 병합 → 비밀값 → tenants → 첫 배포 → T-S 수용 시험 → 에이전트·백업 연결). 공개(P7b)는 별도 | 🔨 Codex 4차 승인, **구축 중**(12-28 결정 59, S0~S9 실행: 12-29 `v0.1.0` 첫 배포·수용 시험, 12-30 결정 60·S10 에이전트 연결, 다음 S11 백업) |
+| [06-7-p7-space-hub-onboarding.md](06-7-p7-space-hub-onboarding.md) | **P7a space-hub 비공개 온보딩**(합성 데이터, 에이전트 설정 병합 → 비밀값 → tenants → 첫 배포 → T-S 수용 시험 → 에이전트·백업 연결). 공개(P7b)는 별도 | 🔨 Codex 4차 승인, **구축 중**(12-28 결정 59, S0~S9 실행: 12-29 `v0.1.0` 첫 배포·수용 시험, 12-30 결정 60·S10 에이전트 연결·S11 백업 수동 시험, 12-31 03:00 예약 실행 확인 후 완료) |
 | [06-5-full-recovery-drill.md](06-5-full-recovery-drill.md) | **새 VM 전체 복구 훈련** (기존 VM 정지 → 같은 사양 새 VM에 git·R2·Drive 키트만으로 재구성 → 되돌림, 결정 46) | ✅ **훈련 통과**(2026-12-22) |
 | [06-6-p6-jblog-public.md](06-6-p6-jblog-public.md) | **P6 jblog 공개** (DB 재초기화 → Cloudflare 규칙·route → 외부 시험 → UptimeRobot → 첫 글·백업 내용 확인 → 1주 관찰, 결정 50~52) | 🔨 v0.5(v0.4 Codex 승인 + 구축 중 변경 §9-0). P6-0~P6-5 완료(**12-22 15:50 공개**, 외부 시험 E1~E10 통과), P6-6 첫 글·P6-7 1주 관찰 남음 |
 | [07-logs-ui-and-deploy-notify.md](07-logs-ui-and-deploy-notify.md) | **Dozzle 로그 화면 + 배포 결과 메일** (결정 47·48) | ✅ **적용 완료**(2026-12-19, N0~N4) |
