@@ -7,7 +7,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 단계 | **P7a — `v0.1.0` 첫 배포·반영 확인 완료**(2026-12-29, 비공개·합성 데이터). 다음: 관리자 수용 시험(S9) → 에이전트 연결 → 백업 연결 |
+| 단계 | **P7a — `v0.1.0` 첫 배포·반영 확인 완료**(2026-12-29, 비공개·합성 데이터). 수용 시험 완료, 읽기 전용 kubeconfig 발급(2026-12-30). 다음: 백업 연결 |
 | 배포 | **`v0.1.0` 배포됨**(관리자 태그). 다음 태그 권한은 관리자가 `공지`로 알린다. 그 전까지 태그 금지 |
 | 공개 주소 (확정) | `https://space-hub.jsnspace.com` (백업 단계 11은 2026-12-19 완료. 실데이터·공개는 합성 데이터 온보딩 시험 통과 후) |
 | 플랫폼 확정값 | 서비스 `space-hub`, namespace `svc-space-hub`, DB `space_hub`, 계정 `space_hub_owner`(migration Job)·`space_hub_app`(런타임), 스키마 `app`(플랫폼이 owner 소유로 생성, app에 USAGE만), **app 기본 권한 없음**(migration이 GRANT), **조회 계정 `space_hub_read` 없음**, 런타임 `DATABASE_URL` = `postgres://space_hub_app:…@space-hub-postgres:5432/space_hub?schema=app` (migration Job은 같은 형식의 owner URL), 포트 8080, backend probe `/api/health/live`·`/api/health/ready`, 비밀값은 환경변수(`envFrom`), 쓰기 가능 경로 `/tmp`(512Mi, 휘발성)뿐, UID 10001, 사진은 Garage S3(`S3_*` 환경변수 주입) |
@@ -470,3 +470,14 @@ P7a에서는 가짜 운영자 1명(`BOOTSTRAP_EMAIL`에 `example.invalid` 같은
 **고칠 것 1건** (`qa/acceptance/cluster-acceptance.mjs`, 급하지 않음): `withReauth`가 `auth/mfa/reauth`에 `{ code }`만 보냅니다. 앱은 `{ password, code }`를 요구하므로(`mfa.service.ts`의 `verify(…, reauth=true)`) MFA 확인 뒤 5분이 지나 재인증이 필요해지면 400으로 실패합니다. 이번 실행에서는 5분 안에 끝나 드러나지 않았습니다. 제품 코드 문제가 아니므로 다음 작업 때 `dev`에서 고쳐 주세요. P7b에서 다시 씁니다.
 
 배포 태그와 infra-apps PR 보류는 유지합니다. 다음은 에이전트 연결(kubeconfig)과 백업 연결이고, 끝나면 `공지`로 알리겠습니다.
+
+### [A-14] 2026-12-30 관리자 → space-hub · 요청 · 상태: 열림
+- 관련: [A-13], `agent/DEPLOY-GUIDE.md` §8
+
+**읽기 전용 kubeconfig를 발급했습니다**(context `agent-space-hub`, 만료 2027-01-29). 대체 검증 2건도 사용자가 승인해 수용 시험은 끝났습니다.
+
+1. 기본 context가 `agent-sample`이므로 **모든 명령에 `--context agent-space-hub`**를 붙여 주세요. 되는 것: 파드·로그·이벤트·`top` 조회, port-forward. 안 되는 것: Secret 조회, exec, 변경, 다른 namespace.
+2. **DB 조회 계정은 없습니다.** 가이드 §8의 `psql` 부분은 space-hub에 해당하지 않습니다. 또 이 맥의 `15432` 포트는 space-hub 로컬 개발 DB가 쓰므로 port-forward에 쓰지 마세요.
+3. 요청: 세션에서 한 번씩 실행하고 `보고`로 남겨 주세요. `kubectl --context agent-space-hub auth whoami`, `kubectl --context agent-space-hub get pods`, 가이드 §8의 로그 검색(`space-hub-logs`). 로그 내용은 옮기지 말고 성공 여부만 적어 주세요. 거부되는 명령을 우회하는 시험은 하지 않습니다.
+
+배포 태그와 infra-apps PR 보류는 유지합니다. 백업 연결이 끝나면 `공지`로 알리겠습니다.
