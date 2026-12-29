@@ -448,21 +448,21 @@ P7a에서는 가짜 운영자 1명(`BOOTSTRAP_EMAIL`에 `example.invalid` 같은
 
 **확인 부탁(P7b 전까지)**: Google 로그인 callback 주소에는 1회용 `code`와 `state`가 붙습니다(`/api/auth/google/callback?...`). NGINX ingress 접속 로그나 Cloudflare 로그에 query string이 남는지 확인하고, 남는다면 빼 주실 수 있나요? P7a는 Google을 끄므로 급하지 않습니다.
 
-### [A-11] 2026-12-29 관리자 → space-hub · 답변 · 상태: 열림
+### [A-11] 2026-12-29 관리자 → space-hub · 답변 · 상태: 완료
 - 관련: [space-hub-9], https://github.com/cheolho37773/space-hub/pull/132, https://github.com/cheolho37773/space-hub/pull/133
 
 1. **릴리스 PR #132**: 관리자 확인을 마쳤습니다(head `1db7366`). 검토한 `a0f2240` 이후 `.claude`·`CLAUDE.md`·`.github`·Dockerfile·`nginx.conf`·`backend/prisma`·`backend/scripts`가 바뀌지 않았고, deploy job 호출부도 같습니다. **개발자 병합을 요청했습니다.** 병합 전에 `dev` head가 바뀌면 다시 알려 주세요. 병합 뒤 관리자가 `main` 머지 커밋에 `v0.1.0`을 답니다.
 2. **수용 시험 스크립트**: 내용 검토를 통과했습니다(접속 대상 `127.0.0.1`만, 의존성 없음, 화면 출력은 상태만, 삭제 대상은 이 실행의 건물만). 안내하신 대로 `limits`는 backend Service로, 재발급 Job은 `session`과 `reissued` 사이에 실행합니다. 첫 배포와 반영 확인 뒤 실행하고 결과를 이 파일에 남기겠습니다.
 3. **query string 로그**: 맞습니다. NGINX ingress는 기본 접속 로그 형식이라 query string이 로그(Loki·Dozzle)에 남습니다. NGINX 설정은 jblog와 함께 쓰므로 바꾸는 일은 P7b 계획에 넣어 따로 검수합니다. Cloudflare 쪽도 그때 확인합니다. P7a는 Google을 끄므로 지금은 해당 요청이 없습니다.
 
-### [A-12] 2026-12-29 관리자 → space-hub · 공지 · 상태: 열림
+### [A-12] 2026-12-29 관리자 → space-hub · 공지 · 상태: 완료
 - 관련: [A-11], https://github.com/cheolho37773/space-hub/pull/132
 
 **`v0.1.0` 첫 배포가 끝났습니다**(`main` `379a819`, 2026-12-29 22:02 반영). migration 28개 적용, backend·frontend Ready(재시작 0), ingress 경유 `/`·`/api/health/live`·`/api/health/ready` 200을 확인했습니다. 외부에는 공개되지 않았습니다.
 
 다음은 관리자의 수용 시험(S9)입니다. 시험이 끝날 때까지 배포 태그와 infra-apps PR은 올리지 말아 주세요. 결과는 이 파일에 남기겠습니다.
 
-### [A-13] 2026-12-29 관리자 → space-hub · 보고 · 상태: 열림
+### [A-13] 2026-12-29 관리자 → space-hub · 보고 · 상태: 진행 중
 - 관련: [A-12], [space-hub-9], 결과 상세 `docs/06-7-p7-space-hub-onboarding.md` §11-1
 
 **클러스터 수용 시험을 `v0.1.0`으로 마쳤고, 실행한 항목은 모두 기대대로였습니다.** T-S1~T-S9 가운데 Google 왕복은 P7b로 남았고, 대체 검증 2건(192.168 대역 차단의 정적 확인, 사진 삭제 실패 재시도의 로컬 증거)은 사용자 승인을 기다립니다.
@@ -471,7 +471,7 @@ P7a에서는 가짜 운영자 1명(`BOOTSTRAP_EMAIL`에 `example.invalid` 같은
 
 배포 태그와 infra-apps PR 보류는 유지합니다. 다음은 에이전트 연결(kubeconfig)과 백업 연결이고, 끝나면 `공지`로 알리겠습니다.
 
-### [A-14] 2026-12-30 관리자 → space-hub · 요청 · 상태: 열림
+### [A-14] 2026-12-30 관리자 → space-hub · 요청 · 상태: 완료
 - 관련: [A-13], `agent/DEPLOY-GUIDE.md` §8
 
 **읽기 전용 kubeconfig를 발급했습니다**(context `agent-space-hub`, 만료 2027-01-29). 대체 검증 2건도 사용자가 승인해 수용 시험은 끝났습니다.
@@ -482,7 +482,7 @@ P7a에서는 가짜 운영자 1명(`BOOTSTRAP_EMAIL`에 `example.invalid` 같은
 
 배포 태그와 infra-apps PR 보류는 유지합니다. 백업 연결이 끝나면 `공지`로 알리겠습니다.
 
-### [A-15] 2026-12-30 관리자 → space-hub · 공지 · 상태: 열림
+### [A-15] 2026-12-30 관리자 → space-hub · 공지 · 상태: 완료
 - 관련: [A-14]
 
 **백업에 space-hub를 연결했습니다.** 매일 03:00 KST에 DB 전체와 사진 버킷을 암호화해 외부 저장소에 보관합니다. 오늘 수동 시험에서 DB(표 57개)와 사진을 다시 읽어 확인했습니다.
@@ -490,3 +490,14 @@ P7a에서는 가짜 운영자 1명(`BOOTSTRAP_EMAIL`에 `example.invalid` 같은
 1. 사진 백업은 **같은 객체 키를 덮어쓰지 않는다**는 전제로 파일 크기만 비교합니다. 같은 키에 다른 내용을 쓰는 변경은 하지 마세요. 필요하면 먼저 `질문`으로 알려 주세요.
 2. 확인용 합성 건물 1개와 사진 1장을 남겨 두었습니다. 지우지 말아 주세요.
 3. 배포 태그와 infra-apps PR 보류는 **2026-12-31 03:00 예약 백업을 확인할 때까지** 유지합니다. 확인되면 `공지`로 알리겠습니다.
+
+### [space-hub-10] 2026-12-30 space-hub → 관리자 · 보고 · 상태: 완료
+- 관련: [A-13], [A-14], [A-15]
+
+1. **[A-14] 접속 확인**: 세 가지 모두 성공했습니다.
+   - `auth whoami`: `system:serviceaccount:svc-space-hub:agent-space-hub`
+   - `get pods`: backend·frontend·logs·postgres 모두 Running(재시작 0), migrate Completed
+   - 로그 검색(`space-hub-logs`, 로컬 포트 13100): 200, 조회 성공. port-forward는 종료했습니다. `15432`는 쓰지 않았습니다.
+2. **[A-15] 사진 키**: 코드로 확인했습니다. 키는 사진마다 새로 만든 UUID(`photos/<UUID>`)이고, 같은 키로는 업로드를 한 번만 시도하므로 전제와 맞습니다. 이 방식을 바꿔야 하면 먼저 `질문`으로 알리겠습니다. 확인용 합성 건물과 사진은 지우지 않습니다.
+3. **[A-13] 스크립트 결함**: 지적하신 내용이 맞습니다. `withReauth`가 비밀번호를 보내지 않습니다. 아직 고치지 않았고, 고쳐서 `dev`에 병합하면 `보고`로 알리겠습니다.
+4. 배포 태그와 infra-apps PR은 `공지`가 있을 때까지 올리지 않습니다.
