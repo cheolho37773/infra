@@ -399,4 +399,4 @@ k create -f "$F"
 
 - 자원: backend 최대 관측 143Mi(20초 간격 `top`, 순간 최대는 놓쳤을 수 있음), 한도 768Mi, OOM·재시작 0 → 크기 `m` 유지, P7b 관찰 뒤 조정. 노드 42%. jblog 200·Synced/Healthy 유지, jblog 버킷 38객체 그대로.
 - 정리: 시험 파드·`nettest` ns·건물·사진 삭제, 버킷 0객체. 합성 운영자 1·회원 2·감사 기록은 P7b 재초기화로 제거. 로그에 합성 이메일·비밀값 없음.
-- 참고: ① migration Job의 `wait-db`(`pg_isready`)가 postgres 로그에 `rejects connection … user "postgres"` 1줄을 남긴다(정상, 차트 공통). ② 맥 `127.0.0.1:15432`는 space-hub 로컬 개발 DB(Docker) 포트 → port-forward에 쓰지 않는다. T-S3 첫 시도가 그쪽으로 갔다(시작 메시지만, 인증 시도 없음). ③ `mfa/reauth`는 `password`+`code`가 필요한데 space-hub `cluster-acceptance.mjs`는 `code`만 보낸다(운영자 MFA 확인 뒤 5분이 지나면 400) → [A-13]으로 전달.
+- 참고: ① migration Job의 `wait-db`(`pg_isready`)가 postgres 로그에 `rejects connection … user "postgres"` 1줄을 남긴다(정상, 차트 공통). ② 맥 `127.0.0.1:15432`는 space-hub 로컬 개발 DB(Docker) 포트 → port-forward에 쓰지 않는다. T-S3 첫 시도가 그쪽으로 갔다(시작 메시지만, 인증 시도 없음). ③ `mfa/reauth`는 `password`+`code`가 필요한데 space-hub `cluster-acceptance.mjs`는 `code`만 보낸다(운영자 MFA 확인 뒤 5분이 지나면 400) → [A-13]으로 전달, space-hub PR #135(`dev` `1f06d10`)에서 수정(관리자 diff 확인, `qa/`만 변경). P7b는 이 버전 이후를 쓴다.
