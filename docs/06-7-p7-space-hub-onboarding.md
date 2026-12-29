@@ -377,3 +377,22 @@ k create -f "$F"
 | 2026-12-29 | S1·S7 준비 | [space-hub-9]: ① 릴리스 PR #132(`dev` `1db7366` → `main`, 충돌 없음, 필수 검사 3개 통과, `main`보다 0 뒤) 관리자 확인: `a0f2240` 이후 `.claude`·`CLAUDE.md`·`.github`·Dockerfile·`nginx.conf`·`backend/prisma`·`backend/scripts` 변경 없음, `850da8a` 이후 앱 코드는 `frontend/src/app/styles.css`만, deploy job 호출부 E4와 같음 → 사용자 Merge 요청. ② 수용 시험 스크립트 `qa/acceptance/`(PR #133, `dev`) 관리자 내용 검토 **통과**(S9 진입 조건): 접속 대상은 `http://127.0.0.1`·`localhost`만(redirect 안 따름), Node 내장 모듈만(의존성 없음), 출력은 통과/실패·상태 코드만, 비밀값은 저장소 밖 상태 폴더 `state.json`(600)·운영자 파일(600 강제)에만, 삭제는 이 실행이 만든 `P7A-<runId>-` 건물만. 실행 주의: `limits`는 backend Service 8080 port-forward(NGINX가 X-Real-IP 덮어씀), 재발급 Job은 `session`과 `reissued` 사이·MFA 전, 합성 회원·운영자는 P7b 재초기화로 제거. 맥 Node v24.22.3. ③ B8 결과 출시 차단 결함 없음 |
 | 2026-12-29 21:56~22:02 | S7 | 사용자 PR #132 Merge(`379a819`, 트리 = 검토한 `1db7366`), `main` CI 통과 → 사용자 확인 후 관리자 태그 `v0.1.0`(annotated). 배포 워크플로 성공(약 3분) → infra-apps `1000ed9` `deploy(space-hub): v0.1.0` → 자연 반영, 22:02 `svc-space-hub` Synced/Healthy/Succeeded. GHCR 2개 익명 조회 200(공개) |
 | 2026-12-29 | S8 통과 | migration Job Complete(40초), 28개 모두 finished·rollback 0, `btree_gist` 있음, `app` 표 57개 소유자 owner. app 계정: DDL 권한 없음(app·public·DB), `_prisma_migrations` 접근 없음. backup 계정: 57개 모두 SELECT, 쓰기 0. Job spec 10001·읽기 전용 루트·`/tmp`만·600초·backoff 1. backend·frontend Ready, 재시작 0, digest = infra-apps, 관리자 env 확인. NGINX 경유 `/`·SPA 경로 200, live·ready 200, `/api/없는경로` backend JSON 404. 외부 주소는 접속 안 됨(route 없음). 메모리 backend 121Mi·frontend 2Mi·postgres 59Mi·logs 4Mi, quota 848Mi/1440Mi. jblog 200 |
+| 2026-12-29 22:07~22:31 | S9 실행 완료, **대체 검증 2건 승인 대기** | 아래 §11-1 |
+
+### 11-1. S9 수용 시험 결과 (2026-12-29, `v0.1.0`, 합성 데이터)
+
+| T-S | 결과 | 실측 |
+|---|---|---|
+| 1 | 통과 | 첫 migration 28개. env만 바꾼 sync 2회(infra-apps PR #27 추가·#28 원복) 모두 새 Job Complete, `NO_CHANGE`(8·9초). 원복 뒤 값 파일이 배포 커밋 `1000ed9`과 같음 |
+| 2 | 통과 | 합성 회원 2명 가입 → 승인 → 예약 201, 겹침 409 `SPACE_TIME_CONFLICT`, 취소 후 재예약 201. app 계정 DDL 없음(S8) |
+| 3 | 통과 | `space_hub_read` 역할 0, pg_hba 줄 0, 터널 열림 후 `28000 no pg_hba.conf entry`. 맥에 `psql`이 없어 Node로 PostgreSQL 시작 메시지만 전송 |
+| 4 | 통과 | 비밀번호 변경 강제 403, Origin·빈/위조 CSRF 403, MFA 등록 전 403, 쿠키 전부 Secure·HttpOnly·Lax. Google 왕복은 P7b |
+| 5 | 통과 | DB 0개 22:17:26~22:18:02. live 200 연속 48회, ready 200×5 → 503×27 → 200×16, backend UID 동일·재시작 0. autosync 3개 앱 Git 값으로 복원 |
+| 6 | 25/25 일치, **#7b 대체 검증 승인 대기** | busybox 1.37 digest 고정. 대조군 4 성공. backend만 Google·Slack 443 성공, frontend·migration·log-proxy 차단. backend → `nettest` 443·8080, API 서버 두 주소 차단. frontend → backend·postgres 차단, migration → postgres 성공, `nettest` → 앱 파드 차단 |
+| 7 | a~g 통과, **h 로컬 증거 승인 대기** | a 201·조회 `image/webp` 211,110B / b 파드 교체 뒤 sha 동일 / c 객체 211,138B = `cipherByteSize`(+28B), sha = `cipherSha256`, 이미지 서명 없음 / d 413 `PHOTO_TOO_LARGE`(5,000,000B 초과·6,000,000B 초과) / e 8,744,394B → NGINX 413 / f 쿼터 316.7kB → 503 `PHOTO_STORAGE_UNAVAILABLE`, `space_photos`·객체 수 그대로 → 5GiB 복원 → 첫 시도 201. 추적용 `photo_storage_objects` `STAGED` 1행은 약 15분 안에 앱이 정리 / g 삭제 200, 객체 0 |
+| 8 | ①~⑧ 통과 | ① 0 `CREATED` ② 3 `BOOTSTRAP_ALREADY_DONE` ③ 0 `REISSUED` ④ 0, 이전 세션 200 → 401 ⑤ 3 `MFA_ALREADY_ENROLLED`, 기존 세션 200 ⑥ GA 복구·재등록 성공, 재사용 401(재등록 뒤·복구 대기 중 두 상태) ⑦ GB 633초 뒤 401 ⑧ GC 복구·정상 로그인. Job·1회용 Secret 매번 0개, Job 로그에 입력 값 없음 |
+| 9 | 통과 | 계정 6번째 429, 회원 검색 120회, IP 로그인 300회 뒤 429, 다른 계정·회원·IP 영향 없음. 헤더 없음·XFF만·잘못된 IP 400, 상태 확인 2경로 200 |
+
+- 자원: backend 최대 관측 143Mi(20초 간격 `top`, 순간 최대는 놓쳤을 수 있음), 한도 768Mi, OOM·재시작 0 → 크기 `m` 유지, P7b 관찰 뒤 조정. 노드 42%. jblog 200·Synced/Healthy 유지, jblog 버킷 38객체 그대로.
+- 정리: 시험 파드·`nettest` ns·건물·사진 삭제, 버킷 0객체. 합성 운영자 1·회원 2·감사 기록은 P7b 재초기화로 제거. 로그에 합성 이메일·비밀값 없음.
+- 참고: ① migration Job의 `wait-db`(`pg_isready`)가 postgres 로그에 `rejects connection … user "postgres"` 1줄을 남긴다(정상, 차트 공통). ② 맥 `127.0.0.1:15432`는 space-hub 로컬 개발 DB(Docker) 포트 → port-forward에 쓰지 않는다. T-S3 첫 시도가 그쪽으로 갔다(시작 메시지만, 인증 시도 없음). ③ `mfa/reauth`는 `password`+`code`가 필요한데 space-hub `cluster-acceptance.mjs`는 `code`만 보낸다(운영자 MFA 확인 뒤 5분이 지나면 400) → [A-13]으로 전달.

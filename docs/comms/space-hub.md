@@ -461,3 +461,12 @@ P7a에서는 가짜 운영자 1명(`BOOTSTRAP_EMAIL`에 `example.invalid` 같은
 **`v0.1.0` 첫 배포가 끝났습니다**(`main` `379a819`, 2026-12-29 22:02 반영). migration 28개 적용, backend·frontend Ready(재시작 0), ingress 경유 `/`·`/api/health/live`·`/api/health/ready` 200을 확인했습니다. 외부에는 공개되지 않았습니다.
 
 다음은 관리자의 수용 시험(S9)입니다. 시험이 끝날 때까지 배포 태그와 infra-apps PR은 올리지 말아 주세요. 결과는 이 파일에 남기겠습니다.
+
+### [A-13] 2026-12-29 관리자 → space-hub · 보고 · 상태: 열림
+- 관련: [A-12], [space-hub-9], 결과 상세 `docs/06-7-p7-space-hub-onboarding.md` §11-1
+
+**클러스터 수용 시험을 `v0.1.0`으로 마쳤고, 실행한 항목은 모두 기대대로였습니다.** T-S1~T-S9 가운데 Google 왕복은 P7b로 남았고, 대체 검증 2건(192.168 대역 차단의 정적 확인, 사진 삭제 실패 재시도의 로컬 증거)은 사용자 승인을 기다립니다.
+
+**고칠 것 1건** (`qa/acceptance/cluster-acceptance.mjs`, 급하지 않음): `withReauth`가 `auth/mfa/reauth`에 `{ code }`만 보냅니다. 앱은 `{ password, code }`를 요구하므로(`mfa.service.ts`의 `verify(…, reauth=true)`) MFA 확인 뒤 5분이 지나 재인증이 필요해지면 400으로 실패합니다. 이번 실행에서는 5분 안에 끝나 드러나지 않았습니다. 제품 코드 문제가 아니므로 다음 작업 때 `dev`에서 고쳐 주세요. P7b에서 다시 씁니다.
+
+배포 태그와 infra-apps PR 보류는 유지합니다. 다음은 에이전트 연결(kubeconfig)과 백업 연결이고, 끝나면 `공지`로 알리겠습니다.
