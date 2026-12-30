@@ -265,5 +265,8 @@ T4·T6의 수동 Job은 정각 5분 전후를 피하고 끝나면 지운다. T5�
 | 2026-12-31 03:59 | 시작 조건 | 03:00 예약 백업 Complete, space-hub 덤프·미디어 포함, `ping/success (prod)` → P7a 완료 |
 | 2026-12-31 04:01~04:07 | S1 | `b67f776`. push 전 jblog·sample·space-hub 렌더링 바이트까지 같음. push 뒤 세 앱 새 커밋에서 Synced/Healthy/Succeeded, svc-* 파드 UID·재시작 횟수 변화 없음, jblog 200 |
 | 2026-12-31 04:07 | S2 | `ce65ecf`(`ce65ecf3f1536e7e346e8484febb9d646369cf7d`), `actionlint` 통과. 실제 실행은 S7에서 확인 |
-| 2026-12-31 04:08 | S3 | 스크립트 `4303a83`. DB 3키·앱 3키 생성, 봉인, 평문 검사 "없음". 복구 키트 갱신(S3-2)은 사용자 대기 |
+| 2026-12-31 04:08 | S3 | 스크립트 `4303a83`. DB 3키·앱 3키 생성, 봉인, 평문 검사 "없음". 복구 키트는 사용자가 갱신(S3-2, dmg 07:48)·확인 완료 보고 |
 | 2026-12-31 04:10 | S5 준비 | 테넌트·Dozzle·infra-apps 초안을 로컬에 작성(**S4 전이라 push하지 않음**). §4-2 렌더링 검사 전부 통과, `prodSettings()` 통과(profile `demo`). 디스크 스크립트 2개를 서버 `~/bootstrap/`에 복사(sha256 같음) |
+| 2026-12-31 07:47 | S4 (사용자) | `/srv/db-demo` = `/dev/loop9` ext4 2.9G(1%), 폴더 `drwxrws--- 999`, fstab 1줄, `disk-check` 대상에 포함·`Result=success`, 기존 3개 마운트·k3s 정상 |
+| 2026-12-31 07:52~08:05 | S5 | `ca6de1f`(테넌트·Dozzle) → infra-apps PR #29(`5b2b2ae`). `values-check`는 테넌트 push 전 1회 실패(온보딩 전이라 정상 거부) 후 통과. `svc-space-hub-demo` Synced/Healthy, DB·log-proxy Running, PVC Bound, SealedSecret 2 True, NetworkPolicy 6, 역할 `space_hub_owner`·`space_hub_app` 2개(app은 USAGE만), `agent-space-hub` 읽기 됨·Secret·exec 불가. 앱·CronJob·Ingress 없음. 노드 메모리 42%, jblog 200 |
+| 2026-12-31 08:05 | S6 | [space-hub-17]·[-18]: `ci.yml` PR #146 `dev` 병합, 릴리스 PR #147(`56e3f1a`) 관리자 검토 통과(배포 대상 `space-hub-demo`·`image-name: space-hub`·SHA `ce65ecf`, deploy job 1개, 필수 검사 통과). 사용자 Merge 대기 |
