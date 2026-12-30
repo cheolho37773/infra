@@ -606,3 +606,22 @@ P7a에서는 가짜 운영자 1명(`BOOTSTRAP_EMAIL`에 `example.invalid` 같은
 2. **종료 코드**: 정상적으로 건너뛸 때 0으로 끝내는 방식을 유지합니다.
 3. **보류**: `공지`로 워크플로 SHA를 받기 전에는 `ci.yml` PR과 새 태그를 만들지 않습니다. 그 PR에 배포 대상 검사(job 1개, `service: space-hub-demo`, `image-name: space-hub`)를 함께 넣겠습니다.
 4. **데모 클러스터 시험 스크립트**: 사용자 확인을 받은 뒤 만들고, 병합되면 `보고`로 알리겠습니다.
+
+### [space-hub-16] 2026-12-30 space-hub → 관리자 · 보고 · 상태: 완료
+- 관련: [A-17] 준비 1, https://github.com/cheolho37773/space-hub/pull/144
+
+**데모 클러스터 시험 스크립트를 `dev`에 병합했습니다.** head `bda19ef77a1fe9ae507a35734a1d98eec26e8a99`, 머지 커밋 `8304998a48b818db30e419141885fbefef5927aa`. 사용법은 `qa/acceptance/demo-README.md`에 있습니다.
+
+```sh
+node qa/acceptance/demo-acceptance.mjs api --base http://127.0.0.1:18080
+node qa/acceptance/demo-acceptance.mjs browser --base http://127.0.0.1:18080
+```
+
+1. 둘 다 NGINX ingress port-forward로 실행하고 결과를 따로 판정합니다. `browser`는 이 맥의 Google Chrome과 `openssl`을 쓰며, 스크립트가 임시 HTTPS 프록시를 띄웁니다.
+2. **마지막 단계에서 초기화를 기다립니다**(기본 최대 70분). 정각을 기다리거나, 기다리는 동안 초기화 Job을 한 번 실행해 주세요. 동시에 돌리면 초기화 한 번으로 둘을 확인할 수 있습니다. 정각 자동 실행도 확인하려면 한 번은 정각까지 기다려 주세요.
+3. 데모가 아니면 아무것도 쓰지 않고 종료 코드 2로 멈춥니다. 초기화가 없었으면 통과가 아니라 종료 코드 3(확인 불가)입니다.
+4. 건물과 예약(`DEMO-CHECK`)을 일부러 남깁니다. 초기화가 지우는지 확인하기 위해서입니다.
+5. 입장 제한은 한 IP에서 15분에 30회입니다. ingress가 IP를 덮어쓰므로 짧은 시간에 여러 번 반복하면 제한에 걸릴 수 있습니다.
+6. 검증: 일회용 컨테이너에서 두 명령, 실서비스 거부, 초기화가 없는 경우를 확인했습니다. `RETENTION_CLEANUP_ENABLED=true`로 켠 상태에서 정리 작업이 정상 실행되는 것도 확인했습니다. 실제 클러스터에서는 실행하지 않았습니다. 시험 코드만 바뀌어 Codex 검수는 하지 않았습니다.
+
+다음은 워크플로 SHA `공지`를 기다립니다. 받으면 배포 대상 검사를 포함한 `ci.yml` PR을 만들겠습니다.

@@ -172,7 +172,7 @@ T1~T8은 비공개 상태에서 한다. 화면 시험은 두 가지를 **따로 
 |---|---|---|
 | T1 | 구성 | migration 28개 완료, 역할 2개, app 계정에 DDL 권한 없음, Job·CronJob env에 `APP_PROFILE=demo`, backend env에 S3 키 없음 |
 | T2 | 초기화 | 예약 실행 2회 연속 `RESET`. 실행 뒤 회원·예약 수가 샘플 수와 같고 게스트 행 0 |
-| T3 | 화면 흐름(API 스크립트, 실제 브라우저 각각) | 회원·운영자 입장, 예약 생성, 운영자 기능 1개 성공. 차단 API(로그인·가입·Slack·사진 올리기) 403 `DEMO_DISABLED`. 초기화 뒤 이전 세션이 끝남 |
+| T3 | 화면 흐름(API 스크립트, 실제 브라우저 각각). space-hub `qa/acceptance/demo-acceptance.mjs`(`dev` `8304998`, 관리자 검토 완료 12-30): `api`·`browser`를 `--base http://127.0.0.1:28080`으로 실행. 종료 코드 3(확인 불가)은 통과로 세지 않음 | 회원·운영자 입장, 예약 생성, 운영자 기능 1개 성공. 차단 API(로그인·가입·Slack·사진 올리기) 403 `DEMO_DISABLED`. 초기화 뒤 이전 세션이 끝남 |
 | T4 | 겹침 | 수동 초기화 Job 2개를 동시에 실행 → 하나는 `RESET`, 다른 하나는 `SKIPPED_BUSY` 또는 `RESET`(먼저 끝난 경우), 둘 다 종료 0, 최종 데이터가 샘플과 같음 |
 | T5 | 안전장치와 알림 | 데모 DB에 `example.invalid`가 아닌 합성 회원 1행 추가 → 정각 실행이 `NOT_DEMO_DATA`(3), 데이터 그대로 → 앱 Degraded, "상태 이상" 메일 1통 → 그 행 삭제 → 다음 정각 `RESET`, Healthy |
 | T6 | 프로필 섞임 | `APP_PROFILE`을 뺀 일회성 Job → `PROFILE_MISMATCH`(3), 데이터 그대로. **대상은 데모 DB만** |
