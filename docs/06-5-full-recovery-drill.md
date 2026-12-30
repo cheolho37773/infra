@@ -80,6 +80,7 @@
 ### R3. OS 준비
 1. (C) `bootstrap/` 복사(`scp`, 비밀 없음).
 2. (사) `sudo bash /home/jason/bootstrap/01-os.sh` → `sudo bash /home/jason/bootstrap/01b-host-extra.sh jblog sample`(R5 전이라 healthchecks 설치는 건너뜀, R5 뒤 `--healthchecks`로 다시). sshd 설정이 바뀌면 15분 자동 되돌림 타이머가 걸림 → (사) **다른 터미널에서 새 ssh 접속 확인** 후 `sudo bash /home/jason/bootstrap/01b-host-extra.sh --confirm-ssh`. 공개키(`authorized_keys`)가 없거나 쓸 수 없으면 sshd 전에 중단.
+   - (2026-12-31 추가, 06-8 D5) `space-hub-demo`까지 되살릴 때는 이어서 `sudo bash /home/jason/bootstrap/14-demo-disk.sh`(데모 DB 전용 3GB, 백업 없음). 건너뛰면 데모 DB 파드만 시작하지 못하고 다른 서비스는 영향 없다.
 3. (C) 확인: `findmnt` 3개, sparse 아님, 폴더 소유·권한 = §1 표, `aa-status`, `ufw status verbose` = docs/00 §2-3, `sshd -T`의 하드닝 값, `sudo -n true` 실패(비밀번호 필요)·`sudo -n ufw status` 성공, `groups jason`에 lxd 없음.
 
 ### R4. k3s

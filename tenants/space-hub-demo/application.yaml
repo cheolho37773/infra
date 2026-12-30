@@ -1,0 +1,63 @@
+# space-hub-demo 서비스 (방식 2, docs/06-8 P7c): 로그인 없는 체험판. space-hub와 같은 이미지, 별도 DB·비밀값. valuesObject(관리자 고정값)가 값 파일보다 우선
+# infra-apps에 image가 없으면 차트가 앱·migration·CronJob·Ingress를 만들지 않음(Secret·PostgreSQL·log-proxy만)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: { name: svc-space-hub-demo, namespace: argocd, labels: { notify.u-server/deploy: "true" } }
+spec:
+  project: svc-space-hub-demo
+  destination: { server: https://kubernetes.default.svc, namespace: svc-space-hub-demo }
+  sources:
+    - repoURL: https://github.com/cheolho37773/infra.git
+      targetRevision: main
+      path: charts/service
+      helm:
+        releaseName: space-hub-demo
+        valueFiles:
+          - $apps/apps/space-hub-demo/frontend.yaml
+          - $apps/apps/space-hub-demo/backend.yaml
+          - $apps/apps/space-hub-demo/app-secret.yaml
+        ignoreMissingValueFiles: false
+        valuesObject:
+          platform:
+            service: space-hub-demo
+            mode: normal
+            host: space-hub-demo.jsnspace.com
+            dbStorage: 3Gi
+            db:
+              name: space_hub           # migration이 space_hub_app 역할 이름을 직접 씀 ([space-hub-12] 1). 서버는 space-hub-demo-postgres
+              schema: app
+              appDefaultGrants: false
+              readRole: false
+              backupRole: false         # 백업 없음 (합성 데이터, 매시 초기화)
+            maxUploadMiB: 1             # 업로드 기능 없음
+            ingress:
+              backendPaths: [/api]
+            frontend:
+              repository: ghcr.io/cheolho37773/space-hub-frontend
+              ssr: false
+              probePath: /
+            backend:
+              repository: ghcr.io/cheolho37773/space-hub-backend
+              runtime: node
+              probes: { live: /api/health/live, ready: /api/health/ready }
+              jobEnv:
+                APP_PROFILE: demo       # 없으면 두 Job이 실행을 거부한다(PROFILE_MISMATCH)
+              migration:
+                enabled: true
+                command: ["node", "dist/scripts/demo-migrate.js"]
+              cron:
+                enabled: true
+                schedule: "0 * * * *"   # 매시 정각 샘플 상태로 초기화
+                command: ["node", "dist/scripts/demo-reset.js"]
+          backend:
+            replicas: 1
+            env:                        # 관리자 고정 일반 값
+              APP_PROFILE: demo
+              APP_ORIGIN: https://space-hub-demo.jsnspace.com
+              MFA_KEY_ID: prod-v1
+              RETENTION_CLEANUP_ENABLED: "true"   # 초기화가 남기는 auth_throttles 정리
+    - repoURL: https://github.com/cheolho37773/infra-apps.git
+      targetRevision: main
+      ref: apps
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }

@@ -1,0 +1,30 @@
+# 기존 agent-space-hub(svc-space-hub)에게 데모 namespace 읽기 + port-forward (docs/06-8 D1). 새 ServiceAccount 없음. secrets·exec·attach 없음
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: agent-viewer, namespace: svc-space-hub-demo }
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log, services, endpoints, events, configmaps, persistentvolumeclaims]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets, statefulsets]
+    verbs: [get, list, watch]
+  - apiGroups: [batch]
+    resources: [jobs, cronjobs]
+    verbs: [get, list, watch]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses, networkpolicies]
+    verbs: [get, list, watch]
+  - apiGroups: [metrics.k8s.io]
+    resources: [pods]
+    verbs: [get, list]
+  - apiGroups: [""]
+    resources: [pods/portforward]
+    verbs: [create, get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: agent-viewer, namespace: svc-space-hub-demo }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: agent-viewer }
+subjects:
+  - { kind: ServiceAccount, name: agent-space-hub, namespace: svc-space-hub }
