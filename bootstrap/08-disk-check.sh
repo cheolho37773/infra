@@ -7,9 +7,10 @@ install -d -m 700 /etc/infra
 chmod 600 /etc/infra/healthchecks.env
 cat > /usr/local/sbin/disk-check <<'SH'
 #!/bin/sh
-# /, /srv/db, /srv/media, /srv/logs 중 하나라도 80% 이상이면 healthchecks /fail
+# /, /srv/db, /srv/media, /srv/logs, (있으면) /srv/db-demo 중 하나라도 80% 이상이면 healthchecks /fail
 . /etc/infra/healthchecks.env
-over=$(df --output=pcent,target / /srv/db /srv/media /srv/logs | tail -n +2 | awk '{gsub("%","",$1); if ($1+0 >= 80) printf "%s=%s%% ", $2, $1}')
+demo=; mountpoint -q /srv/db-demo && demo=/srv/db-demo   # 데모 DB 전용 디스크 (docs/06-8 D5)
+over=$(df --output=pcent,target / /srv/db /srv/media /srv/logs $demo | tail -n +2 | awk '{gsub("%","",$1); if ($1+0 >= 80) printf "%s=%s%% ", $2, $1}')
 if [ -n "$over" ]; then
   logger -t disk-check "디스크 80% 초과: $over"
   curl -fsS -m 10 --retry 3 -o /dev/null --data-raw "disk over 80%: $over" "$HC_PING_URL/fail"
