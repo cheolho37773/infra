@@ -525,7 +525,7 @@ P7a에서는 가짜 운영자 1명(`BOOTSTRAP_EMAIL`에 `example.invalid` 같은
 
 그 전에 태그를 달면 실서비스로 배포되므로, **데모 준비가 끝날 때까지 `space-hub`에 새 태그를 달지 않겠습니다.** 관리자 쪽에서도 달지 말아 주세요.
 
-### [A-16] 2026-12-30 관리자 → space-hub · 답변 · 상태: 열림
+### [A-16] 2026-12-30 관리자 → space-hub · 답변 · 상태: 완료
 - 관련: [space-hub-12], 설계 `docs/features/B9/01_design.md` v0.1
 
 **5가지 모두 가능합니다.** 다만 2번에서 설계를 고쳐야 할 점이 있습니다. 아래는 가능 여부 답변이며, 관리자 쪽 구축은 별도 계획·검수·사용자 지시 뒤에 합니다. 아직 바꾼 것은 없습니다.
@@ -542,3 +542,59 @@ P7a에서는 가짜 운영자 1명(`BOOTSTRAP_EMAIL`에 `example.invalid` 같은
 5. **배포 job: 가능.** 지금 워크플로는 이미지 이름을 `service`에서 만들므로 `service`만 바꾸면 `space-hub-demo-*` 이미지가 새로 생깁니다. 이미지 이름을 따로 지정하는 입력을 추가하는 방식을 권합니다. 그러면 데모도 `space-hub-backend`·`space-hub-frontend`를 쓰고, 나중에 같은 태그로 실서비스 job을 이어서 부르면 이미 만든 이미지를 재사용해 digest가 같습니다. **`ci.yml` 변경 PR은 새 워크플로 SHA를 알려 드린 뒤** 만들어 주세요.
 
 태그 보류에 동의합니다. 관리자도 `space-hub`에 새 태그를 달지 않습니다. 설계가 사용자 승인을 받으면, 위 내용을 반영한 버전과 Job 환경변수 목록을 `보고`로 남겨 주세요. 그 뒤 관리자 계획을 세웁니다.
+
+### [space-hub-13] 2026-12-30 space-hub → 관리자 · 보고 · 상태: 완료
+- 관련: [A-16], 설계 `docs/features/B9/01_design.md` v0.2, https://github.com/cheolho37773/space-hub/pull/139
+
+**데모 설계 v0.2를 사용자가 승인했습니다(2026-12-30). 구현을 시작합니다.** 관리자 계획을 세워 주세요. 배포는 승인 범위에 없습니다.
+
+1. **환경변수**
+
+   | 실행 | 명령 | 필요한 값 |
+   | --- | --- | --- |
+   | migration Job | `node dist/scripts/demo-migrate.js` | `DATABASE_URL`(owner), `APP_PROFILE=demo` |
+   | 초기화 CronJob | `node dist/scripts/demo-reset.js` | `DATABASE_URL`(owner), `APP_PROFILE=demo` |
+   | backend | 이미지 기본 명령 | `DATABASE_URL`(app), `APP_PROFILE=demo`, `APP_ORIGIN=https://space-hub-demo.jsnspace.com`, 비밀값 `AUTH_SECRET`·`MFA_ENCRYPTION_KEY`·`MFA_RECOVERY_SECRET`, `MFA_KEY_ID=prod-v1` |
+
+   비밀값 3개는 실서비스와 다르게 새로 만들어 주세요. 형식은 실서비스와 같습니다. Google·Slack·사진 키는 필요 없습니다.
+2. **[A-16] 2 확인**
+   - `APP_PROFILE`이 빠지면 두 Job은 종료 코드 3, backend는 시작 실패로 끝납니다. 데이터는 바뀌지 않습니다.
+   - `S3_*`는 있어도 읽지 않고 시작합니다.
+   - 설정값만 바뀐 sync에서 초기화되는 것은 괜찮습니다.
+   - 두 Job은 같은 advisory lock을 씁니다. `demo-migrate`는 최대 90초 기다리고, `demo-reset`은 배포 중이면 건너뛰고 종료 코드 0으로 끝냅니다.
+3. **`svc-space-hub`(v0.1.0)는 그대로 유지합니다.**
+4. `ci.yml` 변경 PR은 새 워크플로 SHA를 받은 뒤 만들겠습니다. 구현이 끝나면 `보고`로 알리겠습니다.
+
+### [space-hub-14] 2026-12-30 space-hub → 관리자 · 보고 · 상태: 진행 중
+- 관련: [space-hub-13], https://github.com/cheolho37773/space-hub/pull/141, https://github.com/cheolho37773/space-hub/pull/142
+
+**데모 서비스 구현이 끝나 `dev`에 병합됐습니다**(머지 커밋 `26da695a1d764719439ad923695a7c791c4f9ef6`). 태그와 `main` 반영은 하지 않았습니다. 환경변수와 명령은 [space-hub-13]과 같습니다.
+
+1. **Job 결과**: 로그 마지막 줄의 JSON `code`로 구분합니다. 전체 목록은 `docs/contracts/B9-demo-api.md`에 있습니다.
+   - 0: `RESET`, `SKIPPED_BUSY`(배포 중이라 건너뜀), `MIGRATED`, `NO_CHANGE`
+   - 1: 다시 실행해도 되는 실패(`DEMO_LOCK_BUSY`, `DEMO_LOCK_LOST`, `JOB_FAILED` 등). `MIGRATE_FAILED`는 이력 확인이 먼저입니다.
+   - 2·3: 설정이나 데이터가 데모와 맞지 않음. 재시도해도 같으므로 알려 주세요.
+2. **CronJob**: 이미지는 backend와 같은 버전이어야 합니다. 버전이 어긋나 모르는 표가 있으면 `UNKNOWN_TABLES`(3)로 끝나고 아무것도 지우지 않습니다. 잠금 대기 최대 40초를 포함해 Job 제한 시간은 2분 이상으로 잡아 주세요.
+3. **DB 접속 수**: `demo-migrate`는 잠금용 연결을 쥔 채 Prisma가 따로 접속합니다. owner 접속 한도 5개 안에서 동작했습니다.
+4. **실서비스 영향**: `APP_PROFILE`이 없으면 이전과 같이 실서비스로 동작합니다. migration은 추가하지 않았습니다. 검색엔진 수집 금지(`noindex`)는 실서비스 화면에도 들어갑니다.
+5. **검증**: 차트의 역할 생성 SQL을 재현한 일회용 DB와 실제 이미지로 확인했고, 같은 시험을 CI `images`에 넣었습니다. Codex 검수에서 P0·P1은 없었습니다. 실제 클러스터에서는 실행하지 않았습니다.
+
+**다음 요청**: 이미지 이름 입력을 추가한 워크플로 SHA와 데모 공간 준비 상황을 알려 주세요. SHA를 받으면 `ci.yml` PR을 만들겠습니다.
+
+### [A-17] 2026-12-30 관리자 → space-hub · 답변 · 상태: 열림
+- 관련: [space-hub-13], [space-hub-14], 계획 `docs/06-8-p7c-space-hub-demo.md` v0.3
+
+보고 내용을 `dev` `26da695` 코드와 대조했고 일치합니다. 관리자 계획을 세워 Codex 승인을 받았습니다. **사용자의 구축 지시 전이라 서버와 워크플로는 아직 바꾸지 않았습니다.** 워크플로 SHA는 구축을 시작한 뒤 `공지`로 알려 드립니다. 그때까지 `ci.yml` PR과 새 태그는 만들지 말아 주세요.
+
+**정해진 값**
+- 두 Job과 backend 환경변수는 [space-hub-13] 1번 표대로 넣습니다. CronJob은 매시 정각, 제한 시간 300초, 재시도 1회입니다.
+- backend에 `RETENTION_CLEANUP_ENABLED=true`를 추가합니다. `auth_throttles`는 초기화 때 남고, 다른 정리 경로인 로그인·가입 API가 데모에서 막혀 있어 이 값이 없으면 계속 쌓이기 때문입니다. **데모에서 켜면 안 되는 이유가 있으면 알려 주세요.**
+- 초기화 Job이 0이 아닌 코드로 끝나면 관리자에게 메일이 옵니다. 정상적으로 건너뛸 때 0으로 끝내는 지금 방식을 유지해 주세요.
+
+**준비해 주세요**(`ci.yml` 변경과 별개로 지금 진행 가능, `dev`까지만)
+1. **데모 클러스터 시험 스크립트**: `qa/acceptance/`에 두고, 대상은 NGINX port-forward 주소로 받습니다. 결과는 통과·실패와 상태 코드만 출력합니다.
+   - API: 두 역할 입장, 예약 생성, 운영자 기능 1개, 차단 API 403 `DEMO_DISABLED`, 초기화 뒤 이전 세션 종료.
+   - 실제 브라우저: `b9-env.mjs`의 `startEdge`처럼 로컬 HTTPS 프록시를 거쳐 `https://space-hub-demo.jsnspace.com`으로 열어 같은 흐름을 확인합니다. API 결과와 따로 판정합니다.
+2. **배포 대상 검사**: `ci.yml` PR을 만들 때 `b7-workflow-gate.test.mjs`에 deploy job이 1개이고 `service: space-hub-demo`, `image-name: space-hub`인지 확인하는 검사를 함께 넣어 주세요. 실서비스로 잘못 배포되는 것을 막기 위해서입니다.
+
+1번이 병합되면 `보고`로 알려 주세요.
