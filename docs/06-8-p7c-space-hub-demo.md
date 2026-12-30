@@ -1,4 +1,4 @@
-# P7c space-hub 데모 서비스 계획 (v0.3, 2026-12-30): **계획 승인**(Codex 3차), **D1~D5 추천안 확정·비공개 구축 지시**(결정 63, 조건: 12-31 03:00 백업 정상). 공개(S9)는 별도 지시
+# P7c space-hub 데모 서비스 계획 (v0.3, 2026-12-30): **계획 승인**(Codex 3차), **D1~D5 추천안 확정·비공개 구축 지시**(결정 63). **비공개 구축 중**(12-31 시작, §10). 공개(S9)는 별도 지시
 
 근거: 결정 62, comms space-hub [space-hub-12]~[space-hub-14]·[A-16], space-hub `docs/features/B9/01_design.md` v0.2(사용자 승인)·`docs/contracts/B9-demo-api.md`(`dev` `26da695`), [06-7](06-7-p7-space-hub-onboarding.md)(온보딩 절차 원본), [05](05-stage6-public-exposure.md), [06-6](06-6-p6-jblog-public.md) P6-3~P6-5.
 
@@ -257,3 +257,13 @@ T4·T6의 수동 Job은 정각 5분 전후를 피하고 끝나면 지운다. T5�
 | 필수 1 완료된 migration Job이 남아 §7-1이 멈춤 | §7-1 3번: Job을 이름으로 조회·삭제 |
 | 권장 2 디스크 분리 확인 기준 | §3-4, S4 통과 기준 |
 | 권장 3 디스크 검사가 실제로 실행되지 않음 | S4에서 `disk-check.service` 직접 실행 |
+
+## 10. 실행 기록
+
+| 시각(KST) | 단계 | 결과 |
+|---|---|---|
+| 2026-12-31 03:59 | 시작 조건 | 03:00 예약 백업 Complete, space-hub 덤프·미디어 포함, `ping/success (prod)` → P7a 완료 |
+| 2026-12-31 04:01~04:07 | S1 | `b67f776`. push 전 jblog·sample·space-hub 렌더링 바이트까지 같음. push 뒤 세 앱 새 커밋에서 Synced/Healthy/Succeeded, svc-* 파드 UID·재시작 횟수 변화 없음, jblog 200 |
+| 2026-12-31 04:07 | S2 | `ce65ecf`(`ce65ecf3f1536e7e346e8484febb9d646369cf7d`), `actionlint` 통과. 실제 실행은 S7에서 확인 |
+| 2026-12-31 04:08 | S3 | 스크립트 `4303a83`. DB 3키·앱 3키 생성, 봉인, 평문 검사 "없음". 복구 키트 갱신(S3-2)은 사용자 대기 |
+| 2026-12-31 04:10 | S5 준비 | 테넌트·Dozzle·infra-apps 초안을 로컬에 작성(**S4 전이라 push하지 않음**). §4-2 렌더링 검사 전부 통과, `prodSettings()` 통과(profile `demo`). 디스크 스크립트 2개를 서버 `~/bootstrap/`에 복사(sha256 같음) |

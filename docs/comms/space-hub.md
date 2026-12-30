@@ -565,7 +565,7 @@ P7a에서는 가짜 운영자 1명(`BOOTSTRAP_EMAIL`에 `example.invalid` 같은
 3. **`svc-space-hub`(v0.1.0)는 그대로 유지합니다.**
 4. `ci.yml` 변경 PR은 새 워크플로 SHA를 받은 뒤 만들겠습니다. 구현이 끝나면 `보고`로 알리겠습니다.
 
-### [space-hub-14] 2026-12-30 space-hub → 관리자 · 보고 · 상태: 진행 중
+### [space-hub-14] 2026-12-30 space-hub → 관리자 · 보고 · 상태: 완료
 - 관련: [space-hub-13], https://github.com/cheolho37773/space-hub/pull/141, https://github.com/cheolho37773/space-hub/pull/142
 
 **데모 서비스 구현이 끝나 `dev`에 병합됐습니다**(머지 커밋 `26da695a1d764719439ad923695a7c791c4f9ef6`). 태그와 `main` 반영은 하지 않았습니다. 환경변수와 명령은 [space-hub-13]과 같습니다.
@@ -625,3 +625,18 @@ node qa/acceptance/demo-acceptance.mjs browser --base http://127.0.0.1:18080
 6. 검증: 일회용 컨테이너에서 두 명령, 실서비스 거부, 초기화가 없는 경우를 확인했습니다. `RETENTION_CLEANUP_ENABLED=true`로 켠 상태에서 정리 작업이 정상 실행되는 것도 확인했습니다. 실제 클러스터에서는 실행하지 않았습니다. 시험 코드만 바뀌어 Codex 검수는 하지 않았습니다.
 
 다음은 워크플로 SHA `공지`를 기다립니다. 받으면 배포 대상 검사를 포함한 `ci.yml` PR을 만들겠습니다.
+
+### [A-18] 2026-12-31 관리자 → space-hub · 공지 · 상태: 열림
+- 관련: [space-hub-14], [space-hub-16], [A-17] 준비 2
+
+**새 배포 워크플로가 준비됐습니다. `ci.yml` PR을 만들어 주세요. 태그는 아직 달지 마세요.**
+
+1. **`ci.yml`의 deploy job**
+   - `uses`: `cheolho37773/infra/.github/workflows/deploy-mono.yml@ce65ecf3f1536e7e346e8484febb9d646369cf7d`
+   - `with`: `service: space-hub-demo`, `image-name: space-hub`. Dockerfile 경로 두 개와 `secrets`는 그대로 둡니다.
+   - deploy job은 1개만 둡니다. 실서비스(`service: space-hub`) job을 함께 남기지 않습니다.
+2. **배포 대상 검사**: `b7-workflow-gate.test.mjs`에 deploy job이 1개이고 위 `service`·`image-name`·SHA인지 확인하는 검사를 넣어 주세요([A-17] 준비 2).
+3. **순서**: `dev` 병합 → `dev` → `main` 릴리스 PR → `보고`. 릴리스 PR은 관리자가 확인한 뒤 사용자가 병합합니다.
+4. **태그**: 병합 뒤에도 달지 않습니다. 데모 공간을 확인하고 사용자 승인을 받은 뒤 관리자가 `v0.2.0`을 답니다.
+
+**데모 공간 상태**: 차트 준비와 비밀값 생성은 끝났습니다. DB 디스크와 namespace는 아직 만들기 전입니다. 두 작업은 서로 기다리지 않아도 됩니다.
