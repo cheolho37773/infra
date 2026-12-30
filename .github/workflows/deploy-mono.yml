@@ -13,9 +13,13 @@ on:
   workflow_call:
     inputs:
       service:
-        description: 서비스 이름 (infra-apps/apps/<service>, 이미지 ghcr.io/cheolho37773/<service>-backend|frontend)
+        description: 서비스 이름 (infra-apps/apps/<service>)
         type: string
         required: true
+      image-name:
+        description: 이미지 이름 앞부분 (ghcr.io/cheolho37773/<image-name>-backend|frontend). 비우면 service와 같음. 두 서비스가 같은 이미지를 쓸 때 지정 (docs/06-8 §3-2)
+        type: string
+        default: ''
       backend-dockerfile:
         type: string
         required: true
@@ -39,13 +43,14 @@ jobs:
   deploy:
     runs-on: ubuntu-24.04
     concurrency:
-      group: deploy-${{ inputs.service }}
+      group: deploy-${{ inputs.image-name || inputs.service }}   # 같은 이미지를 두 배포가 동시에 만들지 않게
       cancel-in-progress: false
     permissions:
       contents: read
       packages: write
     env:
       SERVICE: ${{ inputs.service }}
+      IMAGE_NAME: ${{ inputs.image-name || inputs.service }}
       BACKEND_DOCKERFILE: ${{ inputs.backend-dockerfile }}
       FRONTEND_DOCKERFILE: ${{ inputs.frontend-dockerfile }}
       BUILD_CONTEXT: ${{ inputs.context }}
@@ -56,6 +61,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$SERVICE" =~ ^[a-z][a-z0-9-]{1,20}$ ]] || { echo "::error::service 형식 오류"; exit 1; }
+          [[ "$IMAGE_NAME" =~ ^[a-z][a-z0-9-]{1,20}$ ]] || { echo "::error::image-name 형식 오류"; exit 1; }
           for p in "$BACKEND_DOCKERFILE" "$FRONTEND_DOCKERFILE" "$BUILD_CONTEXT"; do
             [[ "$p" =~ ^[A-Za-z0-9._/-]+$ && "$p" != /* && "$p" != *..* ]] || { echo "::error::경로 형식 오류: $p"; exit 1; }
           done
@@ -67,8 +73,8 @@ jobs:
             fi
           done <<< "$FRONTEND_BUILD_ARGS"
           [ "${GITHUB_REF_TYPE}" = tag ] || { echo "::error::태그 push에서만 실행"; exit 1; }
-          echo "BACKEND_IMAGE=ghcr.io/cheolho37773/${SERVICE}-backend" >> "$GITHUB_ENV"
-          echo "FRONTEND_IMAGE=ghcr.io/cheolho37773/${SERVICE}-frontend" >> "$GITHUB_ENV"
+          echo "BACKEND_IMAGE=ghcr.io/cheolho37773/${IMAGE_NAME}-backend" >> "$GITHUB_ENV"
+          echo "FRONTEND_IMAGE=ghcr.io/cheolho37773/${IMAGE_NAME}-frontend" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { ref: "${{ github.sha }}", fetch-depth: 0, persist-credentials: false }
       - name: 태그 검사 (형식, main에 포함된 커밋인지)
