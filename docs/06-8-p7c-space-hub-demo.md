@@ -281,7 +281,7 @@ T4·T6의 수동 Job은 정각 5분 전후를 피하고 끝나면 지운다. T5�
 | T2 | 대기 | 09:00·10:00 예약 실행 |
 | T3 | 초기화 전까지 통과 | `api` D-1~D-4, `browser` B-1~B-3. 초기화 뒤 항목은 09:00 |
 | T4 | 통과 | 동시 Job 2개: `RESET`·`SKIPPED_BUSY`, 둘 다 종료 0, 모든 표 행 수 = 배포 직후 |
-| T5 | 대기 | 10:05 행 추가 → 11:00 거부 → 삭제 → 12:00 복구 |
+| T5 | **보류**(12-31 사용자: 따로 지시할 때 이어서) | 시험 데이터는 넣지 않았음. 재개 시 정각 5분 뒤 행 추가 → 다음 정각 거부·메일 → 삭제 → 그다음 정각 복구 |
 | T6 | 통과 | `PROFILE_MISMATCH`, 종료 3, 데이터 그대로 |
 | T7 | 통과 | backend·cron → 데모 DB 연결, 인터넷 443·Garage·실서비스 DB 차단(이름 해석은 모두 성공). migration 인터넷 차단, frontend → 데모 DB 차단. 대조군 실서비스 backend는 인터넷·Garage·자기 DB 연결, 데모 DB는 차단 |
 | T8 | 통과 | 데모 운영자 쿠키로 실서비스 `auth/me`·`buildings`·`admin/buildings` 401, 실서비스 `demo/enter` 404. `agent-space-hub`(권한 대리 요청): 파드·로그 읽기 됨, Secret·exec·삭제·jblog 거부 |
