@@ -302,7 +302,7 @@ k create -f "$F"
 - [x] T-S1~9(T-S4 Google 왕복·T-S9 Cloudflare 경유는 P7b로 이월 표시)
 - [x] S10 에이전트 연결, S11 백업 수동 1회
 - [x] S11 예약 실행 포함(12-31 03:00)
-- [ ] Dozzle 화면에서 `svc-space-hub` 확인(사용자, 권한은 관리자가 확인함)
+- [x] Dozzle 화면에서 `svc-space-hub` 확인(사용자 확인 보고 12-31)
 - [x] svc-jblog·svc-sample 영향 없음(Synced/Healthy, jblog 공개 사이트 정상), 노드 메모리 기록, 시험 리소스·1회용 Secret 정리
 - [x] 문서·comms
 

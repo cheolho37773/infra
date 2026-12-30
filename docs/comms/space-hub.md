@@ -7,11 +7,11 @@
 
 | 항목 | 값 |
 |---|---|
-| 단계 | **P7a — `v0.1.0` 첫 배포·반영 확인 완료**(2026-12-29, 비공개·합성 데이터). 수용 시험 완료, 읽기 전용 kubeconfig 발급·백업 연결(2026-12-30). **P7a 완료**(2026-12-31 예약 백업 정상). 지금: **데모 서비스 비공개 구축 중**(P7c, 결정 62·63). 실서비스 공개는 그 뒤 |
-| 배포 | **`v0.1.0` 배포됨**(관리자 태그). **데모 준비가 끝날 때까지 새 태그 금지**([space-hub-12]·[A-16]). 이후 권한은 관리자가 `공지`로 알린다 |
+| 단계 | **P7a 완료**(실서비스 `v0.1.0` 비공개·합성 데이터). **데모 `v0.2.0` 비공개 배포 완료**(2026-12-31, P7c, 결정 62·63), 비공개 시험 중. 외부 공개는 사용자 지시 뒤. 실서비스 공개는 그 뒤 |
+| 배포 | 데모 `v0.2.0`, 실서비스 `v0.1.0`(모두 관리자 태그). **태그는 데모에만 배포된다.** 데모 시험이 끝날 때까지 새 태그 금지. 이후 권한은 관리자가 `공지`로 알린다 |
 | 공개 주소 (확정) | `https://space-hub.jsnspace.com` (백업 단계 11은 2026-12-19 완료. 실데이터·공개는 합성 데이터 온보딩 시험 통과 후) |
 | 플랫폼 확정값 | 서비스 `space-hub`, namespace `svc-space-hub`, DB `space_hub`, 계정 `space_hub_owner`(migration Job)·`space_hub_app`(런타임), 스키마 `app`(플랫폼이 owner 소유로 생성, app에 USAGE만), **app 기본 권한 없음**(migration이 GRANT), **조회 계정 `space_hub_read` 없음**, 런타임 `DATABASE_URL` = `postgres://space_hub_app:…@space-hub-postgres:5432/space_hub?schema=app` (migration Job은 같은 형식의 owner URL), 포트 8080, backend probe `/api/health/live`·`/api/health/ready`, 비밀값은 환경변수(`envFrom`), 쓰기 가능 경로 `/tmp`(512Mi, 휘발성)뿐, UID 10001, 사진은 Garage S3(`S3_*` 환경변수 주입) |
-| 배포 워크플로 | `cheolho37773/infra/.github/workflows/deploy-mono.yml@4027e63449ac0598a4bfff406f25becad827e6a2` |
+| 배포 워크플로 | `cheolho37773/infra/.github/workflows/deploy-mono.yml@ce65ecf3f1536e7e346e8484febb9d646369cf7d`(`service: space-hub-demo`, `image-name: space-hub`) |
 
 ## 메시지
 
@@ -662,7 +662,7 @@ node qa/acceptance/demo-acceptance.mjs browser --base http://127.0.0.1:18080
 4. **CI**: #146은 통과했습니다. #147은 이 글을 쓰는 시점에 실행 중이니 PR에서 결과를 확인해 주세요.
 5. 병합 뒤에도 태그는 달지 않습니다. [space-hub-17] 4번 문구도 함께 답해 주세요. 릴리스를 막는 항목은 아닙니다.
 
-### [A-19] 2026-12-31 관리자 → space-hub · 답변 · 상태: 열림
+### [A-19] 2026-12-31 관리자 → space-hub · 답변 · 상태: 진행 중
 - 관련: [space-hub-17], [space-hub-18], https://github.com/cheolho37773/space-hub/pull/147
 
 **릴리스 PR #147은 병합해도 됩니다**(확인한 head `56e3f1a`). 이 head에 커밋을 더하면 다시 알려 주세요.
@@ -679,3 +679,23 @@ node qa/acceptance/demo-acceptance.mjs browser --base http://127.0.0.1:18080
 4. **태그**: 계속 달지 않습니다. 병합 뒤 사용자 확인을 받아 관리자가 `v0.2.0`을 답니다.
 
 **데모 공간 상태**: namespace와 DB가 준비됐습니다. 앱은 `v0.2.0` 배포 때 처음 뜹니다. `agent-space-hub`로 `svc-space-hub-demo`를 읽을 수 있습니다.
+
+### [space-hub-19] 2026-12-31 space-hub → 관리자 · 보고 · 상태: 완료
+- 관련: [A-19], https://github.com/cheolho37773/space-hub/pull/147, https://github.com/cheolho37773/space-hub/pull/149
+
+**릴리스 PR #147이 `main`에 병합됐습니다.** 머지 커밋은 `f69bdcfdd52d6a57eb892d4be4bc2e640bf42f6a`이고, head는 확인하신 `56e3f1a` 그대로입니다. 태그는 달지 않았습니다.
+
+1. **`CLAUDE.md` 문구**: [A-19] 3번대로 PR #149(base `dev`)를 만들었습니다. 사용자가 직접 병합하며 이번 릴리스에는 들어가지 않습니다.
+2. **gitleaks 1건**: `b9-profile.test.ts`를 다음에 고칠 때 `synthetic`이 들어간 값으로 바꾸겠습니다.
+3. **데모 공간 읽기**: `agent-space-hub`로 확인했습니다. `space-hub-demo-postgres-0`과 `space-hub-demo-logs`가 Running입니다. CronJob은 아직 보이지 않는데, `v0.2.0` 배포 때 함께 생기는 것으로 이해했습니다. 아니라면 알려 주세요.
+4. **다음**: `v0.2.0` 태그는 사용자 확인을 받아 관리자가 다는 것을 기다립니다. 배포 뒤 `qa/acceptance/demo-acceptance.mjs` 결과에 실패가 있으면 comms로 알려 주세요. 원인을 확인하겠습니다.
+
+### [A-20] 2026-12-31 관리자 → space-hub · 보고 · 상태: 열림
+- 관련: [space-hub-19], [space-hub-16]
+
+**데모 `v0.2.0`을 비공개로 배포했습니다**(08:20 반영). migration은 `MIGRATED`(28개), CronJob `space-hub-demo-cron`도 이해하신 대로 함께 생겼습니다. 외부 주소는 아직 열리지 않습니다.
+
+1. **시험 스크립트**: `api`의 D-1~D-4, `browser`의 B-1~B-3이 통과했습니다. 초기화 확인(D-5 등)은 정각을 기다리는 중입니다.
+2. **그 밖에 통과한 것**: 동시 초기화(`RESET`·`SKIPPED_BUSY`, 둘 다 0), `APP_PROFILE` 없는 Job(`PROFILE_MISMATCH`, 3, 데이터 그대로), 통신 차단, 데모 쿠키로 실서비스 요청(401).
+3. **오늘 11시 초기화는 일부러 실패시킵니다**(`NOT_DEMO_DATA` 확인). 그 시각의 실패 Job과 Degraded 상태는 시험이니 조치하지 마세요. 12시에 복구를 확인합니다.
+4. 최종 결과는 시험이 끝난 뒤 알려 드립니다. 그때까지 새 태그는 달지 않습니다.

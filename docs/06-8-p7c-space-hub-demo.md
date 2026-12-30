@@ -269,4 +269,21 @@ T4·T6의 수동 Job은 정각 5분 전후를 피하고 끝나면 지운다. T5�
 | 2026-12-31 04:10 | S5 준비 | 테넌트·Dozzle·infra-apps 초안을 로컬에 작성(**S4 전이라 push하지 않음**). §4-2 렌더링 검사 전부 통과, `prodSettings()` 통과(profile `demo`). 디스크 스크립트 2개를 서버 `~/bootstrap/`에 복사(sha256 같음) |
 | 2026-12-31 07:47 | S4 (사용자) | `/srv/db-demo` = `/dev/loop9` ext4 2.9G(1%), 폴더 `drwxrws--- 999`, fstab 1줄, `disk-check` 대상에 포함·`Result=success`, 기존 3개 마운트·k3s 정상 |
 | 2026-12-31 07:52~08:05 | S5 | `ca6de1f`(테넌트·Dozzle) → infra-apps PR #29(`5b2b2ae`). `values-check`는 테넌트 push 전 1회 실패(온보딩 전이라 정상 거부) 후 통과. `svc-space-hub-demo` Synced/Healthy, DB·log-proxy Running, PVC Bound, SealedSecret 2 True, NetworkPolicy 6, 역할 `space_hub_owner`·`space_hub_app` 2개(app은 USAGE만), `agent-space-hub` 읽기 됨·Secret·exec 불가. 앱·CronJob·Ingress 없음. 노드 메모리 42%, jblog 200 |
-| 2026-12-31 08:05 | S6 | [space-hub-17]·[-18]: `ci.yml` PR #146 `dev` 병합, 릴리스 PR #147(`56e3f1a`) 관리자 검토 통과(배포 대상 `space-hub-demo`·`image-name: space-hub`·SHA `ce65ecf`, deploy job 1개, 필수 검사 통과). 사용자 Merge 대기 |
+| 2026-12-31 08:05 | S6 | [space-hub-17]·[-18]: `ci.yml` PR #146 `dev` 병합, 릴리스 PR #147(`56e3f1a`) 관리자 검토 통과(배포 대상 `space-hub-demo`·`image-name: space-hub`·SHA `ce65ecf`, deploy job 1개, 필수 검사 통과) → 사용자 Merge 08:08(`f69bdcf`, 트리 = 검토한 커밋) |
+| 2026-12-31 08:11~08:20 | S7 (사용자 승인) | `main` CI 통과 뒤 태그 `v0.2.0` → 워크플로 성공(`image-name` 입력 첫 실사용) → infra-apps `3b04ab3` `deploy(space-hub-demo): v0.2.0` → 자연 반영. migration `MIGRATED` 28개(39초), backend·frontend Ready·재시작 0, digest 일치, CronJob 생성. **`svc-space-hub`는 `v0.1.0` 파드 그대로.** 예약 592Mi/1536Mi, 노드 44% |
+| 2026-12-31 08:20~ | S8 진행 중 | 아래 §10-1 |
+
+### 10-1. S8 비공개 시험
+
+| # | 결과 | 실측 |
+|---|---|---|
+| T1 | 통과 | migration 28/28, 역할 2개, app 계정 CREATE 없음(app·public·DB)·`_prisma_migrations` 조회 없음, 표 소유자 모두 owner, 두 Job `APP_PROFILE=demo`, backend에 S3 키 0개 |
+| T2 | 대기 | 09:00·10:00 예약 실행 |
+| T3 | 초기화 전까지 통과 | `api` D-1~D-4, `browser` B-1~B-3. 초기화 뒤 항목은 09:00 |
+| T4 | 통과 | 동시 Job 2개: `RESET`·`SKIPPED_BUSY`, 둘 다 종료 0, 모든 표 행 수 = 배포 직후 |
+| T5 | 대기 | 10:05 행 추가 → 11:00 거부 → 삭제 → 12:00 복구 |
+| T6 | 통과 | `PROFILE_MISMATCH`, 종료 3, 데이터 그대로 |
+| T7 | 통과 | backend·cron → 데모 DB 연결, 인터넷 443·Garage·실서비스 DB 차단(이름 해석은 모두 성공). migration 인터넷 차단, frontend → 데모 DB 차단. 대조군 실서비스 backend는 인터넷·Garage·자기 DB 연결, 데모 DB는 차단 |
+| T8 | 통과 | 데모 운영자 쿠키로 실서비스 `auth/me`·`buildings`·`admin/buildings` 401, 실서비스 `demo/enter` 404. `agent-space-hub`(권한 대리 요청): 파드·로그 읽기 됨, Secret·exec·삭제·jblog 거부 |
+
+외부 주소는 접속 안 됨(route 없음), 첫 화면에 `noindex`·CSP 있음.
