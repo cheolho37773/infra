@@ -1,6 +1,7 @@
 {{- define "svc.name" -}}{{ required "platform.service 필요" .Values.platform.service }}{{- end -}}
 {{- define "svc.ns" -}}svc-{{ include "svc.name" . }}{{- end -}}
-{{- define "svc.db" -}}{{ include "svc.name" . | replace "-" "_" }}{{- end -}}
+{{/* DB·역할 이름의 앞부분. platform.db.name이 비면 서비스 이름에서 만든다 (docs/06-8 §3-1) */}}
+{{- define "svc.db" -}}{{ .Values.platform.db.name | default (include "svc.name" . | replace "-" "_") }}{{- end -}}
 
 {{- define "svc.labels" -}}
 app.kubernetes.io/part-of: {{ include "svc.name" . }}

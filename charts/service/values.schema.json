@@ -194,6 +194,40 @@
                   "pattern": "^/[A-Za-z0-9/_.-]{0,100}$"
                 }
               }
+            },
+            "jobEnv": {
+              "type": "object",
+              "propertyNames": {
+                "$ref": "#/definitions/envKey"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "maxLength": 4096
+              }
+            },
+            "cron": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "enabled",
+                "schedule",
+                "command"
+              ],
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "schedule": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "command": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
             }
           }
         },
@@ -221,6 +255,10 @@
             },
             "backupRole": {
               "type": "boolean"
+            },
+            "name": {
+              "type": "string",
+              "pattern": "^([a-z][a-z0-9_]{0,40})?$"
             }
           }
         },

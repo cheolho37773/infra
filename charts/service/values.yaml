@@ -7,6 +7,7 @@ platform:
   maxUploadMiB: 95
   mediaPublicEndpoint: http://localhost:3900
   db:
+    name: ""                  # 빈 값: 서비스 이름에서 생성(- → _). 값이 있으면 DB·역할 이름에 사용 (docs/06-8 §3-1)
     schema: public            # public 외: 서비스 전용 스키마 생성 + DATABASE_URL ?schema= (docs/06 C3)
     appDefaultGrants: true    # false: app 계정 기본 권한 없음, 서비스 migration이 GRANT (C7)
     readRole: true            # false: 에이전트 조회 계정(<db>_read) 없음 (C8)
@@ -23,6 +24,11 @@ platform:
     probes: { live: /healthz, ready: /healthz }   # (C1) startup·liveness=live, readiness=ready
     migration:
       enabled: false
+      command: []
+    jobEnv: {}                # migration Job·CronJob에 넣는 일반 값 (비밀값 금지, docs/06-8 §3-1)
+    cron:                     # owner 계정으로 도는 예약 작업 <svc>-cron 1개 (서울 시간)
+      enabled: false
+      schedule: ""
       command: []
 frontend:
   # image: { tag: vX.Y.Z, digest: sha256:… }  ← deploy-bot이 첫 배포 때 추가. 없으면 미배포

@@ -40,6 +40,9 @@ spec:
           image: {{ include "svc.image" (dict "repo" .Values.platform.backend.repository "img" .Values.backend.image) }}
           command: {{- toJson $m.command | nindent 12 }}
           env: {{- include "svc.dbEnv" (dict "ctx" . "role" "owner") | nindent 12 }}
+            {{- range $k, $v := .Values.platform.backend.jobEnv }}
+            - { name: {{ $k }}, value: {{ $v | quote }} }
+            {{- end }}
           securityContext:
             {{- include "svc.containerSecurity" . | nindent 12 }}
             runAsUser: 10001
