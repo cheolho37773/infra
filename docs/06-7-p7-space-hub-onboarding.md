@@ -1,4 +1,4 @@
-# P7a space-hub 온보딩 실행 계획 (v0.4, 2026-12-28) — **계획 승인**(Codex 4차), **구축 중**(결정 59: D1~D8 추천안, 2026-12-28)
+# P7a space-hub 온보딩 실행 계획 (v0.4, 2026-12-28) — **P7a 완료**(2026-12-31, Codex 4차 승인·결정 59 D1~D8 추천안)
 
 근거: docs/06 §2·§3·§5·§6 P7·§6-1·§7 T-S·§8·§10, [06-2](06-2-p4-jblog-onboarding.md)(jblog P4: 절차·중단 규칙·시험 방법의 원본), [06-4](06-4-p5-backup.md) §3-4, [07](07-logs-ui-and-deploy-notify.md), comms [space-hub-1]~[space-hub-4]·[A-2]~[A-5], 차트 `charts/service`(main), `deploy-mono.yml@4027e63`, space-hub `dev` `850da8a`.
 
@@ -301,9 +301,10 @@ k create -f "$F"
 - [x] S4·S5(역할 3개, read 없음)·S6·S7(`v0.1.0`, 메일 1통)·S8(migration 28개)
 - [x] T-S1~9(T-S4 Google 왕복·T-S9 Cloudflare 경유는 P7b로 이월 표시)
 - [x] S10 에이전트 연결, S11 백업 수동 1회
-- [ ] S11 예약 실행 포함(12-31 03:00)·Dozzle 화면 확인
+- [x] S11 예약 실행 포함(12-31 03:00)
+- [ ] Dozzle 화면에서 `svc-space-hub` 확인(사용자, 권한은 관리자가 확인함)
 - [x] svc-jblog·svc-sample 영향 없음(Synced/Healthy, jblog 공개 사이트 정상), 노드 메모리 기록, 시험 리소스·1회용 Secret 정리
-- [ ] 문서·comms
+- [x] 문서·comms
 
 ## 6. 위험
 
@@ -382,6 +383,7 @@ k create -f "$F"
 | 2026-12-30 | 결정 60 | 사용자: S9 대체 검증 2건 **승인**. ① T-S6 #7b(`192.168.x` 비노드 대상) = #5 실측 + 정책 `except` 정적 확인(jblog 결정 29와 같음) ② T-S7 h(삭제 실패 재시도·고아 정리) = space-hub 로컬 증거(jblog 결정 28과 같음, 공유 Garage를 멈추지 않음). S10 진행 지시 |
 | 2026-12-30 04:35 | S10 관리자 확인 완료 | `renew-agent-kubeconfig.sh sample jblog space-hub` → `~/.kube/config` context 3개(기본 `agent-sample`), **만료 2027-01-29 04:35**. `--context agent-space-hub`: whoami 일치, 파드·`top`·로그 조회 됨. secrets 조회·exec·파드 삭제(dry-run)·nodes·다른 ns 5개 Forbidden, jblog·sample 계정은 svc-space-hub Forbidden. postgres port-forward는 열리나 app·owner·read 모두 `28000 no pg_hba.conf entry`. 로그 프록시는 svc-space-hub만 나오고 `svc-jblog` 질의는 0건. 에이전트 세션에서도 whoami·파드·로그 검색 성공([space-hub-10]) |
 | 2026-12-30 04:43~04:58 | S11 수동 시험 통과, **12-31 03:00 예약 실행 확인 대기** | 오늘 03:00 예약 실행 Complete 확인 뒤 시작. ②-a `fe535eb`(중지, Active 0) → ②-b `b84d8a3`(SERVICES·BUCKETS·`SPACE_HUB_BACKUP_PASSWORD`·`DOZZLE_NAMESPACE`) → 수동 Job `p7-check-1`(drill) → ②-c `eb17fba`(재개, `suspend=false`). 세트 `2026-12-30T045228-p7-check-1`: 덤프 3개(TOC jblog 184·sample 23·space-hub 575), 미디어 38·0·1객체, 12초, 핑은 로그상 drill만. **R2에서 다시 읽어 확인**(읽기 전용 Job `p7-verify-1`): `COMPLETE`·`backup-set.json`(서비스 3·버킷 3), sha256 3개 일치, `pg_restore -l` 정상(space-hub 표 데이터 57개, 모두 `app`), `cryptcheck` 차이 0, 잠금 없음. Job 2개 삭제. Dozzle: 새 파드 Ready, SA가 svc-space-hub 파드·로그 조회 가능·Secret 불가(화면은 사용자 확인 대기). 합성 건물 1·사진 1장은 예약 실행 확인용으로 남김(P7b 재초기화 때 제거). 배포 결과 메일은 사용자가 수신 확인 |
+| 2026-12-31 03:59 | **S11·S12 완료** | 예약 Job `backup-29977560`(03:00:00~03:00:20) Complete. 덤프 3개(TOC jblog 184·sample 23·space-hub 575), 미디어 jblog 38·sample 0·space-hub 1객체, `완료: sets/2026-12-31T030001-backup-29977560`(11초), `ping/success (prod)`. 전체 앱 Synced/Healthy. 로컬 시험 자격 증명 파일 삭제. 남은 것: Dozzle 화면 확인(사용자). 다음은 P7c [06-8](06-8-p7c-space-hub-demo.md) |
 
 ### 11-1. S9 수용 시험 결과 (2026-12-29, `v0.1.0`, 합성 데이터)
 
