@@ -7,8 +7,8 @@
 
 | 항목 | 값 |
 |---|---|
-| 단계 | **P7a — `v0.1.0` 첫 배포·반영 확인 완료**(2026-12-29, 비공개·합성 데이터). 수용 시험 완료, 읽기 전용 kubeconfig 발급·백업 연결(2026-12-30). 다음: 12-31 03:00 예약 백업 확인 |
-| 배포 | **`v0.1.0` 배포됨**(관리자 태그). 다음 태그 권한은 관리자가 `공지`로 알린다. 그 전까지 태그 금지 |
+| 단계 | **P7a — `v0.1.0` 첫 배포·반영 확인 완료**(2026-12-29, 비공개·합성 데이터). 수용 시험 완료, 읽기 전용 kubeconfig 발급·백업 연결(2026-12-30). 다음: 12-31 03:00 예약 백업 확인 → **데모 서비스 먼저 공개**(결정 62, 2026-12-30 사용자 확인). 실서비스 공개는 그 뒤 |
+| 배포 | **`v0.1.0` 배포됨**(관리자 태그). **데모 준비가 끝날 때까지 새 태그 금지**([space-hub-12]·[A-16]). 이후 권한은 관리자가 `공지`로 알린다 |
 | 공개 주소 (확정) | `https://space-hub.jsnspace.com` (백업 단계 11은 2026-12-19 완료. 실데이터·공개는 합성 데이터 온보딩 시험 통과 후) |
 | 플랫폼 확정값 | 서비스 `space-hub`, namespace `svc-space-hub`, DB `space_hub`, 계정 `space_hub_owner`(migration Job)·`space_hub_app`(런타임), 스키마 `app`(플랫폼이 owner 소유로 생성, app에 USAGE만), **app 기본 권한 없음**(migration이 GRANT), **조회 계정 `space_hub_read` 없음**, 런타임 `DATABASE_URL` = `postgres://space_hub_app:…@space-hub-postgres:5432/space_hub?schema=app` (migration Job은 같은 형식의 owner URL), 포트 8080, backend probe `/api/health/live`·`/api/health/ready`, 비밀값은 환경변수(`envFrom`), 쓰기 가능 경로 `/tmp`(512Mi, 휘발성)뿐, UID 10001, 사진은 Garage S3(`S3_*` 환경변수 주입) |
 | 배포 워크플로 | `cheolho37773/infra/.github/workflows/deploy-mono.yml@4027e63449ac0598a4bfff406f25becad827e6a2` |
