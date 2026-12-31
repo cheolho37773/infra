@@ -271,15 +271,15 @@ T4·T6의 수동 Job은 정각 5분 전후를 피하고 끝나면 지운다. T5�
 | 2026-12-31 07:52~08:05 | S5 | `ca6de1f`(테넌트·Dozzle) → infra-apps PR #29(`5b2b2ae`). `values-check`는 테넌트 push 전 1회 실패(온보딩 전이라 정상 거부) 후 통과. `svc-space-hub-demo` Synced/Healthy, DB·log-proxy Running, PVC Bound, SealedSecret 2 True, NetworkPolicy 6, 역할 `space_hub_owner`·`space_hub_app` 2개(app은 USAGE만), `agent-space-hub` 읽기 됨·Secret·exec 불가. 앱·CronJob·Ingress 없음. 노드 메모리 42%, jblog 200 |
 | 2026-12-31 08:05 | S6 | [space-hub-17]·[-18]: `ci.yml` PR #146 `dev` 병합, 릴리스 PR #147(`56e3f1a`) 관리자 검토 통과(배포 대상 `space-hub-demo`·`image-name: space-hub`·SHA `ce65ecf`, deploy job 1개, 필수 검사 통과) → 사용자 Merge 08:08(`f69bdcf`, 트리 = 검토한 커밋) |
 | 2026-12-31 08:11~08:20 | S7 (사용자 승인) | `main` CI 통과 뒤 태그 `v0.2.0` → 워크플로 성공(`image-name` 입력 첫 실사용) → infra-apps `3b04ab3` `deploy(space-hub-demo): v0.2.0` → 자연 반영. migration `MIGRATED` 28개(39초), backend·frontend Ready·재시작 0, digest 일치, CronJob 생성. **`svc-space-hub`는 `v0.1.0` 파드 그대로.** 예약 592Mi/1536Mi, 노드 44% |
-| 2026-12-31 08:20~ | S8 진행 중 | 아래 §10-1 |
+| 2026-12-31 08:20~ | S8 진행 중(T5만 남음, 보류) | 아래 §10-1 |
 
 ### 10-1. S8 비공개 시험
 
 | # | 결과 | 실측 |
 |---|---|---|
 | T1 | 통과 | migration 28/28, 역할 2개, app 계정 CREATE 없음(app·public·DB)·`_prisma_migrations` 조회 없음, 표 소유자 모두 owner, 두 Job `APP_PROFILE=demo`, backend에 S3 키 0개 |
-| T2 | 대기 | 09:00·10:00 예약 실행 |
-| T3 | 초기화 전까지 통과 | `api` D-1~D-4, `browser` B-1~B-3. 초기화 뒤 항목은 09:00 |
+| T2 | 통과 | 예약 실행 2회 연속 `RESET`(09:00 325행·6초, 10:00 283행·7초 삭제), Synced/Healthy. 10:00 뒤 표별 행 수가 샘플과 같음. 예외는 유지 대상인 `auth_throttles` 18행(모두 만료, 만료 24시간 뒤 정기 삭제, §1 2번) |
+| T3 | 통과 | `api` D-1~D-5, `browser` B-1~B-5 모두 통과(종료 코드 0). 09:00 실제 초기화 뒤 이전 세션 종료·재입장 포함 |
 | T4 | 통과 | 동시 Job 2개: `RESET`·`SKIPPED_BUSY`, 둘 다 종료 0, 모든 표 행 수 = 배포 직후 |
 | T5 | **보류**(12-31 사용자: 따로 지시할 때 이어서) | 시험 데이터는 넣지 않았음. 재개 시 정각 5분 뒤 행 추가 → 다음 정각 거부·메일 → 삭제 → 그다음 정각 복구 |
 | T6 | 통과 | `PROFILE_MISMATCH`, 종료 3, 데이터 그대로 |
