@@ -1,4 +1,4 @@
-# P7c space-hub 데모 서비스 계획 (v0.3, 2026-12-30): **계획 승인**(Codex 3차), **D1~D5 추천안 확정·비공개 구축 지시**(결정 63). **2026-12-31 19:48 외부 공개**(결정 64, `v0.2.0`). 남은 것: 통계 스크립트 끄기(§10-2)와 1주 관찰
+# P7c space-hub 데모 서비스 계획 (v0.3, 2026-12-30): **계획 승인**(Codex 3차), **D1~D5 추천안 확정·비공개 구축 지시**(결정 63). **2026-12-31 19:48 외부 공개**(결정 64, `v0.2.0`). 남은 것: 1주 관찰
 
 근거: 결정 62, comms space-hub [space-hub-12]~[space-hub-14]·[A-16], space-hub `docs/features/B9/01_design.md` v0.2(사용자 승인)·`docs/contracts/B9-demo-api.md`(`dev` `26da695`), [06-7](06-7-p7-space-hub-onboarding.md)(온보딩 절차 원본), [05](05-stage6-public-exposure.md), [06-6](06-6-p6-jblog-public.md) P6-3~P6-5.
 
@@ -233,7 +233,7 @@ T4·T6의 수동 Job은 정각 5분 전후를 피하고 끝나면 지운다. T5�
 - [x] 차트·워크플로 변경이 기존 서비스에 영향 없음(S1·S2)
 - [x] `v0.2.0` 데모만 배포, `svc-space-hub` 변화 없음(S7)
 - [x] T1~T8 통과(S8)
-- [x] 공개 지시와 T9 통과(S9). 화면 시험 B-5는 §10-2 조치 뒤 재확인
+- [x] 공개 지시와 T9 통과(S9). 화면 시험 B-5도 조치 뒤 통과(§10-2)
 - [ ] 1주 관찰: 초기화 실패 0(원인을 모르는 것), 데모 DB 2GB 미만, jblog 영향 없음(S10)
 
 ## 9. Codex 검수 반영
@@ -303,4 +303,4 @@ S8 시점에는 외부 주소로 접속되지 않았음(route 없음). 첫 화�
 
 **B-5 원인**: Cloudflare Web Analytics(RUM)가 HTML에 `static.cloudflareinsights.com/beacon.min.js`를 자동으로 넣고, 데모의 CSP(`script-src 'self'`)가 막는다(페이지를 새로 열 때마다 1건). 비공개 시험은 Cloudflare를 거치지 않아 나오지 않았다. 앱 기능과 방문자에게 보이는 화면에는 영향이 없고 브라우저 콘솔 오류만 남는다. CSP를 넓히지 않고 Cloudflare 쪽에서 끈다. jblog에도 같은 스크립트가 들어가며, CSP가 없어 실제로 실행된다.
 
-**조치(사용자 확인 대기)**: 도메인 → Rules → Create rule → **Configuration Rule**, Hostname = `space-hub-demo.jsnspace.com`, **Disable Real User Monitoring (RUM)**. 적용 뒤 B-5를 다시 확인한다. 실서비스(P7b) 공개 때도 같은 규칙이 필요하다.
+**조치 완료(20:05 확인)**: 사용자가 아래 규칙을 추가했다. 공개 주소 HTML에서 스크립트가 사라졌고 Chrome 재시험에서 CSP 위반 0건, B-5 통과(B-4는 정각이 아니라 건너뜀, 20:00에 이미 통과). jblog에는 그대로 들어간다. 규칙: 도메인 → Rules → Create rule → **Configuration Rule**, Hostname = `space-hub-demo.jsnspace.com`, **Disable Real User Monitoring (RUM)**. 실서비스(P7b) 공개 때도 같은 규칙이 필요하다.

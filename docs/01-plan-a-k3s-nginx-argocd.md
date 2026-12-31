@@ -1182,6 +1182,7 @@ flowchart LR
 | 44 | (08 S0-b) 같은 노드 출발 통신(출발 주소 cni0 `10.42.0.1`)은 kube-router가 **NetworkPolicy와 무관하게 허용**(default-deny에서도 200). 다른 파드는 default-deny + 노드 ipBlock 허용이 있어도 차단, 파드 출발은 SNAT 없음 | 노드 허용 정책을 만들지 않음. 노드 = 신뢰 영역(08 §0) |
 | 45 | (08 커밋 ③) Service 이름 `dozzle-ui`가 같은 ns 파드에 `DOZZLE_UI_*` 환경 변수를 넣어 Dozzle이 자기 설정 접두어(`DOZZLE_`)로 읽으려 함(경고 8건) | Dozzle `enableServiceLinks: false`. 앱 환경 변수 접두어와 같은 Service 이름을 피하거나 서비스 링크를 끔 |
 | 46 | (08 커밋 ③) push 직후 ArgoCD가 이전 리비전으로 확인(GitHub 반영 지연) → 약 8분 늦게 반영 | 다음 주기에 정상. 플랫폼 앱도 확인 전 리비전 일치를 먼저 봄 |
+| 47 | Cloudflare Web Analytics(RUM)가 프록시되는 모든 주소의 HTML에 통계 스크립트를 자동으로 넣음. CSP가 있는 서비스에서는 위반 오류가 남음(12-31 데모 공개 시험에서 발견, port-forward 시험에서는 안 나옴) | 앱 CSP는 그대로 두고 Cloudflare Rules → Configuration Rule(Hostname)로 **Disable Real User Monitoring (RUM)**. CSP가 있는 새 서비스를 공개할 때 함께 추가([06-8](06-8-p7c-space-hub-demo.md) §10-2) |
 
 ### 20-3. 남은 일
 - (08) 서버 맥 재부팅 후 관리 화면 복귀 확인(결정 57 ㉠): 다음에 서버 맥을 재시작할 때 `13-admin-ui-serve.sh check`·두 주소 확인

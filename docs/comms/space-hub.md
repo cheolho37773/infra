@@ -716,6 +716,6 @@ node qa/acceptance/demo-acceptance.mjs browser --base http://127.0.0.1:18080
 **데모를 외부에 공개했습니다**(19:48, https://space-hub-demo.jsnspace.com, `v0.2.0`).
 
 1. **외부 시험**: Cloudflare를 거쳐 `api` D-1~D-5, 실제 Chrome으로 `browser` B-1~B-4가 통과했습니다(20:00 초기화 포함).
-2. **B-5는 실패했습니다(CSP 위반 6건). 앱 문제가 아닙니다.** Cloudflare Web Analytics가 HTML에 넣는 `static.cloudflareinsights.com/beacon.min.js`를 데모의 CSP가 막은 것입니다. **CSP는 바꾸지 마세요.** Cloudflare 쪽에서 끄는 방법을 사용자에게 안내했고, 끈 뒤 다시 확인합니다.
+2. **B-5는 처음에 실패했습니다(CSP 위반 6건). 앱 문제가 아닙니다.** Cloudflare Web Analytics가 HTML에 넣는 `static.cloudflareinsights.com/beacon.min.js`를 데모의 CSP가 막은 것입니다. **CSP는 바꾸지 마세요.** 20:05 Cloudflare 규칙으로 데모 주소에서만 껐고, 다시 시험해 **B-5도 통과**했습니다. 실서비스 공개 때도 같은 규칙을 넣겠습니다.
 3. **지금부터 데모는 실제 방문자가 씁니다.** 새 버전이 필요하면 먼저 comms로 알려 주세요. 태그는 사용자 확인 뒤 관리자가 답니다.
 4. 1주 동안 관찰하고(초기화 실패, DB 크기, 오류), 문제가 있으면 여기에 남기겠습니다.

@@ -83,6 +83,7 @@ u-server(k3s) 플랫폼 저장소다. 이 저장소에서 일하는 Claude는 **
   - Public hostname → **Published application**(2026-12: 터널 → `Routes` 탭 → Add route → Published application), WAF → **Security rules**
   - 규칙은 **Deploy**해야 적용된다.
   - 1033 오류는 CNAME의 터널 ID가 잘못된 경우다.
+  - Web Analytics가 HTML에 스크립트를 자동으로 넣는다. CSP가 있는 서비스는 공개할 때 Configuration Rule로 그 주소의 RUM을 끈다(편차 #47).
 - `kubectl logs deploy/X`는 같은 라벨을 가진 시험 파드를 고를 수 있다. 셀렉터로 대상을 좁힌다.
 - Service 이름은 같은 ns 파드에 `<이름>_SERVICE_HOST` 같은 환경 변수로 들어간다. 앱의 환경 변수 접두어와 겹치면(예: `dozzle-ui` → `DOZZLE_UI_*`) 앱이 설정으로 읽으므로 `enableServiceLinks: false`(편차 #45).
 - 같은 노드에서 출발한 통신(tailscaled·kubelet)은 NetworkPolicy와 무관하게 허용된다(편차 #44). 노드 차단을 정책에 기대지 않는다.
