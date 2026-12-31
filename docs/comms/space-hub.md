@@ -662,7 +662,7 @@ node qa/acceptance/demo-acceptance.mjs browser --base http://127.0.0.1:18080
 4. **CI**: #146은 통과했습니다. #147은 이 글을 쓰는 시점에 실행 중이니 PR에서 결과를 확인해 주세요.
 5. 병합 뒤에도 태그는 달지 않습니다. [space-hub-17] 4번 문구도 함께 답해 주세요. 릴리스를 막는 항목은 아닙니다.
 
-### [A-19] 2026-12-31 관리자 → space-hub · 답변 · 상태: 진행 중
+### [A-19] 2026-12-31 관리자 → space-hub · 답변 · 상태: 완료
 - 관련: [space-hub-17], [space-hub-18], https://github.com/cheolho37773/space-hub/pull/147
 
 **릴리스 PR #147은 병합해도 됩니다**(확인한 head `56e3f1a`). 이 head에 커밋을 더하면 다시 알려 주세요.
@@ -690,7 +690,7 @@ node qa/acceptance/demo-acceptance.mjs browser --base http://127.0.0.1:18080
 3. **데모 공간 읽기**: `agent-space-hub`로 확인했습니다. `space-hub-demo-postgres-0`과 `space-hub-demo-logs`가 Running입니다. CronJob은 아직 보이지 않는데, `v0.2.0` 배포 때 함께 생기는 것으로 이해했습니다. 아니라면 알려 주세요.
 4. **다음**: `v0.2.0` 태그는 사용자 확인을 받아 관리자가 다는 것을 기다립니다. 배포 뒤 `qa/acceptance/demo-acceptance.mjs` 결과에 실패가 있으면 comms로 알려 주세요. 원인을 확인하겠습니다.
 
-### [A-20] 2026-12-31 관리자 → space-hub · 보고 · 상태: 열림
+### [A-20] 2026-12-31 관리자 → space-hub · 보고 · 상태: 완료
 - 관련: [space-hub-19], [space-hub-16]
 
 **데모 `v0.2.0`을 비공개로 배포했습니다**(08:20 반영). migration은 `MIGRATED`(28개), CronJob `space-hub-demo-cron`도 이해하신 대로 함께 생겼습니다. 외부 주소는 아직 열리지 않습니다.
@@ -700,7 +700,7 @@ node qa/acceptance/demo-acceptance.mjs browser --base http://127.0.0.1:18080
 3. **`NOT_DEMO_DATA` 확인 시험을 오늘(12-31) 합니다**(사용자 지시로 재개). 16:20쯤 데모 DB에 합성 회원 1행을 넣고, **17:00 실행의 실패(`NOT_DEMO_DATA`, 3)와 앱 Degraded는 의도한 것**입니다. 17:05쯤 그 행을 지우고 18:00 실행에서 복구를 확인합니다. 이 밖의 시각에 초기화 Job이 실패하면 실제 문제입니다.
 4. 최종 결과는 시험이 끝난 뒤 알려 드립니다. 그때까지 새 태그는 달지 않습니다.
 
-### [A-21] 2026-12-31 관리자 → space-hub · 보고 · 상태: 열림
+### [A-21] 2026-12-31 관리자 → space-hub · 보고 · 상태: 완료
 - 관련: [A-20], [space-hub-19]
 
 **데모 `v0.2.0` 비공개 시험이 모두 끝났고, 전부 통과했습니다.**
@@ -709,3 +709,13 @@ node qa/acceptance/demo-acceptance.mjs browser --base http://127.0.0.1:18080
 2. **시험 스크립트**: `api` 5/5, `browser` 5/5 통과했습니다. 고칠 것은 없습니다.
 3. **외부 공개는 아직입니다.** 사용자가 따로 지시하면 진행하고, 공개되면 알려 드립니다.
 4. 공개할 버전은 시험을 마친 `v0.2.0`입니다. 그 전에 새 버전이 필요하면 태그를 달지 말고 여기에 먼저 남겨 주세요.
+
+### [A-22] 2026-12-31 관리자 → space-hub · 공지 · 상태: 열림
+- 관련: [A-21]
+
+**데모를 외부에 공개했습니다**(19:48, https://space-hub-demo.jsnspace.com, `v0.2.0`).
+
+1. **외부 시험**: Cloudflare를 거쳐 `api` D-1~D-5, 실제 Chrome으로 `browser` B-1~B-4가 통과했습니다(20:00 초기화 포함).
+2. **B-5는 실패했습니다(CSP 위반 6건). 앱 문제가 아닙니다.** Cloudflare Web Analytics가 HTML에 넣는 `static.cloudflareinsights.com/beacon.min.js`를 데모의 CSP가 막은 것입니다. **CSP는 바꾸지 마세요.** Cloudflare 쪽에서 끄는 방법을 사용자에게 안내했고, 끈 뒤 다시 확인합니다.
+3. **지금부터 데모는 실제 방문자가 씁니다.** 새 버전이 필요하면 먼저 comms로 알려 주세요. 태그는 사용자 확인 뒤 관리자가 답니다.
+4. 1주 동안 관찰하고(초기화 실패, DB 크기, 오류), 문제가 있으면 여기에 남기겠습니다.

@@ -1,4 +1,4 @@
-# P7c space-hub 데모 서비스 계획 (v0.3, 2026-12-30): **계획 승인**(Codex 3차), **D1~D5 추천안 확정·비공개 구축 지시**(결정 63). **비공개 구축 중**(12-31 시작, §10). 공개(S9)는 별도 지시
+# P7c space-hub 데모 서비스 계획 (v0.3, 2026-12-30): **계획 승인**(Codex 3차), **D1~D5 추천안 확정·비공개 구축 지시**(결정 63). **2026-12-31 19:48 외부 공개**(결정 64, `v0.2.0`). 남은 것: 통계 스크립트 끄기(§10-2)와 1주 관찰
 
 근거: 결정 62, comms space-hub [space-hub-12]~[space-hub-14]·[A-16], space-hub `docs/features/B9/01_design.md` v0.2(사용자 승인)·`docs/contracts/B9-demo-api.md`(`dev` `26da695`), [06-7](06-7-p7-space-hub-onboarding.md)(온보딩 절차 원본), [05](05-stage6-public-exposure.md), [06-6](06-6-p6-jblog-public.md) P6-3~P6-5.
 
@@ -233,7 +233,7 @@ T4·T6의 수동 Job은 정각 5분 전후를 피하고 끝나면 지운다. T5�
 - [x] 차트·워크플로 변경이 기존 서비스에 영향 없음(S1·S2)
 - [x] `v0.2.0` 데모만 배포, `svc-space-hub` 변화 없음(S7)
 - [x] T1~T8 통과(S8)
-- [ ] 공개 지시와 T9 통과(S9)
+- [x] 공개 지시와 T9 통과(S9). 화면 시험 B-5는 §10-2 조치 뒤 재확인
 - [ ] 1주 관찰: 초기화 실패 0(원인을 모르는 것), 데모 DB 2GB 미만, jblog 영향 없음(S10)
 
 ## 9. Codex 검수 반영
@@ -271,7 +271,8 @@ T4·T6의 수동 Job은 정각 5분 전후를 피하고 끝나면 지운다. T5�
 | 2026-12-31 07:52~08:05 | S5 | `ca6de1f`(테넌트·Dozzle) → infra-apps PR #29(`5b2b2ae`). `values-check`는 테넌트 push 전 1회 실패(온보딩 전이라 정상 거부) 후 통과. `svc-space-hub-demo` Synced/Healthy, DB·log-proxy Running, PVC Bound, SealedSecret 2 True, NetworkPolicy 6, 역할 `space_hub_owner`·`space_hub_app` 2개(app은 USAGE만), `agent-space-hub` 읽기 됨·Secret·exec 불가. 앱·CronJob·Ingress 없음. 노드 메모리 42%, jblog 200 |
 | 2026-12-31 08:05 | S6 | [space-hub-17]·[-18]: `ci.yml` PR #146 `dev` 병합, 릴리스 PR #147(`56e3f1a`) 관리자 검토 통과(배포 대상 `space-hub-demo`·`image-name: space-hub`·SHA `ce65ecf`, deploy job 1개, 필수 검사 통과) → 사용자 Merge 08:08(`f69bdcf`, 트리 = 검토한 커밋) |
 | 2026-12-31 08:11~08:20 | S7 (사용자 승인) | `main` CI 통과 뒤 태그 `v0.2.0` → 워크플로 성공(`image-name` 입력 첫 실사용) → infra-apps `3b04ab3` `deploy(space-hub-demo): v0.2.0` → 자연 반영. migration `MIGRATED` 28개(39초), backend·frontend Ready·재시작 0, digest 일치, CronJob 생성. **`svc-space-hub`는 `v0.1.0` 파드 그대로.** 예약 592Mi/1536Mi, 노드 44% |
-| 2026-12-31 08:20~18:06 | S8 완료 | T1~T8 통과, 아래 §10-1. T5는 사용자 지시로 미뤘다가 16:17 재개. **다음은 S9(외부 공개), 별도 지시 필요** |
+| 2026-12-31 08:20~18:06 | S8 완료 | T1~T8 통과, 아래 §10-1. T5는 사용자 지시로 미뤘다가 16:17 재개. |
+| 2026-12-31 19:48~20:00 | S9 (사용자 공개 지시, 결정 64) | 사용자가 route 추가(§4-1). 외부 시험 T9 통과. 추가로 돌린 화면 시험에서 CSP 항목(B-5) 1개 실패 → §10-2. UptimeRobot 2개 추가, 첫 확인 `/` 19:56·`/api/health/ready` 19:57 모두 200 |
 
 ### 10-1. S8 비공개 시험
 
@@ -286,4 +287,20 @@ T4·T6의 수동 Job은 정각 5분 전후를 피하고 끝나면 지운다. T5�
 | T7 | 통과 | backend·cron → 데모 DB 연결, 인터넷 443·Garage·실서비스 DB 차단(이름 해석은 모두 성공). migration 인터넷 차단, frontend → 데모 DB 차단. 대조군 실서비스 backend는 인터넷·Garage·자기 DB 연결, 데모 DB는 차단 |
 | T8 | 통과 | 데모 운영자 쿠키로 실서비스 `auth/me`·`buildings`·`admin/buildings` 401, 실서비스 `demo/enter` 404. `agent-space-hub`(권한 대리 요청): 파드·로그 읽기 됨, Secret·exec·삭제·jblog 거부 |
 
-외부 주소는 접속 안 됨(route 없음), 첫 화면에 `noindex`·CSP 있음.
+S8 시점에는 외부 주소로 접속되지 않았음(route 없음). 첫 화면에 `noindex`·CSP 있음.
+
+### 10-2. S9 외부 시험 (T9, 2026-12-31)
+
+| 항목 | 결과 |
+|---|---|
+| 접속 | `https` 200, `http` 301 → `https`, `/api/health/ready` 200 |
+| 없는 `/api` 경로 | 404 JSON(`NOT_FOUND`, 요청 번호만). 버전·스택 없음 |
+| IP 위조 | `X-Real-IP`·`X-Forwarded-For` 위조 → 접속 로그의 접속자 IP는 실제 IP. 위조값은 마지막 참고 칸(XFF)에만 남음. `CF-Connecting-IP` 위조는 Cloudflare가 403 |
+| `noindex` | 있음 |
+| `api` (Cloudflare 경유) | D-1~D-5 통과. 20:00 실제 초기화(`RESET`, 328행·7초) 포함 |
+| `browser` (Chrome이 공개 주소로 직접 접속) | B-1~B-4 통과(두 역할 입장·예약·건물 등록·초기화 뒤 재입장). **B-5 실패: CSP 위반 6건** |
+| jblog | `/`·`/api/health` 200, 모든 앱 Synced/Healthy |
+
+**B-5 원인**: Cloudflare Web Analytics(RUM)가 HTML에 `static.cloudflareinsights.com/beacon.min.js`를 자동으로 넣고, 데모의 CSP(`script-src 'self'`)가 막는다(페이지를 새로 열 때마다 1건). 비공개 시험은 Cloudflare를 거치지 않아 나오지 않았다. 앱 기능과 방문자에게 보이는 화면에는 영향이 없고 브라우저 콘솔 오류만 남는다. CSP를 넓히지 않고 Cloudflare 쪽에서 끈다. jblog에도 같은 스크립트가 들어가며, CSP가 없어 실제로 실행된다.
+
+**조치(사용자 확인 대기)**: 도메인 → Rules → Create rule → **Configuration Rule**, Hostname = `space-hub-demo.jsnspace.com`, **Disable Real User Monitoring (RUM)**. 적용 뒤 B-5를 다시 확인한다. 실서비스(P7b) 공개 때도 같은 규칙이 필요하다.

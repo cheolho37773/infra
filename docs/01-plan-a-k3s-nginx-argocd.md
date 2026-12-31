@@ -1128,6 +1128,7 @@ flowchart LR
 | 07 | ✅ (2026-12-19) | [07](07-logs-ui-and-deploy-notify.md) Dozzle(권한 경계·네트워크 8/8·브라우저 외부 요청 없음) + 배포 결과 메일(helm rev 6, 트리거 시험 ①~⑦ 기대 통수 일치, 컨트롤러 재시작 중복 0) |
 | 06-5 | ✅ (2026-12-22) | [06-5](06-5-full-recovery-drill.md) **새 VM 전체 복구 훈련**: git·R2·Drive 키트(종이 비밀번호)만으로 같은 서버 맥의 새 VM에 재구성, 완료 기준 1~8 통과(SealedSecret 15개 복호화, DB 기준 자료 전부 일치, 보안 동작, 격리 백업, 재부팅 복귀, 기존 VM 원상 복귀), 약 1시간 45분 |
 | P7a | ✅ (2026-12-31) | [06-7](06-7-p7-space-hub-onboarding.md) **space-hub 비공개 온보딩**: `v0.1.0`(합성 데이터, 외부 route 없음), migration 28개, T-S 수용 시험, 에이전트 읽기 계정, 백업 연결(예약 실행 확인) |
+| P7c | ✅ 공개 (2026-12-31 19:48), 1주 관찰 중 | [06-8](06-8-p7c-space-hub-demo.md) **space-hub 데모 공개**: `space-hub-demo.jsnspace.com` `v0.2.0`(로그인 없음, 합성 데이터, 매시 초기화, 별도 namespace·DB·3GB 디스크, 백업 없음). T1~T9 통과, UptimeRobot 2개 |
 | 11 | ✅ (2026-12-19) | P5 [06-4](06-4-p5-backup.md): R2 + rclone crypt, `<db>_backup`(비노출 검증), Garage `backup-ro`, 네트워크 16/16, 덤프 동등성, 수동 실행, **복원 훈련**(DB 전체 diff 0·미디어 과거 시점·키트 Drive 사본 종이 비밀번호로 맥 단독 복호화), 실패 주입 7종·알림 메일, CronJob 활성화(첫 운영 실행 09:00 Complete, 운영 체크 up) |
 
 ### 20-2. 계획과 달라진 점 (구축 중 발견)
