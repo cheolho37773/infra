@@ -230,9 +230,9 @@ T4·T6의 수동 Job은 정각 5분 전후를 피하고 끝나면 지운다. T5�
 
 ## 8. 완료 기준
 
-- [ ] 차트·워크플로 변경이 기존 서비스에 영향 없음(S1·S2)
-- [ ] `v0.2.0` 데모만 배포, `svc-space-hub` 변화 없음(S7)
-- [ ] T1~T8 통과(S8)
+- [x] 차트·워크플로 변경이 기존 서비스에 영향 없음(S1·S2)
+- [x] `v0.2.0` 데모만 배포, `svc-space-hub` 변화 없음(S7)
+- [x] T1~T8 통과(S8)
 - [ ] 공개 지시와 T9 통과(S9)
 - [ ] 1주 관찰: 초기화 실패 0(원인을 모르는 것), 데모 DB 2GB 미만, jblog 영향 없음(S10)
 
@@ -271,7 +271,7 @@ T4·T6의 수동 Job은 정각 5분 전후를 피하고 끝나면 지운다. T5�
 | 2026-12-31 07:52~08:05 | S5 | `ca6de1f`(테넌트·Dozzle) → infra-apps PR #29(`5b2b2ae`). `values-check`는 테넌트 push 전 1회 실패(온보딩 전이라 정상 거부) 후 통과. `svc-space-hub-demo` Synced/Healthy, DB·log-proxy Running, PVC Bound, SealedSecret 2 True, NetworkPolicy 6, 역할 `space_hub_owner`·`space_hub_app` 2개(app은 USAGE만), `agent-space-hub` 읽기 됨·Secret·exec 불가. 앱·CronJob·Ingress 없음. 노드 메모리 42%, jblog 200 |
 | 2026-12-31 08:05 | S6 | [space-hub-17]·[-18]: `ci.yml` PR #146 `dev` 병합, 릴리스 PR #147(`56e3f1a`) 관리자 검토 통과(배포 대상 `space-hub-demo`·`image-name: space-hub`·SHA `ce65ecf`, deploy job 1개, 필수 검사 통과) → 사용자 Merge 08:08(`f69bdcf`, 트리 = 검토한 커밋) |
 | 2026-12-31 08:11~08:20 | S7 (사용자 승인) | `main` CI 통과 뒤 태그 `v0.2.0` → 워크플로 성공(`image-name` 입력 첫 실사용) → infra-apps `3b04ab3` `deploy(space-hub-demo): v0.2.0` → 자연 반영. migration `MIGRATED` 28개(39초), backend·frontend Ready·재시작 0, digest 일치, CronJob 생성. **`svc-space-hub`는 `v0.1.0` 파드 그대로.** 예약 592Mi/1536Mi, 노드 44% |
-| 2026-12-31 08:20~ | S8 진행 중(T5만 남음, 16:17 사용자 지시로 재개) | 아래 §10-1 |
+| 2026-12-31 08:20~18:06 | S8 완료 | T1~T8 통과, 아래 §10-1. T5는 사용자 지시로 미뤘다가 16:17 재개. **다음은 S9(외부 공개), 별도 지시 필요** |
 
 ### 10-1. S8 비공개 시험
 
@@ -281,7 +281,7 @@ T4·T6의 수동 Job은 정각 5분 전후를 피하고 끝나면 지운다. T5�
 | T2 | 통과 | 예약 실행 2회 연속 `RESET`(09:00 325행·6초, 10:00 283행·7초 삭제), Synced/Healthy. 10:00 뒤 표별 행 수가 샘플과 같음. 예외는 유지 대상인 `auth_throttles` 18행(모두 만료, 만료 24시간 뒤 정기 삭제, §1 2번) |
 | T3 | 통과 | `api` D-1~D-5, `browser` B-1~B-5 모두 통과(종료 코드 0). 09:00 실제 초기화 뒤 이전 세션 종료·재입장 포함 |
 | T4 | 통과 | 동시 Job 2개: `RESET`·`SKIPPED_BUSY`, 둘 다 종료 0, 모든 표 행 수 = 배포 직후 |
-| T5 | 진행 중(12-31 16:17 사용자 지시로 재개) | 16:20쯤 행 추가 → 17:00 거부·메일 → 17:05쯤 삭제 → 18:00 복구 |
+| T5 | 통과 | 16:22 합성 회원 1행 추가 → 17:00 `NOT_DEMO_DATA`(종료 3, 재시도 1회도 같음), 모든 표 행 수 그대로, 앱 Degraded, "상태 이상" 메일 1회 발송(사용자 수신 확인) → 17:05 행 삭제 → 18:00 `RESET`(275행·7초), 샘플과 같음, Synced/Healthy |
 | T6 | 통과 | `PROFILE_MISMATCH`, 종료 3, 데이터 그대로 |
 | T7 | 통과 | backend·cron → 데모 DB 연결, 인터넷 443·Garage·실서비스 DB 차단(이름 해석은 모두 성공). migration 인터넷 차단, frontend → 데모 DB 차단. 대조군 실서비스 backend는 인터넷·Garage·자기 DB 연결, 데모 DB는 차단 |
 | T8 | 통과 | 데모 운영자 쿠키로 실서비스 `auth/me`·`buildings`·`admin/buildings` 401, 실서비스 `demo/enter` 404. `agent-space-hub`(권한 대리 요청): 파드·로그 읽기 됨, Secret·exec·삭제·jblog 거부 |
